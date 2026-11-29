@@ -8,6 +8,8 @@ import {
 } from "react-aria-components"
 import { cn } from "@/lib/utils"
 
+const HoverCardAnchorContext = React.createContext<React.RefObject<HTMLElement | null> | undefined>(undefined)
+
 /**
  * BoardUI (React Aria Components) 后端的 HoverCard 复合 API。
  * RAC 无独立 PreviewCard，用 TooltipTrigger（hover 语义相同，支持
@@ -46,17 +48,21 @@ function HoverCard({
   children?: React.ReactNode
   [key: string]: unknown
 }) {
+  const anchorRef = React.useRef<HTMLElement>(null)
+
   return (
-    <AriaTooltipTrigger
-      delay={openDelay}
-      closeDelay={closeDelay}
-      isOpen={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={(next) => onOpenChange?.(next)}
-      {...props}
-    >
-      {children}
-    </AriaTooltipTrigger>
+    <HoverCardAnchorContext.Provider value={anchorRef}>
+      <AriaTooltipTrigger
+        delay={openDelay}
+        closeDelay={closeDelay}
+        isOpen={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(next) => onOpenChange?.(next)}
+        {...props}
+      >
+        {children}
+      </AriaTooltipTrigger>
+    </HoverCardAnchorContext.Provider>
   )
 }
 
@@ -71,12 +77,13 @@ function HoverCardTrigger({
   className?: string
   [key: string]: unknown
 }) {
+  const anchorRef = React.useContext(HoverCardAnchorContext)
   const element = render ?? <span />
   const own = element.props as { className?: string; children?: React.ReactNode }
   // AriaTooltipTrigger 只提供 FocusableProvider context，不 clone 子元素；
   // 用 Pressable 消费 context 并把 hover/focus handlers 注入最终元素。
   return (
-    <AriaPressable>
+    <AriaPressable ref={anchorRef}>
       {React.cloneElement(element, {
         ...props,
         className: cn(className, own.className),
@@ -106,8 +113,12 @@ function HoverCardContent({
   onKeyDown?: (e: React.KeyboardEvent) => void
   [key: string]: unknown
 }) {
+  const anchorRef = React.useContext(HoverCardAnchorContext)
+
   return (
     <AriaTooltip
+      // 卡片内的 Pressable 会同步 TooltipTrigger 的 ref，定位应始终使用外部触发元素。
+      {...(anchorRef && { triggerRef: anchorRef })}
       offset={sideOffset}
       placement={toAriaPlacement(side, align) as never}
       className={cn(
