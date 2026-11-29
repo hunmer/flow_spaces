@@ -15,11 +15,10 @@ import { WorkflowInfoDialog } from '@/components/workflow/workflow-info-dialog';
 import { WorkflowCard } from '@/components/workflows/workflow-card';
 import { WorkflowTemplateCard, type WorkflowIndexItem } from '@/components/workflows/workflow-template-card';
 import { WorkflowFilterToolbar, useWorkflowFilters } from '@/components/workflows/workflow-filters';
-import type { WorkflowTemplatePreset } from '@/components/workflows/workflow-templates';
-import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
+import { fetchStoreIndex } from '@/lib/agent-store';
 import { sdk } from '@/lib/sdk';
 import { workflowApi } from '@/lib/workflow-api';
-import { installWorkflowTemplate } from '@/lib/workflow-template-install';
+import { installWorkflowTemplateFromStore } from '@/lib/workflow-template-install';
 import { buildWorkflowPrompt } from '@/lib/workflow-prompt';
 import { pluginApi } from '@/lib/workflow-plugin-api';
 import { nativeNavigate } from '@/lib/navigate';
@@ -131,15 +130,6 @@ export function WorkflowsPage() {
     input.click();
   }, [loadWorkflows]);
 
-  // 模板落库（agents 去重 + agentConfigId 重映射）已提取至 lib/workflow-template-install，供依赖一键安装复用
-  const handleImportTemplate = useCallback(
-    async (templateData: WorkflowTemplatePreset['data'], targetWorkflowId?: string) => {
-      await installWorkflowTemplate(templateData, targetWorkflowId);
-      loadWorkflows();
-    },
-    [loadWorkflows],
-  );
-
   // 已安装模板探测：按模板名匹配本地工作流（导入时工作流名 = 模板 data.name），
   // 同名多条时取 updatedAt 最新的；命中则卡片显示「更新」
   const installedWorkflowIds = useMemo(() => {
@@ -158,18 +148,14 @@ export function WorkflowsPage() {
     async (item: WorkflowIndexItem) => {
       setImportingTemplateId(item.id);
       try {
-        // 统一走 resolveStoreUrl（默认路由到 flow-spaces-workflows 仓库 raw）
-        const url = resolveStoreUrl(`workflows/${item.filename}`);
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
-        const template: WorkflowTemplatePreset = await res.json();
-        await handleImportTemplate(template.data, installedWorkflowIds.get(item.id));
+        await installWorkflowTemplateFromStore(item, templates, installedWorkflowIds.get(item.id));
+        void loadWorkflows();
         setStoreMode(false);
       } finally {
         setImportingTemplateId(null);
       }
     },
-    [handleImportTemplate, installedWorkflowIds],
+    [installedWorkflowIds, loadWorkflows, templates],
   );
 
   const templateCategories = useMemo(

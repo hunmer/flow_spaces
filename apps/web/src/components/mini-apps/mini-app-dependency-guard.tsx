@@ -123,9 +123,7 @@ export function MiniAppDependencyGuard({ project, onPass }: {
         bump();
       }
 
-      // 工作流逐个安装（agents 去重 + agentConfigId 重映射见 lib/workflow-template-install）。
-      // 探测本地同名工作流（安装后 workflow.name = 模板 data.name）：命中则走更新分支，避免重复创建
-      const localWorkflows = await sdk.workflow.list();
+      // 逐次读取已安装列表，上一个工作流可能已自动安装本轮的子工作流。
       for (const dep of missingWorkflows) {
         const item = workflowByKey.get(dep);
         if (!item) {
@@ -134,10 +132,10 @@ export function MiniAppDependencyGuard({ project, onPass }: {
           continue;
         }
         try {
-          const installed = localWorkflows
+          const installed = (await sdk.workflow.list())
             .filter((wf) => normalizeWorkflowKey(wf.name) === normalizeWorkflowKey(item.name))
             .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-          await installWorkflowTemplateFromStore(item, installed?.id);
+          await installWorkflowTemplateFromStore(item, storeWorkflows, installed?.id);
         } catch {
           failures.push(dep);
         }

@@ -1,22 +1,22 @@
 'use client';
 
-import type { WorkflowNode } from '@flow-spaces/shared';
+import type { Workflow, WorkflowNode } from '@flow-spaces/shared';
+import type { WorkflowIndexItem } from '@/components/workflows/workflow-template-card';
 import type { WorkflowTemplatePreset } from '@/components/workflows/workflow-templates';
 import { resolveStoreUrl } from './agent-store';
 import { sdk } from './sdk';
 import { workflowApi } from './workflow-api';
 
 /**
- * 安装工作流模板（商店/导入共用）：
+ * 保存工作流模板：
  * - 模板携带的 agents 按 templateId 去重——已存在的 preset 复用，缺的按 createPreset 创建；
  * - 节点上的 agentConfigId 按新旧 id 映射重写；
  * - targetWorkflowId 传入时视为「更新」分支（覆盖同名工作流），否则新建工作流。
- * 提取自 workflows-page 的 handleImportTemplate，供依赖一键安装复用。
  */
-export async function installWorkflowTemplate(
+async function installWorkflowTemplate(
   templateData: WorkflowTemplatePreset['data'],
   targetWorkflowId?: string,
-): Promise<void> {
+): Promise<Workflow> {
   const { name, description, nodes, edges, agents } = templateData;
   const idMap: Record<string, string> = {};
 
@@ -54,28 +54,79 @@ export async function installWorkflowTemplate(
 
   // 已安装（更新）：覆盖同名工作流的节点/边/描述；未安装（导入）：新建工作流
   if (targetWorkflowId) {
-    await workflowApi.update(targetWorkflowId, {
+    return workflowApi.update(targetWorkflowId, {
       name,
       description,
       nodes: remappedNodes as unknown as WorkflowNode[],
       edges,
     });
-  } else {
-    await sdk.workflow.create({ name, description, nodes: remappedNodes as unknown as WorkflowNode[], edges });
   }
+  return sdk.workflow.create({ name, description, nodes: remappedNodes as unknown as WorkflowNode[], edges });
 }
 
-/**
- * 从商店索引条目安装工作流模板：拉取模板 JSON（统一走 resolveStoreUrl，
- * 默认路由到 flow-spaces-workflows 仓库 raw）后落库。
- */
+type StoreWorkflow = Pick<WorkflowIndexItem, 'id' | 'name' | 'filename'>;
+
 export async function installWorkflowTemplateFromStore(
-  item: { filename: string },
+  item: StoreWorkflow,
+  storeIndex: readonly StoreWorkflow[],
   targetWorkflowId?: string,
 ): Promise<void> {
-  const url = resolveStoreUrl(`workflows/${item.filename}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
-  const template: WorkflowTemplatePreset = await res.json();
-  await installWorkflowTemplate(template.data, targetWorkflowId);
+  const localWorkflows = new Map<string, Workflow>();
+  const installedDependencies = new Map<string, Workflow>();
+  const installing = new Set<string>();
+  let loadedLocalWorkflows = false;
+
+  async function install(entry: StoreWorkflow, targetId?: string): Promise<Workflow> {
+    const url = resolveStoreUrl(`workflows/${entry.filename}`);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
+    const template: WorkflowTemplatePreset = await res.json();
+    const nodes: WorkflowTemplatePreset['data']['nodes'] = [];
+
+    installing.add(entry.id);
+    try {
+      for (const node of template.data.nodes) {
+        const { workflowId, workflowName } = node.data;
+        if (node.type !== 'sub_workflow' || typeof workflowId !== 'string' || !workflowId) {
+          nodes.push(node);
+          continue;
+        }
+
+        if (!loadedLocalWorkflows) {
+          for (const workflow of await workflowApi.list()) localWorkflows.set(workflow.id, workflow);
+          loadedLocalWorkflows = true;
+        }
+        const exactMatch = localWorkflows.get(workflowId);
+        if (exactMatch && exactMatch.id !== targetId) {
+          nodes.push(node);
+          continue;
+        }
+
+        // 旧模板中的 workflowId 属于发布环境，workflowName 可用于定位商店中的依赖。
+        const storeMatches = storeIndex.filter(candidate => candidate.name === workflowName);
+        const dependency = storeIndex.find(candidate => candidate.id === workflowId)
+          ?? (storeMatches.length === 1 ? storeMatches[0] : undefined);
+        const name = dependency?.name ?? workflowName;
+        const localMatches = Array.from(localWorkflows.values()).filter(workflow =>
+          workflow.id !== targetId && workflow.name === name,
+        );
+        let resolved = localMatches.length === 1 ? localMatches[0] : undefined;
+        if (!resolved && localMatches.length === 0 && dependency && !installing.has(dependency.id)) {
+          resolved = installedDependencies.get(dependency.id) ?? await install(dependency);
+          installedDependencies.set(dependency.id, resolved);
+        }
+        nodes.push(resolved ? {
+          ...node,
+          data: { ...node.data, workflowId: resolved.id, workflowName: resolved.name },
+        } : node);
+      }
+      const saved = await installWorkflowTemplate({ ...template.data, nodes }, targetId);
+      localWorkflows.set(saved.id, saved);
+      return saved;
+    } finally {
+      installing.delete(entry.id);
+    }
+  }
+
+  await install(item, targetWorkflowId);
 }
