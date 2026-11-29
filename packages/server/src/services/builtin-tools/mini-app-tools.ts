@@ -223,7 +223,9 @@ const FALLBACK_AGENT_SPACES_UI_COMPONENTS = [
 ];
 
 const DEFAULT_WORKFLOW_SYNC_TIMEOUT_MS = 120_000;
-const MAX_WORKFLOW_SYNC_TIMEOUT_MS = 600_000;
+// game-asset-canvas 等生成画布的「工作流超时」设置默认 30 分钟（jimeng/可灵等异步生成
+// 常 >10 分钟），上限放宽到 60 分钟：仍钳制畸形超大值，防止同步调用无限等待。
+const MAX_WORKFLOW_SYNC_TIMEOUT_MS = 3_600_000;
 const WORKFLOW_POLL_INTERVAL_MS = 500;
 
 function listFlowSpacesUiComponents(): string[] {

@@ -13,7 +13,9 @@ type JsonRecord = Record<string, unknown>;
 let workflowExecutionManager: ExecutionManager | null = null;
 
 const DEFAULT_SYNC_TIMEOUT_MS = 120_000;
-const MAX_SYNC_TIMEOUT_MS = 600_000;
+// 与 mini-app-tools 的 MAX_WORKFLOW_SYNC_TIMEOUT_MS 同步放宽到 60 分钟：
+// 生成画布类 mini-app 的 workflowTimeoutMinutes 默认 30 分钟，需 >10 分钟的钳制上限。
+const MAX_SYNC_TIMEOUT_MS = 3_600_000;
 const POLL_INTERVAL_MS = 500;
 
 const pagingInputSchema = schema({
