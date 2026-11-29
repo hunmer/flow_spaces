@@ -1032,8 +1032,7 @@ function WorkflowEditorInner({
     execution.handleExecute();
   }, [execution, isWorkflowRunning]);
 
-  const canRunWorkflowTest = !state.isPreview
-    && execution.execStatus !== 'running'
+  const canRunWorkflowTest = execution.execStatus !== 'running'
     && execution.execStatus !== 'paused'
     && !execution.executionValidationError;
 
@@ -1332,7 +1331,6 @@ function WorkflowEditorInner({
             variables={workflow.variables || []}
             validationError={execution.executionValidationError}
             workflowId={state.workflowId}
-            isPreview={state.isPreview}
             onExecute={execution.handleExecute}
             onPause={execution.handlePauseExecution}
             onResume={execution.handleResumeExecution}
@@ -1448,7 +1446,6 @@ function WorkflowEditorInner({
             variables={workflow.variables || []}
             validationError={execution.executionValidationError}
             workflowId={state.workflowId}
-            isPreview={state.isPreview}
             onExecute={execution.handleExecute}
             onPause={execution.handlePauseExecution}
             onResume={execution.handleResumeExecution}
