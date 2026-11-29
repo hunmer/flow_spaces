@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import {
   Dialog as AriaDialog,
@@ -47,16 +47,27 @@ interface PopoverContextValue {
 }
 
 const PopoverContext = createContext<PopoverContextValue | null>(null);
-const PopoverPortalContext = createContext<Set<RefObject<HTMLElement | null>> | null>(null);
+interface PopoverPortalScope {
+  refs: Set<RefObject<HTMLElement | null>>;
+  parent: PopoverPortalScope | null;
+}
 
-/** 将嵌套 Portal 计入父级 Popover 的内部点击范围。 */
+const PopoverPortalContext = createContext<PopoverPortalScope | null>(null);
+
+/** 将嵌套 Portal 计入各级 Popover 的内部点击范围。 */
 export function usePopoverPortalRef() {
-  const parentRefs = useContext(PopoverPortalContext);
+  const scope = useContext(PopoverPortalContext);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    parentRefs?.add(ref);
-    return () => { parentRefs?.delete(ref); };
-  }, [parentRefs]);
+    for (let current = scope; current; current = current.parent) {
+      current.refs.add(ref);
+    }
+    return () => {
+      for (let current = scope; current; current = current.parent) {
+        current.refs.delete(ref);
+      }
+    };
+  }, [scope]);
   return ref;
 }
 
@@ -72,9 +83,11 @@ export interface PopoverTriggerProps {
 }
 
 export function PopoverTrigger({ isOpen: controlledOpen, defaultOpen = false, onOpenChange, children }: PopoverTriggerProps) {
+  const parentScope = useContext(PopoverPortalContext);
   const triggerRef = useRef<HTMLElement>(null);
   const popoverRef = useRef<HTMLElement>(null);
   const outsidePressRefs = useRef(new Set<RefObject<HTMLElement | null>>([triggerRef, popoverRef]));
+  const portalScope = useMemo(() => ({ refs: outsidePressRefs.current, parent: parentScope }), [parentScope]);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isOpen = controlledOpen ?? uncontrolledOpen;
   const setOpen = (next: boolean) => {
@@ -88,7 +101,7 @@ export function PopoverTrigger({ isOpen: controlledOpen, defaultOpen = false, on
 
   const [trigger, ...rest] = Children.toArray(children);
   return (
-    <PopoverPortalContext.Provider value={outsidePressRefs.current}>
+    <PopoverPortalContext.Provider value={portalScope}>
       <PopoverContext.Provider value={{ popoverRef }}>
         <AriaDialogTrigger isOpen={isOpen} onOpenChange={(next) => allowOpenChange(next) && setOpen(next)}>
           {isValidElement(trigger) ? (
