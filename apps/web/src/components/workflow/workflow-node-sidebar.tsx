@@ -236,25 +236,27 @@ export function WorkflowNodeSidebar({
                   <div className={viewMode === 'grid' ? 'grid grid-cols-2 gap-1 mt-0.5' : 'space-y-0.5 mt-0.5'}>
                     {nodes.map((node) => (
                       <HoverCard key={node.type} openDelay={400} closeDelay={100}>
-                        <HoverCardTrigger className={viewMode === 'grid' ? 'flex flex-col' : 'inline-block w-fit max-w-full'}>
-                          <div
-                            draggable
-                            className={viewMode === 'grid'
-                              ? 'flex flex-col items-center gap-1 px-2 py-2 text-xs rounded cursor-grab hover:bg-muted/50 active:cursor-grabbing text-center'
-                              : 'flex items-center gap-2 px-2 py-1.5 text-xs rounded cursor-grab hover:bg-muted/50 active:cursor-grabbing'}
-                            onClick={() => handleNodeClick(node.type)}
-                            onDragStart={(e) => onDragStart(e, node.type)}
-                          >
-                            <WorkflowNodeDefinitionIcon definition={node} className={viewMode === 'grid' ? 'h-5 w-5 shrink-0 text-muted-foreground' : 'h-3.5 w-3.5 shrink-0 text-muted-foreground'} />
-                            <div className="min-w-0 w-full">
-                              <div className="truncate">{node.label}</div>
-                              {node.description && viewMode === 'list' && (
-                                <div className="text-[10px] text-muted-foreground truncate">{node.description}</div>
-                              )}
-                            </div>
+                        <HoverCardTrigger
+                          render={(
+                            <div
+                              draggable
+                              className={viewMode === 'grid'
+                                ? 'flex flex-col items-center gap-1 px-2 py-2 text-xs rounded cursor-grab hover:bg-muted/50 active:cursor-grabbing text-center'
+                                : 'inline-flex w-fit max-w-full items-center gap-2 px-2 py-1.5 text-xs rounded cursor-grab hover:bg-muted/50 active:cursor-grabbing'}
+                              onClick={() => handleNodeClick(node.type)}
+                              onDragStart={(e) => onDragStart(e, node.type)}
+                            />
+                          )}
+                        >
+                          <WorkflowNodeDefinitionIcon definition={node} className={viewMode === 'grid' ? 'h-5 w-5 shrink-0 text-muted-foreground' : 'h-3.5 w-3.5 shrink-0 text-muted-foreground'} />
+                          <div className="min-w-0 w-full">
+                            <div className="truncate">{node.label}</div>
+                            {node.description && viewMode === 'list' && (
+                              <div className="text-[10px] text-muted-foreground truncate">{node.description}</div>
+                            )}
                           </div>
                         </HoverCardTrigger>
-                        <HoverCardContent className="w-72 p-3" side="right">
+                        <HoverCardContent className="w-72 max-w-[calc(100vw-24px)] overflow-auto p-3" side="bottom" align="start">
                           <div className="space-y-2">
                             <div className="flex items-center gap-2">
                               <WorkflowNodeDefinitionIcon definition={node} className="h-4 w-4 shrink-0 text-muted-foreground" />
