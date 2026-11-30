@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync, createWriteStream, rmSync, readdirSync, readFileSync, copyFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, posix } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import yauzl from 'yauzl';
@@ -12,6 +12,7 @@ import { executeDb as dbExecuteDb, executeDbTransaction as dbExecuteDbTransactio
 import * as fileService from './file.js';
 import { verifyStoreFileBuffer } from './store-file-checksum.js';
 import { downloadStoreFiles } from './store-download-pool.js';
+import { IMPORT_STATEMENT_RE, isRelativeSpecifier } from './mini-app-api-imports.js';
 
 export { store };
 export type { MiniAppProject };
@@ -464,6 +465,13 @@ export interface MiniAppInstallProgress {
   installDevelopment: boolean;
 }
 
+function isBundledStoreSource(path: string): boolean {
+  // These paths are read directly by the server or exposed as static runtime assets.
+  return path.startsWith('src/')
+    && !/^src\/(?:api\.js$|tools\.js$|api\/|services\/|vendor\/|assets\/)/.test(path)
+    && /\.(?:[cm]?[jt]sx?|css)$/.test(path);
+}
+
 export async function installFromStore(input: {
   id: string;
   /** app 源根的 raw base，如 .../flow-spaces-mini-apps/raw/refs/heads/main/tts */
@@ -497,19 +505,18 @@ export async function installFromStore(input: {
   const development = Array.isArray(input.development) ? input.development : [];
   const developmentPaths = new Set(development.map((f) => f?.path));
   const runtimeFiles = (input.files ?? []).filter((f) => !developmentPaths.has(f?.path));
-  const selectedFiles = installDevelopment === true ? [...runtimeFiles, ...development] : runtimeFiles;
-  const files = [...new Map(selectedFiles
+  const selectedFiles = installDevelopment ? [...runtimeFiles, ...development] : runtimeFiles;
+  const listedFiles = [...new Map(selectedFiles
     .filter((f) => f && isSafeRelPath(f.path) && typeof f.md5 === 'string' && f.md5.length === 32)
     .map((f) => [f.path, f])).values()];
-  if (!files.length) throw new Error('installFromStore: empty or invalid file list');
+  if (!listedFiles.length) throw new Error('installFromStore: empty or invalid file list');
   const base = input.baseUrl?.replace(/\/+$/, '');
   if (!base) throw new Error('installFromStore: baseUrl is required');
-  onProgress?.({ total: files.length, completed: 0, downloaded: 0, skipped: 0, installDevelopment });
 
   // 远端 manifest.json（清单内含）兜底合并——enabledPlugins/enableAgents 等字段不进商店索引，只存在 manifest 里；
   // input.manifest 已带（manifest.json 顶层）时直接采用
   let remoteManifest: Record<string, any> = {};
-  const manifestEntry = files.find((f) => f.path === 'manifest.json');
+  const manifestEntry = listedFiles.find((f) => f.path === 'manifest.json');
   if (manifestEntry && input.manifest?.enabledPlugins === undefined && input.manifest?.mainFile === undefined) {
     try {
       remoteManifest = JSON.parse((await fetchStoreBuffer(`${base}/manifest.json`)).toString('utf-8'));
@@ -520,7 +527,7 @@ export async function installFromStore(input: {
   const name = manifest.name ?? remoteManifest.name ?? appId;
   const type = (manifest.type ?? remoteManifest.type ?? 'react') as 'react' | 'html';
   const mainFile = manifest.mainFile ?? remoteManifest.mainFile ?? (type === 'react' ? 'index.jsx' : 'index.html');
-
+  const storeDist = !installDevelopment && type === 'react' && listedFiles.some((file) => file.path === 'dist/index.cjs');
   // upsert 元数据（不动 src/），随后逐文件增量写入 —— 失败抛错，重装时已一致文件自动跳过
   const project = store.upsertStoreProject({
     id: appId,
@@ -537,6 +544,28 @@ export async function installFromStore(input: {
   });
 
   const projectRoot = store.getProjectDir(project.id);
+  const prefetched = new Map<string, Buffer>();
+  if (storeDist) {
+    const byPath = new Map(listedFiles.map((file) => [file.path, file]));
+    const pending = new Set(['src/api.js']);
+    for (const path of pending) {
+      const file = byPath.get(path);
+      if (!file) continue;
+      const targetPath = join(projectRoot, path);
+      const buffer = md5OfFile(targetPath) === file.md5
+        ? readFileSync(targetPath)
+        : verifyStoreFileBuffer(await fetchStoreBuffer(`${base}/${path}`), file.md5, path);
+      prefetched.set(path, buffer);
+      for (const match of buffer.toString('utf8').matchAll(IMPORT_STATEMENT_RE)) {
+        if (isRelativeSpecifier(match[3])) pending.add(posix.join(posix.dirname(path), match[3]));
+      }
+    }
+  }
+  const files = storeDist
+    ? listedFiles.filter(({ path }) => prefetched.has(path) || (path !== `src/${mainFile}` && !isBundledStoreSource(path)))
+    : listedFiles;
+  onProgress?.({ total: files.length, completed: 0, downloaded: 0, skipped: 0, installDevelopment });
+
   mkdirSync(projectRoot, { recursive: true });
 
   let downloaded = 0;
@@ -551,7 +580,7 @@ export async function installFromStore(input: {
       reportProgress(file.path);
       return;
     }
-    const buf = verifyStoreFileBuffer(await fetchStoreBuffer(`${base}/${file.path}`), file.md5, file.path);
+    const buf = prefetched.get(file.path) ?? verifyStoreFileBuffer(await fetchStoreBuffer(`${base}/${file.path}`), file.md5, file.path);
     mkdirSync(dirname(targetPath), { recursive: true });
     writeFileSync(targetPath, buf);
     downloaded++;
@@ -563,6 +592,7 @@ export async function installFromStore(input: {
     storeUrl: input.storeUrl ?? base,
     storeChecksum: input.storeChecksum,
     storeDevelopment: installDevelopment,
+    storeDist,
   });
   return { project: installed, downloaded, skipped };
 }

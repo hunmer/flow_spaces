@@ -60,12 +60,13 @@ export default function MiniAppPreviewPageClient() {
   const [sourceCode, setSourceCode] = useState('');
   const [distBundle, setDistBundle] = useState<MiniAppDistBundle | null>(null);
   const fastLoading = useMiniAppFastLoading(projectId);
+  const developmentFastLoading = useMiniAppFastLoading(projectId, false);
   const [allFiles, setAllFiles] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [runtimeContext, setRuntimeContext] = useState<MiniAppRuntimeContext>(() => readRuntimeContextFromSearchParams(searchParams));
   const runtimeContextRef = useRef<MiniAppRuntimeContext>(runtimeContext);
-  const loadProjectInFlightRef = useRef<{ projectId: string; fastLoading: boolean; promise: Promise<void> } | null>(null);
+  const loadProjectInFlightRef = useRef<{ projectId: string; fastLoading: boolean; developmentFastLoading: boolean; promise: Promise<void> } | null>(null);
   const loadVersionRef = useRef(0);
   // 依赖守卫：声明了插件/工作流依赖时先核查，缺失展示一键安装空态（MiniAppDependencyGuard），
   // 通过（齐全/安装完成/用户跳过）后才渲染真正的预览
@@ -75,14 +76,16 @@ export default function MiniAppPreviewPageClient() {
 
   const loadProject = useCallback((onProgress?: (loaded: number, total: number) => void) => {
     const inFlight = loadProjectInFlightRef.current;
-    if (inFlight?.projectId === projectId && inFlight.fastLoading === fastLoading) return inFlight.promise;
+    if (inFlight?.projectId === projectId && inFlight.fastLoading === fastLoading
+      && inFlight.developmentFastLoading === developmentFastLoading) return inFlight.promise;
     const version = ++loadVersionRef.current;
 
     const request = (async () => {
       try {
         const p = await sdk.miniApp.get(projectId);
 
-        const dist = fastLoading && p.type === 'react' ? await loadMiniAppDist(sdk.miniApp, projectId) : null;
+        const useDist = p.storeDist || (p.storeDevelopment ? developmentFastLoading : fastLoading);
+        const dist = useDist && p.type === 'react' ? await loadMiniAppDist(sdk.miniApp, projectId) : null;
         if (dist) {
           if (version !== loadVersionRef.current) return;
           setProject(p);
@@ -136,12 +139,12 @@ export default function MiniAppPreviewPageClient() {
       }
     })();
 
-    loadProjectInFlightRef.current = { projectId, fastLoading, promise: request };
+    loadProjectInFlightRef.current = { projectId, fastLoading, developmentFastLoading, promise: request };
     void request.finally(() => {
       if (loadProjectInFlightRef.current?.promise === request) loadProjectInFlightRef.current = null;
     });
     return request;
-  }, [projectId, t, fastLoading]);
+  }, [projectId, t, fastLoading, developmentFastLoading]);
 
   useEffect(() => {
     setLoading(true);
@@ -248,6 +251,8 @@ export default function MiniAppPreviewPageClient() {
             devices={project.devices}
             files={allFiles}
             mainFile={project.mainFile}
+            storeDevelopment={project.storeDevelopment}
+            storeDist={project.storeDist}
             compiled={Boolean(distBundle)}
             compiledCss={distBundle?.css}
             allowScroll={embedded}

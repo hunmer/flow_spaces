@@ -221,7 +221,8 @@ function MiniAppListPage() {
   const handleUpdateMiniApp = async (update: MiniAppUpdate) => {
     setStoreImportingId(update.id);
     setStoreInstallProgress(null);
-    setStoreInstallingDevelopment(false);
+    const installDevelopment = installedMap[update.id]?.storeDevelopment;
+    setStoreInstallingDevelopment(installDevelopment === true);
     try {
       const app = await loadMiniAppUpdate(update);
       await sdk.miniApp.installFromStore({
@@ -230,7 +231,7 @@ function MiniAppListPage() {
         manifest: app,
         files: app.files,
         development: app.development,
-        installDevelopment: installedMap[update.id]?.storeDevelopment,
+        installDevelopment,
         storeUrl: update.storeUrl,
         storeChecksum: app.md5,
       }, setStoreInstallProgress);
@@ -493,6 +494,7 @@ function MiniAppListPage() {
       <MiniAppStoreDetailDialog
         item={selectedStoreItem}
         status={selectedStoreItem ? getInstallStatus(selectedStoreItem) : 'not-installed'}
+        canInstallRelease={!!selectedStoreItem && installedMap[selectedStoreItem.id]?.storeDevelopment === true}
         importing={!!selectedStoreItem && storeImportingId === selectedStoreItem.id}
         progress={storeInstallProgress ?? undefined}
         installingDevelopment={storeInstallingDevelopment}

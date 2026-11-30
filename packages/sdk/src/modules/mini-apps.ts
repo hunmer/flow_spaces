@@ -35,6 +35,8 @@ export interface MiniAppProject {
   storeChecksum?: string;
   /** 更新时保留开发版源码安装模式 */
   storeDevelopment?: boolean;
+  /** 商店发布版直接使用 dist 运行 */
+  storeDist?: boolean;
 }
 
 export interface MiniAppAgentConfig {

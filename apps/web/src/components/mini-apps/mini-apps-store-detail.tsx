@@ -40,6 +40,7 @@ interface MiniAppStoreDetailDialogProps {
   item: MiniAppIndexItem | null;
   /** 三态安装状态（与商店卡片一致） */
   status: MiniAppInstallStatus;
+  canInstallRelease?: boolean;
   /** 当前条目正在安装 */
   importing?: boolean;
   progress?: MiniAppInstallProgress;
@@ -55,6 +56,7 @@ interface MiniAppStoreDetailDialogProps {
 export function MiniAppStoreDetailDialog({
   item,
   status,
+  canInstallRelease,
   importing,
   progress,
   installingDevelopment,
@@ -143,16 +145,16 @@ export function MiniAppStoreDetailDialog({
               }
               size="sm"
               className="w-full h-8 mt-1"
-              disabled={disabled || importing || status === 'installed'}
+              disabled={disabled || importing || (status === 'installed' && !canInstallRelease)}
               aria-busy={importing && !installingDevelopment}
-              onClick={() => onInstall(item)}
+              onClick={() => onInstall(item, false)}
             >
               {importing && !installingDevelopment ? (
                 <>
                   <span className="me-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                   {progressLabel}
                 </>
-              ) : status === 'installed' ? (
+              ) : status === 'installed' && !canInstallRelease ? (
                 <>
                   <Check className="size-3.5 mr-1" />
                   {t('store.installed')}
@@ -169,19 +171,17 @@ export function MiniAppStoreDetailDialog({
                 </>
               )}
             </Button>
-            {(item.hasDevelopment || !!item.development?.length) && (
-              <DevelopmentButton
-                variant="secondary"
-                size="small"
-                className="w-full"
-                leadingIcon={RiCodeLine}
-                disabled={disabled || importing}
-                aria-busy={importing && installingDevelopment}
-                onClick={() => onInstall(item, true)}
-              >
-                {importing && installingDevelopment ? progressLabel : t('store.installDevelopment')}
-              </DevelopmentButton>
-            )}
+            <DevelopmentButton
+              variant="secondary"
+              size="small"
+              className="w-full"
+              leadingIcon={RiCodeLine}
+              disabled={disabled || importing}
+              aria-busy={importing && installingDevelopment}
+              onClick={() => onInstall(item, true)}
+            >
+              {importing && installingDevelopment ? progressLabel : t('store.installDevelopment')}
+            </DevelopmentButton>
           </aside>
           {/* 右栏（3/4）：README 介绍 */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6">

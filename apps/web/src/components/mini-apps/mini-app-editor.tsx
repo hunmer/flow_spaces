@@ -52,6 +52,7 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
     const [sourceCode, setSourceCode] = useState('');
     const [distBundle, setDistBundle] = useState<MiniAppDistBundle | null>(null);
     const fastLoading = useMiniAppFastLoading(projectId);
+    const developmentFastLoading = useMiniAppFastLoading(projectId, false);
     const [allFiles, setAllFiles] = useState<Record<string, string>>({});
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -90,7 +91,8 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
         const version = ++loadVersionRef.current;
         try {
             const p = await sdk.miniApp.get(projectId);
-            const dist = fastLoading && p.type === 'react' ? await loadMiniAppDist(sdk.miniApp, projectId) : null;
+            const useDist = p.storeDist || (p.storeDevelopment ? developmentFastLoading : fastLoading);
+            const dist = useDist && p.type === 'react' ? await loadMiniAppDist(sdk.miniApp, projectId) : null;
             if (dist) {
                 let content = '';
                 try { content = (await sdk.miniApp.readFile(projectId, p.mainFile)).content; } catch { /* dist-only install */ }
@@ -159,7 +161,7 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
             setError(err instanceof Error ? err.message : String(err));
             console.error('Failed to load mini-app files:', err);
         }
-    }, [projectId, commonT, fastLoading]);
+    }, [projectId, commonT, fastLoading, developmentFastLoading]);
 
     useEffect(() => {
         let cancelled = false;
@@ -229,6 +231,8 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
                     devices={project.devices}
                     files={allFiles}
                     mainFile={project.mainFile}
+                    storeDevelopment={project.storeDevelopment}
+                    storeDist={project.storeDist}
                     compiled={Boolean(distBundle)}
                     compiledCss={distBundle?.css}
                     shareUrl={shareUrl}

@@ -11,3 +11,7 @@
 - 商店现有应用没有统一 dist；新增根目录 dist/index.cjs（可选 index.css）约定与 pnpm mini-app:build 命令，不采用 iframe，直接复用宿主 React。
 - 快速模式缺失 bundle 时回退源码；HTML 保留现有链路。编辑页只补读入口源码作为 Agent 上下文。
 - 已加入加载请求版本保护，防止快速切换时旧请求覆盖新模式。
+
+## Mini App 商店安装版本
+- AI 音乐的清单同时列出 `dist/index.cjs` 与前端源码。无产物的 React 和 HTML 仍需原安装链路。
+- Agent 与服务端的运行文件可能位于 src 下，默认安装仍需保留。编辑器与独立预览均需支持直接加载发布产物。

@@ -36,6 +36,8 @@ export interface MiniAppProject {
   storeChecksum?: string;
   /** 更新时保留开发版源码安装模式 */
   storeDevelopment?: boolean;
+  /** 商店发布版直接使用 dist 运行 */
+  storeDist?: boolean;
 }
 
 function baseDir(): string {
@@ -202,6 +204,7 @@ export function rebuildIndex(): MiniAppProject[] {
         storeUrl: saved?.storeUrl ?? manifest.storeUrl,
         storeChecksum: saved?.storeChecksum ?? manifest.storeChecksum,
         storeDevelopment: saved?.storeDevelopment ?? manifest.storeDevelopment,
+        storeDist: saved?.storeDist ?? manifest.storeDist,
       });
     }
   }
@@ -513,6 +516,7 @@ export function upsertStoreProject(input: {
   storeUrl?: string;
   storeChecksum?: string;
   storeDevelopment?: boolean;
+  storeDist?: boolean;
 }): MiniAppProject {
   const id = safeNameId(input.id);
   const existing = getProject(id);
@@ -527,6 +531,7 @@ export function upsertStoreProject(input: {
       storeUrl: input.storeUrl ?? existing.storeUrl,
       storeChecksum: input.storeChecksum ?? existing.storeChecksum,
       storeDevelopment: input.storeDevelopment ?? existing.storeDevelopment,
+      storeDist: input.storeDist ?? existing.storeDist,
     };
     // 增量安装模式：更新分支不回写项目目录的 manifest.json——
     // 文件级 md5 幂等要求本地文件与商店源字节一致；storeUrl 等商店元数据只进 index.json 注册表。
@@ -560,6 +565,7 @@ export function upsertStoreProject(input: {
     storeUrl: input.storeUrl,
     storeChecksum: input.storeChecksum,
     storeDevelopment: input.storeDevelopment,
+    storeDist: input.storeDist,
   };
 
   const targetDir = projectDir(id);

@@ -79,6 +79,58 @@ test('store installs runtime files by default, adds development on request, and 
     // 没有 development 的旧应用继续按原清单安装。
     const legacy = await installFromStore({ ...input, id: 'test-legacy', manifest: { ...input.manifest, name: 'test-legacy' }, files: [entry(runtimePath), entry(sourcePath)], development: undefined });
     assert.equal(legacy.downloaded, 2);
+
+    // 同时发布源码和根目录 dist，未声明 development 的应用也可安装开发版。
+    const bundle = 'dist/index.cjs';
+    const css = 'dist/index.css';
+    const main = 'src/index.jsx';
+    const helper = 'src/components/helper.js';
+    const api = 'src/api.js';
+    const apiHelper = 'src/utils/api-helper.js';
+    const asset = 'src/assets/logo.svg';
+    contents.set(bundle, 'module.exports.default = () => null');
+    contents.set(css, '.app {}');
+    contents.set(main, 'export default () => null');
+    contents.set(helper, 'export const value = 1');
+    contents.set(api, 'import { value } from "./utils/api-helper.js";\nexport default { value };');
+    contents.set(apiHelper, 'export const value = 42');
+    contents.set(asset, '<svg/>');
+    const reactInput = {
+      id: 'test-bundle', baseUrl: input.baseUrl,
+      manifest: { name: 'test-bundle', type: 'react' as const, mainFile: 'index.jsx' },
+      files: [bundle, css, main, helper, api, apiHelper, asset, runtimePath].map(entry),
+    };
+
+    requested.length = 0;
+    const release = await installFromStore(reactInput);
+    assert.deepEqual(requested.sort(), [bundle, css, api, apiHelper, asset, runtimePath].sort());
+    assert.equal(release.project.storeDist, true);
+    assert.equal(existsSync(join(store.getProjectDir(release.project.id), main)), false);
+    assert.deepEqual(store.readDistBundle(release.project.id), { code: contents.get(bundle), css: contents.get(css) });
+    assert.equal(store.rebuildIndex().find(project => project.id === release.project.id)?.storeDist, true);
+
+    requested.length = 0;
+    const reactDevelopment = await installFromStore({ ...reactInput, installDevelopment: true });
+    assert.deepEqual(requested.sort(), [main, helper].sort());
+    assert.equal(reactDevelopment.project.storeDist, false);
+    assert.equal(reactDevelopment.project.storeDevelopment, true);
+
+    contents.set(main, 'export default () => "new source"');
+    const updatedReactInput = { ...reactInput, files: reactInput.files.map(file => entry(file.path)) };
+    const sourceOnly = await installFromStore({
+      ...updatedReactInput,
+      id: 'test-source-only',
+      manifest: { ...reactInput.manifest, name: 'test-source-only' },
+      files: [entry(main)],
+    });
+    assert.equal(sourceOnly.project.storeDist, false);
+    assert.equal(sourceOnly.downloaded, 1);
+
+    requested.length = 0;
+    const switchedToRelease = await installFromStore({ ...updatedReactInput, installDevelopment: false });
+    assert.deepEqual(requested, []);
+    assert.equal(switchedToRelease.project.storeDevelopment, false);
+    assert.equal(switchedToRelease.project.storeDist, true);
   } finally {
     globalThis.fetch = originalFetch;
     if (previousDataDir === undefined) delete process.env.FLOW_SPACES_DATA_DIR;

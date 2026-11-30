@@ -28,9 +28,9 @@ export const useMiniAppLoadingStore = create<MiniAppLoadingState>()(persist((set
   partialize: ({ fastLoading, overrides }) => ({ fastLoading, overrides }),
 }));
 
-export function useMiniAppFastLoading(projectId?: string): boolean {
+export function useMiniAppFastLoading(projectId?: string, useGlobalPreference = true): boolean {
   return useMiniAppLoadingStore((state) => resolveMiniAppFastLoading(
-    state.fastLoading, projectId ? state.overrides[projectId] : undefined,
+    useGlobalPreference && state.fastLoading, projectId ? state.overrides[projectId] : undefined,
   ));
 }
 

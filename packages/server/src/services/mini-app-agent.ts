@@ -16,6 +16,7 @@ import { requestMiniAppClient } from './mini-app-client-rpc.js';
 import type { BuiltInAgentToolName, WorkflowAgentTimelineItem } from '@flow-spaces/shared';
 import { formatSimpleConversationHistory } from '../ws/agent-prompt.js';
 import { createThinkTagSplitter } from './think-tags.js';
+import { IMPORT_STATEMENT_RE, isRelativeSpecifier } from './mini-app-api-imports.js';
 
 export interface ApiCtx {
   projectId: string;
@@ -52,9 +53,6 @@ const askUserQuestionRuns = new Map<string, {
  * `export { }` 列表、`export default`），把导出绑定为函数作用域参数；
  * 裸包名（非相对路径）保持旧约定：剥离并忽略。复用 services 的编译约定（见 mini-app-services.ts）。
  */
-
-/** 匹配整条 `import ... from '...'`（支持多行 named import）。 */
-const IMPORT_STATEMENT_RE = /^[ \t]*import\s+([^;]+?)\s+from\s+(['"])([^'"]+)\2\s*;?[ \t]*$/gms;
 
 interface ParsedImport {
   defaultLocal?: string;
@@ -104,10 +102,6 @@ function stripImportStatements(code: string): { code: string; imports: ParsedImp
 }
 
 type EsModuleExports = Record<string, unknown>;
-
-function isRelativeSpecifier(source: string): boolean {
-  return source.startsWith('./') || source.startsWith('../');
-}
 
 /** 递归读取并求值一个 mini-app ESM 模块，返回其导出表。 */
 function loadEsModule(absPath: string, cache: Map<string, EsModuleExports>, loading: Set<string>): EsModuleExports {
