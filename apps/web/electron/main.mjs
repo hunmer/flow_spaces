@@ -90,12 +90,14 @@ function applyWindowOpenHandler(w) {
   });
   w.webContents.setWindowOpenHandler(({ url }) => {
     try {
-      if (new URL(url).origin === appOrigin) {
+      const target = new URL(url);
+      if (target.origin === appOrigin) {
         // 手动创建子窗口：overrideBrowserWindowConfiguration 无法可靠覆盖
-        // webPreferences.preload（preload 不注入 → electronAPI 缺失 → 标题栏不渲染），
-        // 因此 deny 后自建 BrowserWindow，确保 frameless + preload 全部生效。
+        // webPreferences.preload，因此 deny 后自建 BrowserWindow。
         const child = new BrowserWindow({
           ...DEFAULT_WINDOW_OPTIONS,
+          // miniapp 文件页面用系统标题栏，应用路由使用自绘标题栏。
+          frame: /^\/api\/mini-apps\/[^/]+\/src\/file\//.test(target.pathname),
           webPreferences: {
             preload: path.join(__dirname, "preload.cjs"),
             contextIsolation: true,

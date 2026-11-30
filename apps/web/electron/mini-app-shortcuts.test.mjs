@@ -66,6 +66,7 @@ async function testDesktopShortcut(platform) {
   const handlers = new Map();
   const shortcuts = [];
   const macShortcuts = [];
+  const externalUrls = [];
   const app = Object.assign(new EventEmitter(), {
     isPackaged: false,
     setName() {}, setAppUserModelId() {},
@@ -74,11 +75,13 @@ async function testDesktopShortcut(platform) {
     getPath: () => "C:\\Desktop",
   });
   class FakeWindow extends EventEmitter {
-    constructor() {
+    constructor(options) {
       super();
+      this.options = options;
       windows.push(this);
       this.webContents = Object.assign(new EventEmitter(), {
-        setWindowOpenHandler() {}, getURL: () => this.url,
+        setWindowOpenHandler: (handler) => { this.openWindow = handler; },
+        getURL: () => this.url,
       });
     }
     async loadURL(url) { this.url = url; }
@@ -99,7 +102,10 @@ async function testDesktopShortcut(platform) {
     process: { env: {}, platform, execPath: input.executable, argv: ["electron", "--mini-app=cold"] },
     fetch: async () => ({ ok: true }),
     ipcMain: { on() {}, handle: (name, handler) => handlers.set(name, handler) },
-    shell: { writeShortcutLink: (...args) => { shortcuts.push(args); return true; } },
+    shell: {
+      openExternal: (url) => externalUrls.push(url),
+      writeShortcutLink: (...args) => { shortcuts.push(args); return true; },
+    },
   });
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   await settle();
@@ -130,6 +136,20 @@ async function testDesktopShortcut(platform) {
     assert.equal(shortcuts[0][2].icon, "C:/icons/app.ico");
   }
   assert.throws(() => create({ sender: { getURL: () => "https://example.com" } }, input));
+
+  const appOrigin = new URL(windows[0].url).origin;
+  const fileUrl = `${appOrigin}/api/mini-apps/game-asset-canvas/src/file/vendor/pixelorama-web/index.html?nosplash=1`;
+  assert.equal(windows[0].openWindow({ url: fileUrl }).action, "deny");
+  assert.equal(windows[2].options.frame, true);
+  assert.equal(windows[2].url, fileUrl);
+
+  windows[0].openWindow({ url: `${appOrigin}/mini-apps-preview?id=cold` });
+  assert.equal(windows[3].options.frame, false);
+
+  const externalUrl = "https://www.photopea.com";
+  assert.equal(windows[0].openWindow({ url: externalUrl }).action, "deny");
+  assert.deepEqual(externalUrls, [externalUrl]);
+  assert.equal(windows.length, 4);
 }
 
 
