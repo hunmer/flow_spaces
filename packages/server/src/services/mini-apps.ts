@@ -468,7 +468,7 @@ export interface MiniAppInstallProgress {
 function isBundledStoreSource(path: string): boolean {
   // These paths are read directly by the server or exposed as static runtime assets.
   return path.startsWith('src/')
-    && !/^src\/(?:api\.js$|tools\.js$|api\/|services\/|vendor\/|assets\/)/.test(path)
+    && !/^src\/(?:api\.js$|tools\.js$|background\.js$|api\/|services\/|vendor\/|assets\/)/.test(path)
     && /\.(?:[cm]?[jt]sx?|css)$/.test(path);
 }
 

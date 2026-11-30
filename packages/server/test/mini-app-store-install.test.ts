@@ -86,6 +86,7 @@ test('store installs runtime files by default, adds development on request, and 
     const main = 'src/index.jsx';
     const helper = 'src/components/helper.js';
     const api = 'src/api.js';
+    const background = 'src/background.js';
     const apiHelper = 'src/utils/api-helper.js';
     const asset = 'src/assets/logo.svg';
     contents.set(bundle, 'module.exports.default = () => null');
@@ -94,16 +95,17 @@ test('store installs runtime files by default, adds development on request, and 
     contents.set(helper, 'export const value = 1');
     contents.set(api, 'import { value } from "./utils/api-helper.js";\nexport default { value };');
     contents.set(apiHelper, 'export const value = 42');
+    contents.set(background, 'export default () => null');
     contents.set(asset, '<svg/>');
     const reactInput = {
       id: 'test-bundle', baseUrl: input.baseUrl,
       manifest: { name: 'test-bundle', type: 'react' as const, mainFile: 'index.jsx' },
-      files: [bundle, css, main, helper, api, apiHelper, asset, runtimePath].map(entry),
+      files: [bundle, css, main, helper, api, apiHelper, background, asset, runtimePath].map(entry),
     };
 
     requested.length = 0;
     const release = await installFromStore(reactInput);
-    assert.deepEqual(requested.sort(), [bundle, css, api, apiHelper, asset, runtimePath].sort());
+    assert.deepEqual(requested.sort(), [bundle, css, api, apiHelper, background, asset, runtimePath].sort());
     assert.equal(release.project.storeDist, true);
     assert.equal(existsSync(join(store.getProjectDir(release.project.id), main)), false);
     assert.deepEqual(store.readDistBundle(release.project.id), { code: contents.get(bundle), css: contents.get(css) });

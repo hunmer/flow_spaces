@@ -28,6 +28,7 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 
 ## 更多
 
+- [Mini App 打包指南](docs/miniapp/mini-app-packaging.md)
 - AI 上下文索引（模块导航/约定/FAQ）：[CLAUDE.md](CLAUDE.md)
 - 商店内容仓库（插件/工作流/Mini App 模板，2026-11 自 `packages/templates` 拆出）：
   - 插件模板：[hunmer/flow-spaces-plugins](https://github.com/hunmer/flow-spaces-plugins)
