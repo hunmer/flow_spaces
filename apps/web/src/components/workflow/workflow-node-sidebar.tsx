@@ -256,7 +256,7 @@ export function WorkflowNodeSidebar({
                             )}
                           </div>
                         </HoverCardTrigger>
-                        <HoverCardContent className="w-72 max-w-[calc(100vw-24px)] overflow-auto p-3" side="bottom" align="start">
+                        <HoverCardContent className="w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-16px)] overflow-auto p-3" side="right" align="start" sideOffset={8}>
                           <div className="space-y-2">
                             <div className="flex items-center gap-2">
                               <WorkflowNodeDefinitionIcon definition={node} className="h-4 w-4 shrink-0 text-muted-foreground" />
