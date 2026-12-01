@@ -51,6 +51,23 @@ function compareVersion(left: string | undefined, right: string | undefined): nu
   return 0;
 }
 
+function getUpdatablePluginIds(plugins: WorkflowPlugin[], storeById: Map<string, StoreWorkflowPlugin>): Set<string> {
+  const ids = new Set<string>();
+  for (const plugin of plugins) {
+    const store = storeById.get(plugin.id);
+    if (!store) continue;
+    const order = compareVersion(store.version, plugin.version);
+    const localMd5 = plugin.md5?.trim().toLowerCase();
+    const storeMd5 = store.md5?.trim().toLowerCase();
+    const hasNewerVersion = Boolean(store.version) && order > 0;
+    const hasChangedPackage = order === 0 && localMd5 && storeMd5 && localMd5 !== storeMd5;
+    if (hasNewerVersion || hasChangedPackage) {
+      ids.add(plugin.id);
+    }
+  }
+  return ids;
+}
+
 export function WorkflowPluginsDialog({
   open,
   onOpenChange,
@@ -71,6 +88,7 @@ export function WorkflowPluginsDialog({
   const [storePlugins, setStorePlugins] = useState<StoreWorkflowPlugin[]>([]);
   const [loading, setLoading] = useState(false);
   const [storeLoading, setStoreLoading] = useState(false);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('__all__');
   const [status, setStatus] = useState<'all' | 'enabled' | 'disabled'>('all');
@@ -103,14 +121,7 @@ export function WorkflowPluginsDialog({
   const sourcePlugins = activeTab === 'store' ? workflowStorePlugins : plugins;
 
   const storePluginById = useMemo(() => new Map(storePlugins.map(p => [p.id, p])), [storePlugins]);
-  const needsUpdateMap = useMemo(() => {
-    const map = new Map<string, boolean>();
-    for (const plugin of plugins) {
-      const sp = storePluginById.get(plugin.id);
-      if (sp?.version && compareVersion(sp.version, plugin.version) > 0) map.set(plugin.id, true);
-    }
-    return map;
-  }, [plugins, storePluginById]);
+  const updatablePluginIds = useMemo(() => getUpdatablePluginIds(plugins, storePluginById), [plugins, storePluginById]);
 
   const tags = useMemo(() => {
     const set = new Set<string>();
@@ -168,23 +179,28 @@ export function WorkflowPluginsDialog({
   async function loadPlugins() {
     setLoading(true);
     try {
-      setPlugins(await pluginApi.listWorkflowPlugins());
+      const items = await pluginApi.listWorkflowPlugins();
+      setPlugins(items);
+      return items;
+    } catch (error) {
+      console.warn('[WorkflowPluginsDialog] Failed to load local plugins', error);
+      return null;
     } finally {
       setLoading(false);
     }
   }
 
-  async function loadStorePlugins() {
+  async function loadStorePlugins(cache?: RequestCache) {
     setStoreLoading(true);
     try {
-      try {
-        const data = await fetchStoreIndex<StoreWorkflowPlugin>(`plugins/index_${locale}.json`);
-        setStorePlugins(data);
-      } catch {
-        setStorePlugins(await fetchStoreIndex<StoreWorkflowPlugin>('plugins/index.json'));
-      }
-    } catch {
-      setStorePlugins([]);
+      const items = await fetchStoreIndex<StoreWorkflowPlugin>(`plugins/index_${locale}.json`, { cache })
+        .catch(() => fetchStoreIndex<StoreWorkflowPlugin>('plugins/index.json', { cache }));
+      if (!Array.isArray(items)) throw new Error('Invalid plugin store index');
+      setStorePlugins(items);
+      return items;
+    } catch (error) {
+      console.warn('[WorkflowPluginsDialog] Failed to load the plugin store index', error);
+      return null;
     } finally {
       setStoreLoading(false);
     }
@@ -404,12 +420,22 @@ export function WorkflowPluginsDialog({
   }
 
   function handleUpdateAll() {
-    enqueueUpdate(plugins.filter(p => needsUpdateMap.has(p.id)).map(p => p.id));
+    enqueueUpdate([...updatablePluginIds]);
   }
 
-  async function handleRefresh() {
-    if (activeTab === 'store') await loadStorePlugins();
-    else await Promise.all([loadPlugins(), loadStorePlugins()]);
+  async function handleCheckUpdates() {
+    setCheckingUpdates(true);
+    try {
+      const [local, store] = await Promise.all([loadPlugins(), loadStorePlugins('no-store')]);
+      if (!local || !store) {
+        toast.error(t(!local ? 'checkUpdatesLocalFailed' : 'checkUpdatesStoreFailed'));
+        return;
+      }
+      const count = getUpdatablePluginIds(local, new Map(store.map(plugin => [plugin.id, plugin]))).size;
+      toast.success(count > 0 ? t('checkUpdatesFound', { count }) : t('checkUpdatesNone'));
+    } finally {
+      setCheckingUpdates(false);
+    }
   }
 
   function clearFilters() {
@@ -511,16 +537,23 @@ export function WorkflowPluginsDialog({
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 {t('cancelUpdate', { count: pending.length })}
               </Button>
-            ) : needsUpdateMap.size > 0 && (
-              <Button variant="outline" size="sm" className="h-7 gap-1 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" disabled={installingIds.size > 0} onClick={handleUpdateAll}>
+            ) : updatablePluginIds.size > 0 && (
+              <Button variant="outline" size="sm" className="h-7 gap-1 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" disabled={installingIds.size > 0 || checkingUpdates} onClick={handleUpdateAll}>
                 <RefreshCw className="h-3.5 w-3.5" />
-                {t('updateAll', { count: needsUpdateMap.size })}
+                {t('updateAll', { count: updatablePluginIds.size })}
               </Button>
             )}
-            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={handleRefresh}>
-              <RefreshCw className={`h-3.5 w-3.5 ${currentLoading ? 'animate-spin' : ''}`} />
-              {t('refresh')}
-            </Button>
+            {activeTab === 'local' ? (
+              <Button variant="ghost" size="sm" className="h-7 gap-1 text-caption-1-medium" disabled={checkingUpdates || loading || storeLoading || updateInProgress || installingIds.size > 0} onClick={handleCheckUpdates}>
+                <RefreshCw className={checkingUpdates ? 'size-3.5 animate-spin' : 'size-3.5'} />
+                {t(checkingUpdates ? 'checkingUpdates' : 'checkUpdates')}
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" disabled={storeLoading} onClick={() => loadStorePlugins()}>
+                <RefreshCw className={storeLoading ? 'size-3.5 animate-spin' : 'size-3.5'} />
+                {t('refresh')}
+              </Button>
+            )}
           </DialogHeader>
 
           <div className="border-b px-4 py-2">
@@ -628,7 +661,7 @@ export function WorkflowPluginsDialog({
                   plugin={plugin}
                   inWorkflow={enabledPluginIds.has(plugin.id)}
                   disabled={!workflow}
-                  needsUpdate={Boolean(needsUpdateMap.get(plugin.id))}
+                  needsUpdate={updatablePluginIds.has(plugin.id)}
                   updateQueued={pending.includes(plugin.id) || inFlight.has(plugin.id)}
                   updating={inFlight.has(plugin.id)}
                   updateFailed={failedIds.has(plugin.id)}

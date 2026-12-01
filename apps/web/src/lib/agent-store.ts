@@ -77,7 +77,7 @@ function categorySourceBases(category: StoreCategory): string[] {
  * 拉取商店索引：三类商店内容按源列表顺序故障转移（第一个成功者胜出并
  * 记为该类当前源）；其余内容单地址直取。
  */
-export async function fetchStoreIndex<T>(path: string, { rememberSource = true }: { rememberSource?: boolean } = {}): Promise<T[]> {
+export async function fetchStoreIndex<T>(path: string, { rememberSource = true, cache }: { rememberSource?: boolean; cache?: RequestCache } = {}): Promise<T[]> {
   const cleanPath = path.replace(/^\/+/, '');
   const category = typeof window === 'undefined' ? null : matchStoreCategory(cleanPath);
 
@@ -89,7 +89,7 @@ export async function fetchStoreIndex<T>(path: string, { rememberSource = true }
     for (const base of bases) {
       const url = `${base}/${suffix}`;
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { cache });
         if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
         if (rememberSource) rememberActiveSourceBase(category, base);
         return (await res.json()) as T[];
@@ -103,7 +103,7 @@ export async function fetchStoreIndex<T>(path: string, { rememberSource = true }
   }
 
   const url = resolveStoreUrl(cleanPath);
-  const res = await fetch(url);
+  const res = await fetch(url, { cache });
   if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
   return res.json();
 }

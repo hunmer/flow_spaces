@@ -1082,23 +1082,26 @@ async function installStorePlugin(pluginId: string, sourceUrl: string, files?: s
   return tryInstallStoreCommonFiles(pluginId, sourceUrl, files);
 }
 
+function recordPluginInstallation(plugin: PluginMeta, storeMd5?: string | null): PluginMeta {
+  const state = readState();
+  if (storeMd5) {
+    state.installedMd5 ??= {};
+    state.installedMd5[plugin.id] = storeMd5;
+  } else if (storeMd5 === null && state.installedMd5) {
+    delete state.installedMd5[plugin.id];
+  }
+  const installedAt = Date.now();
+  state.installedAt ??= {};
+  state.installedAt[plugin.id] = installedAt;
+  writeState(state);
+  return { ...plugin, installedAt, md5: state.installedMd5?.[plugin.id] };
+}
+
 export async function installTemplatePlugin(pluginId: string, sourceUrl?: string, md5?: string, files?: string[]): Promise<PluginMeta> {
   resetPluginRuntime(pluginId);
-  // Save md5 + installedAt before install so normalizePlugin picks it up
-  {
-    const state = readState();
-    if (md5) {
-      if (!state.installedMd5) state.installedMd5 = {};
-      state.installedMd5[pluginId] = md5;
-    }
-    if (!state.installedAt) state.installedAt = {};
-    state.installedAt[pluginId] = Date.now();
-    writeState(state);
-  }
-
   if (sourceUrl) {
     const plugin = await installStorePlugin(pluginId, sourceUrl, files);
-    if (plugin) return plugin;
+    if (plugin) return recordPluginInstallation(plugin, md5 || null);
   }
 
   const sourceDir = findTemplatePluginDir(pluginId);
@@ -1115,18 +1118,7 @@ export async function installTemplatePlugin(pluginId: string, sourceUrl?: string
     });
   }
   installPluginDependencies(targetDir);
-  if (id !== pluginId) {
-    const state = readState();
-    if (md5) {
-      if (!state.installedMd5) state.installedMd5 = {};
-      state.installedMd5[id] = md5;
-    }
-    if (!state.installedAt) state.installedAt = {};
-    state.installedAt[id] = state.installedAt?.[pluginId] ?? Date.now();
-    delete state.installedAt?.[pluginId];
-    writeState(state);
-  }
-  return setPluginEnabled(id, true);
+  return recordPluginInstallation(setPluginEnabled(id, true));
 }
 
 export function getPluginConfig(pluginId: string): Record<string, string> {
