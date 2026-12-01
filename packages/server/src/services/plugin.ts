@@ -226,22 +226,18 @@ function createPluginTranslator(dir: string, locale?: string): PluginTranslator 
   };
 }
 
-function hasPackageDependencies(dir: string): boolean {
+function installPluginDependencies(dir: string): boolean {
   const pkg = readJsonFile<{ dependencies?: Record<string, string> }>(path.join(dir, 'package.json'));
-  return Boolean(pkg?.dependencies && Object.keys(pkg.dependencies).length > 0);
-}
-
-function installPluginDependencies(dir: string): void {
-  if (!hasPackageDependencies(dir)) return;
-  if (existsSync(path.join(dir, 'node_modules'))) return;
+  const dependencies = Object.keys(pkg?.dependencies ?? {});
+  const isInstalled = (name: string) => existsSync(path.join(dir, 'node_modules', name, 'package.json'));
+  if (dependencies.every(isInstalled)) return false;
 
   const npmSettings = getNpmSettings();
   const npmCommand = 'npm';
-  const npmArgs = ['install', '--omit=dev', `--registry=${npmSettings.registry}`];
-  if (npmSettings.proxy) {
-    npmArgs.push(`--proxy=${npmSettings.proxy}`, `--https-proxy=${npmSettings.proxy}`);
-  }
-  const result = spawnSync(npmCommand, npmArgs, {
+  const npmArgs = ['install', '--omit=dev'];
+  const windows = process.platform === 'win32';
+  const command = `${npmCommand} ${npmArgs.join(' ')}`;
+  const result = spawnSync(windows ? command : npmCommand, windows ? [] : npmArgs, {
     cwd: dir,
     encoding: 'utf-8',
     env: {
@@ -252,7 +248,7 @@ function installPluginDependencies(dir: string): void {
         NPM_CONFIG_HTTPS_PROXY: npmSettings.proxy,
       } : {}),
     },
-    shell: process.platform === 'win32',
+    shell: windows,
     stdio: 'pipe',
   });
 
@@ -260,7 +256,7 @@ function installPluginDependencies(dir: string): void {
     const detail = (result.error?.message || result.stderr || result.stdout || '').trim();
     console.error('[plugin] failed to install dependencies', {
       dir,
-      command: `${npmCommand} ${npmArgs.join(' ')}`,
+      command,
       registry: npmSettings.registry,
       proxy: npmSettings.proxy ? 'configured' : 'none',
       status: result.status,
@@ -271,6 +267,9 @@ function installPluginDependencies(dir: string): void {
     });
     throw new Error(`Failed to install plugin dependencies in ${dir}${detail ? `: ${detail}` : ''}`);
   }
+  const missing = dependencies.filter(name => !isInstalled(name));
+  if (missing.length) throw new Error(`Missing plugin dependencies in ${dir}: ${missing.join(', ')}`);
+  return true;
 }
 
 const ICON_FILENAMES = ['icon.svg', 'icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp'];
@@ -813,11 +812,18 @@ export function uninstallPlugin(pluginId: string): void {
 }
 
 export function setPluginEnabled(pluginId: string, enabled: boolean): PluginMeta {
+  const plugin = listPlugins().find(item => item.id === pluginId);
+  if (!plugin) throw new Error('Plugin not found');
+  if (enabled) {
+    const dir = resolvePluginDir(pluginId);
+    if (!dir) throw new Error('Plugin not found');
+    const repairedDependencies = installPluginDependencies(dir);
+    if (repairedDependencies || pluginRuntimeState.get(pluginId)?.failureReason) resetPluginRuntime(pluginId);
+  }
+
   const state = readState();
   state.enabled[pluginId] = enabled;
   writeState(state);
-  const plugin = listPlugins().find(item => item.id === pluginId);
-  if (!plugin) throw new Error('Plugin not found');
   if (enabled) {
     void ensurePluginStartupForTrigger(pluginId, 'server-load').catch(error => {
       console.error(`[plugin:${pluginId}] startup failed`, error);
@@ -825,7 +831,7 @@ export function setPluginEnabled(pluginId: string, enabled: boolean): PluginMeta
   } else {
     stopPluginSidecar(pluginId);
   }
-  return plugin;
+  return { ...plugin, enabled };
 }
 
 async function ensurePluginStartupForTrigger(pluginId: string, trigger: PluginStartupTrigger): Promise<void> {
@@ -910,7 +916,7 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function tryInstallStoreZip(pluginId: string, sourceUrl: string): Promise<PluginMeta | null> {
+async function tryInstallStoreZip(pluginId: string, sourceUrl: string): Promise<boolean> {
   try {
     const zip = new AdmZip(await fetchBuffer(inferStoreZipUrl(sourceUrl)));
     const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
@@ -932,15 +938,14 @@ async function tryInstallStoreZip(pluginId: string, sourceUrl: string): Promise<
     const manifest = readManifestFromDir(targetDir);
     if (!manifest) throw new Error('Store plugin manifest not found');
     if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
-    installPluginDependencies(targetDir);
-    return setPluginEnabled(pluginId, true);
+    return true;
   } catch (error) {
     console.warn('[plugin] store zip install skipped', {
       pluginId,
       sourceUrl,
       error: error instanceof Error ? error.message : String(error),
     });
-    return null;
+    return false;
   }
 }
 
@@ -971,9 +976,9 @@ async function listGithubStoreFiles(sourceUrl: string): Promise<StoreFile[] | nu
   return files;
 }
 
-async function tryInstallGithubStoreDir(pluginId: string, sourceUrl: string): Promise<PluginMeta | null> {
+async function tryInstallGithubStoreDir(pluginId: string, sourceUrl: string): Promise<boolean> {
   const files = await listGithubStoreFiles(sourceUrl);
-  if (!files?.length) return null;
+  if (!files?.length) return false;
 
   const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
   ensureDir(pluginsDir());
@@ -989,11 +994,10 @@ async function tryInstallGithubStoreDir(pluginId: string, sourceUrl: string): Pr
   const manifest = readManifestFromDir(targetDir);
   if (!manifest) throw new Error('Store plugin manifest not found');
   if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
-  installPluginDependencies(targetDir);
-  return setPluginEnabled(pluginId, true);
+  return true;
 }
 
-async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, fileList?: string[]): Promise<PluginMeta | null> {
+async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, fileList?: string[]): Promise<boolean> {
   const base = sourceUrl.replace(/\/+$/, '');
   const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
   const manifestNames = ['plugin.json', 'manifest.json', 'info.json', 'web-plugin.json', 'package.json'];
@@ -1011,13 +1015,14 @@ async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, f
       continue;
     }
   }
-  if (!manifest || !manifestName) return null;
+  if (!manifest || !manifestName) return false;
 
   if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
 
   // 优先使用 index.json 提供的实际文件清单；回退到硬编码白名单（兼容旧索引/未带 files 的安装请求）
   let files: Set<string>;
-  if (Array.isArray(fileList) && fileList.length) {
+  const hasFileList = Array.isArray(fileList) && fileList.length > 0;
+  if (hasFileList) {
     files = new Set(fileList);
     if (manifestName) files.add(manifestName);
   } else {
@@ -1057,28 +1062,24 @@ async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, f
       const targetPath = path.join(targetDir, file);
       mkdirSync(path.dirname(targetPath), { recursive: true });
       writeFileSync(targetPath, buffer);
-    } catch {
-      continue;
+    } catch (error) {
+      if (file === manifestName || (hasFileList && file === 'package.json')) throw error;
     }
   }
 
-  installPluginDependencies(targetDir);
-  return setPluginEnabled(pluginId, true);
+  return true;
 }
 
-async function installStorePlugin(pluginId: string, sourceUrl: string, files?: string[]): Promise<PluginMeta | null> {
-  resetPluginRuntime(pluginId);
+async function installStorePlugin(pluginId: string, sourceUrl: string, files?: string[]): Promise<boolean> {
   const fromGithub = await tryInstallGithubStoreDir(pluginId, sourceUrl).catch((error) => {
     console.warn('[plugin] github store install skipped', {
       pluginId,
       sourceUrl,
       error: error instanceof Error ? error.message : String(error),
     });
-    return null;
+    return false;
   });
-  if (fromGithub) return fromGithub;
-  const fromZip = await tryInstallStoreZip(pluginId, sourceUrl);
-  if (fromZip) return fromZip;
+  if (fromGithub || await tryInstallStoreZip(pluginId, sourceUrl)) return true;
   return tryInstallStoreCommonFiles(pluginId, sourceUrl, files);
 }
 
@@ -1099,9 +1100,8 @@ function recordPluginInstallation(plugin: PluginMeta, storeMd5?: string | null):
 
 export async function installTemplatePlugin(pluginId: string, sourceUrl?: string, md5?: string, files?: string[]): Promise<PluginMeta> {
   resetPluginRuntime(pluginId);
-  if (sourceUrl) {
-    const plugin = await installStorePlugin(pluginId, sourceUrl, files);
-    if (plugin) return recordPluginInstallation(plugin, md5 || null);
+  if (sourceUrl && await installStorePlugin(pluginId, sourceUrl, files)) {
+    return recordPluginInstallation(setPluginEnabled(pluginId, true), md5 || null);
   }
 
   const sourceDir = findTemplatePluginDir(pluginId);
@@ -1117,7 +1117,6 @@ export async function installTemplatePlugin(pluginId: string, sourceUrl?: string
       filter: (src) => !src.split(path.sep).includes('node_modules'),
     });
   }
-  installPluginDependencies(targetDir);
   return recordPluginInstallation(setPluginEnabled(id, true));
 }
 

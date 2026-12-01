@@ -240,8 +240,13 @@ export function WorkflowPluginsDialog({
 
   async function togglePlugin(plugin: WorkflowPlugin) {
     const nextEnabled = !enabledPluginIds.has(plugin.id);
-    if (nextEnabled && !plugin.enabled) {
-      await pluginApi.enable(plugin.id);
+    if (nextEnabled && (plugin.type !== 'client' || !plugin.enabled)) {
+      try {
+        await pluginApi.enable(plugin.id);
+      } catch (error) {
+        toast.error(error instanceof Error && error.message ? error.message : t('enableMissingFailed'));
+        return;
+      }
       setPlugins(items => items.map(item => item.id === plugin.id ? { ...item, enabled: true } : item));
     }
 
@@ -465,7 +470,7 @@ export function WorkflowPluginsDialog({
       for (const plugin of missingInstalledPlugins) {
         let failures = progress.failures;
         try {
-          if (!plugin.enabled) await pluginApi.enable(plugin.id);
+          if (plugin.type !== 'client' || !plugin.enabled) await pluginApi.enable(plugin.id);
           succeeded.add(plugin.id);
         } catch (error) {
           const message = error instanceof Error && error.message ? error.message : t('enableMissingFailed');
