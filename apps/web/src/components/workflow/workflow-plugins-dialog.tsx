@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Workflow } from '@flow-spaces/shared';
 import { toast } from 'sonner';
+import { ProgressBar } from '@/components/base/progress/progress';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -23,6 +24,12 @@ import { useLocale } from '@/components/layout/locale-provider';
 
 type PluginTab = 'local' | 'store';
 type SortBy = 'default' | 'name' | 'status' | 'time';
+type MissingPluginEnableProgress = {
+  workflowId: string;
+  total: number;
+  completed: number;
+  failures: { id: string; name: string; message: string }[];
+};
 
 function compareVersion(left: string | undefined, right: string | undefined): number {
   const parse = (value: string | undefined) => String(value || '0')
@@ -70,6 +77,9 @@ export function WorkflowPluginsDialog({
   const [sortBy, setSortBy] = useState<SortBy>('default');
   const [configPlugin, setConfigPlugin] = useState<(WorkflowPlugin & { schemeName?: string }) | null>(null);
   const [installingIds, setInstallingIds] = useState<Set<string>>(new Set());
+  const [enableProgress, setEnableProgress] = useState<MissingPluginEnableProgress | null>(null);
+  const enablingMissingRef = useRef(false);
+  const workflowRef = useRef(workflow);
   const [pending, setPending] = useState<string[]>([]);
   const [inFlight, setInFlight] = useState<Set<string>>(new Set());
   const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
@@ -85,7 +95,8 @@ export function WorkflowPluginsDialog({
   const installedPluginIds = useMemo(() => new Set(plugins.map(plugin => plugin.id)), [plugins]);
   const missingInstalledPlugins = useMemo(() => missingPluginIds
     .map(id => plugins.find(plugin => plugin.id === id))
-    .filter((plugin): plugin is WorkflowPlugin => Boolean(plugin)), [missingPluginIds, plugins]);
+    .filter((plugin): plugin is WorkflowPlugin => Boolean(plugin && (!plugin.enabled || !enabledPluginIds.has(plugin.id)))),
+    [missingPluginIds, plugins, enabledPluginIds]);
   const missingUninstalledPluginIds = useMemo(() => missingPluginIds
     .filter(id => !installedPluginIds.has(id)), [missingPluginIds, installedPluginIds]);
   const workflowStorePlugins = useMemo(() => storePlugins.filter(plugin => plugin.hasWorkflow), [storePlugins]);
@@ -178,6 +189,10 @@ export function WorkflowPluginsDialog({
       setStoreLoading(false);
     }
   }
+
+  useEffect(() => {
+    workflowRef.current = workflow;
+  }, [workflow]);
 
   useEffect(() => {
     if (!open) return;
@@ -412,21 +427,41 @@ export function WorkflowPluginsDialog({
   }
 
   async function enableMissingInstalledPlugins() {
-    if (!workflow) return;
-    const nextEnabledIds = new Set(workflow.enabledPlugins || []);
-    const nextPlugins = [...plugins];
-    for (const plugin of missingInstalledPlugins) {
-      if (!nextEnabledIds.has(plugin.id)) {
-        if (!plugin.enabled) {
-          await pluginApi.enable(plugin.id);
-          const index = nextPlugins.findIndex(item => item.id === plugin.id);
-          if (index >= 0) nextPlugins[index] = { ...nextPlugins[index], enabled: true };
+    if (!workflow || enablingMissingRef.current || missingInstalledPlugins.length === 0) return;
+    enablingMissingRef.current = true;
+    let progress: MissingPluginEnableProgress = {
+      workflowId: workflow.id, total: missingInstalledPlugins.length, completed: 0, failures: [],
+    };
+    setEnableProgress(progress);
+    const succeeded = new Set<string>();
+
+    try {
+      for (const plugin of missingInstalledPlugins) {
+        let failures = progress.failures;
+        try {
+          if (!plugin.enabled) await pluginApi.enable(plugin.id);
+          succeeded.add(plugin.id);
+        } catch (error) {
+          const message = error instanceof Error && error.message ? error.message : t('enableMissingFailed');
+          failures = [...failures, { id: plugin.id, name: plugin.name, message }];
         }
-        nextEnabledIds.add(plugin.id);
+        progress = { ...progress, completed: progress.completed + 1, failures };
+        setEnableProgress(progress);
       }
+
+      if (succeeded.size > 0) {
+        setPlugins(items => items.map(item => succeeded.has(item.id) ? { ...item, enabled: true } : item));
+        const current = workflowRef.current;
+        if (current?.id === workflow.id) {
+          onWorkflowChange({ ...current, enabledPlugins: [...new Set([...(current.enabledPlugins || []), ...succeeded])] });
+        }
+      }
+      if (progress.failures.length === 0) {
+        toast.success(t('enableMissingSuccess', { count: succeeded.size }));
+      }
+    } finally {
+      enablingMissingRef.current = false;
     }
-    setPlugins(nextPlugins);
-    onWorkflowChange({ ...workflow, enabledPlugins: Array.from(nextEnabledIds) });
   }
 
   function searchStorePlugin(pluginId: string) {
@@ -441,6 +476,8 @@ export function WorkflowPluginsDialog({
   const currentLoading = activeTab === 'store' ? storeLoading : loading;
   const filtered = activeTab === 'store' ? filteredStore : filteredLocal;
   const updateInProgress = pending.length > 0 || inFlight.size > 0;
+  const enablingMissing = enableProgress !== null && enableProgress.completed < enableProgress.total;
+  const currentEnableProgress = enableProgress?.workflowId === workflow?.id ? enableProgress : null;
 
   return (
     <>
@@ -487,7 +524,7 @@ export function WorkflowPluginsDialog({
           </DialogHeader>
 
           <div className="border-b px-4 py-2">
-            {missingPluginIds.length > 0 && (
+            {(missingInstalledPlugins.length > 0 || missingUninstalledPluginIds.length > 0) && (
               <div className="mb-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900">
                 <div className="flex items-center gap-2">
                   <div className="font-medium">{t('missingTitle')}</div>
@@ -496,7 +533,7 @@ export function WorkflowPluginsDialog({
                   </div>
                   <div className="ml-auto flex items-center gap-1">
                     {missingInstalledPlugins.length > 0 && (
-                      <Button size="sm" className="h-6 px-2 text-xs" onClick={enableMissingInstalledPlugins}>
+                      <Button size="sm" className="h-6 px-2 text-xs" disabled={enablingMissing || loading || !workflow} onClick={enableMissingInstalledPlugins}>
                         {t('enableMissing')}
                       </Button>
                     )}
@@ -507,6 +544,29 @@ export function WorkflowPluginsDialog({
                     ))}
                   </div>
                 </div>
+              </div>
+            )}
+            {currentEnableProgress && enablingMissing && (
+              <ProgressBar
+                className="mb-2"
+                size="sm"
+                label={t('enableMissingProgress', { completed: currentEnableProgress.completed, total: currentEnableProgress.total })}
+                showValueLabel={false}
+                isIndeterminate={currentEnableProgress.completed === 0}
+                value={currentEnableProgress.completed}
+                maxValue={currentEnableProgress.total}
+              />
+            )}
+            {currentEnableProgress && !enablingMissing && currentEnableProgress.failures.length > 0 && (
+              <div role="alert" className="mb-2 rounded-md border border-border-error-default px-3 py-2 text-caption-1-regular text-text-error-primary">
+                <div className="text-caption-1-semibold">
+                  {t('enableMissingSummary', { success: currentEnableProgress.total - currentEnableProgress.failures.length, fail: currentEnableProgress.failures.length })}
+                </div>
+                <ul className="mt-1 list-disc ps-4">
+                  {currentEnableProgress.failures.map(({ id, name, message }) => (
+                    <li key={id} className="break-words">{t('enableMissingError', { name, message })}</li>
+                  ))}
+                </ul>
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2">
