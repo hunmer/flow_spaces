@@ -77,7 +77,8 @@ export function PluginDetailDialog({
     error: false,
     empty: false,
   });
-  const [tools, setTools] = useState<PluginTool[]>([]);
+  const [hasOpenedTools, setHasOpenedTools] = useState(false);
+  const [tools, setTools] = useState<{ pluginId: string; items: PluginTool[] } | null>(null);
   // 已安装（本地）插件用 Tabs 展示：基础信息 + 工具列表
   const isInstalled = Boolean(pluginId);
 
@@ -117,16 +118,23 @@ export function PluginDetailDialog({
     return () => controller.abort();
   }, [open, readmeUrl, pluginId]);
 
-  // 已安装插件：加载工具列表（用于「工具列表」tab，只读展示）
   useEffect(() => {
-    if (!open || !pluginId) return;
-    let cancelled = false;
-    fetchWithAuth(`/api/plugins/${encodeURIComponent(pluginId)}/tools`)
+    if (!open) {
+      setHasOpenedTools(false);
+      setTools(null);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !pluginId || !hasOpenedTools) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetchWithAuth(`/api/plugins/${encodeURIComponent(pluginId)}/tools`, { signal })
       .then((res) => res.ok ? res.json() : [])
-      .then((data: PluginTool[]) => { if (!cancelled) setTools(Array.isArray(data) ? data : []); })
-      .catch(() => { if (!cancelled) setTools([]); });
-    return () => { cancelled = true; };
-  }, [open, pluginId]);
+      .then((data) => { if (!signal.aborted) setTools({ pluginId, items: Array.isArray(data) ? data : [] }); })
+      .catch(() => { if (!signal.aborted) setTools({ pluginId, items: [] }); });
+    return () => controller.abort();
+  }, [open, pluginId, hasOpenedTools]);
 
   const readmePanel = (
     <ScrollArea className="h-full">
@@ -191,7 +199,11 @@ export function PluginDetailDialog({
           {/* 右栏 */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             {isInstalled ? (
-              <Tabs defaultSelectedKey="info" className="min-h-0 flex-1 gap-2">
+              <Tabs
+                defaultSelectedKey="info"
+                onSelectionChange={(key) => { if (key === 'tools') setHasOpenedTools(true); }}
+                className="min-h-0 flex-1 gap-2"
+              >
                 <TabList className="w-fit">
                   <Tab id="info">
                     <Info className="size-4" />
@@ -206,19 +218,17 @@ export function PluginDetailDialog({
                   {readmePanel}
                 </TabPanel>
                 <TabPanel id="tools" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <PluginToolsPanel
-                    plugins={[{
-                      // 仅渲染需要字段的占位对象（通用组件只用 id/name/version/description/iconPath/config）
-                      id: pluginId!,
-                      name,
-                      version,
-                      description,
-                      tags,
-                      type,
-                      iconPath,
-                    } as WorkflowPlugin]}
-                    toolsByPlugin={{ [pluginId!]: tools }}
-                  />
+                  {tools && tools.pluginId === pluginId ? (
+                    <PluginToolsPanel
+                      plugins={[{ id: tools.pluginId, name, version, description, tags, type, iconPath } as WorkflowPlugin]}
+                      toolsByPlugin={{ [tools.pluginId]: tools.items }}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
+                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      {t('pluginDetail.loading')}
+                    </div>
+                  )}
                 </TabPanel>
               </Tabs>
             ) : (

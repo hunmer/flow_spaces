@@ -53,6 +53,8 @@ export function PluginToolDialog({
   const effectiveShowPluginSwitch = showPluginSwitch ?? !selectable;
   const t = useTranslations('mini-apps');
   const isMobile = useIsMobile();
+  const [mobileTab, setMobileTab] = useState('plugins');
+  const [hasOpenedTools, setHasOpenedTools] = useState(false);
   const [pluginsDialogOpen, setPluginsDialogOpen] = useState(false);
   const [selectedPluginId, setSelectedPluginId] = useState<string | undefined>(defaultPluginId);
   const [executeDialog, setExecuteDialog] = useState<{
@@ -78,13 +80,20 @@ export function PluginToolDialog({
     enabledPlugins,
   }), [projectId, enabledPlugins]);
 
-  const { plugins, toolsByPlugin, loading, enabledSet, togglePlugin, getPluginConfig, reload } = usePluginList({
+  const { plugins, toolsByPlugin, loading, toolsLoading, enabledSet, togglePlugin, getPluginConfig, reload } = usePluginList({
     projectId,
     enabledPlugins,
     onEnabledPluginsChange,
-    loadTools: true,
+    active: open,
+    loadTools: !isMobile || hasOpenedTools,
     persistEnabledPlugins,
   });
+
+  useEffect(() => {
+    if (open) return;
+    setMobileTab('plugins');
+    setHasOpenedTools(false);
+  }, [open]);
 
   const scrollToPlugin = useCallback((pluginId: string) => {
     const el = document.getElementById(`plugin-section-${pluginId}`);
@@ -94,14 +103,18 @@ export function PluginToolDialog({
   useEffect(() => {
     if (!open || !defaultPluginId) return;
     setSelectedPluginId(defaultPluginId);
-    const timer = setTimeout(() => scrollToPlugin(defaultPluginId), 60);
+  }, [open, defaultPluginId]);
+
+  useEffect(() => {
+    if (!open || !selectedPluginId || loading || toolsLoading || (isMobile && mobileTab !== 'tools')) return;
+    const timer = setTimeout(() => scrollToPlugin(selectedPluginId), 60);
     return () => clearTimeout(timer);
-  }, [open, defaultPluginId, scrollToPlugin]);
+  }, [open, selectedPluginId, loading, toolsLoading, isMobile, mobileTab, scrollToPlugin]);
 
   const handleSelectPlugin = useCallback((pluginId: string) => {
     setSelectedPluginId(pluginId);
-    scrollToPlugin(pluginId);
-  }, [scrollToPlugin]);
+    if (pluginId === selectedPluginId) scrollToPlugin(pluginId);
+  }, [selectedPluginId, scrollToPlugin]);
 
   const handleOpenToolDialog = useCallback((pluginId: string, pluginName: string, pluginIconPath: string | undefined, tool: PluginTool) => {
     if (selectable) return;
@@ -125,6 +138,12 @@ export function PluginToolDialog({
     onSelectedToolsChange([...selectedTools, { pluginId, toolName }]);
   }, [onSelectedToolsChange, selectedTools]);
 
+  const loadingIndicator = (
+    <div className="flex items-center justify-center py-8">
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -140,11 +159,7 @@ export function PluginToolDialog({
           </DialogTitle>
         </DialogHeader>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : plugins.length === 0 ? (
+        {loading || (!isMobile && toolsLoading) ? loadingIndicator : plugins.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
             {t('pluginTools.noPlugins')}
           </div>
@@ -222,7 +237,14 @@ export function PluginToolDialog({
 
           if (isMobile) {
             return (
-              <Tabs defaultSelectedKey="plugins" className="min-h-0 flex-1 gap-2 px-2 pb-2">
+              <Tabs
+                selectedKey={mobileTab}
+                onSelectionChange={(key) => {
+                  setMobileTab(String(key));
+                  if (key === 'tools') setHasOpenedTools(true);
+                }}
+                className="min-h-0 flex-1 gap-2 px-2 pb-2"
+              >
                 <TabList>
                   <Tab id="plugins">
                     <Puzzle className="size-4" />
@@ -237,7 +259,7 @@ export function PluginToolDialog({
                   {pluginsPanel}
                 </TabPanel>
                 <TabPanel id="tools" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  {toolsPanel}
+                  {toolsLoading ? loadingIndicator : toolsPanel}
                 </TabPanel>
               </Tabs>
             );
