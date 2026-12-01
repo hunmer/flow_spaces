@@ -159,6 +159,28 @@ export function startServicesWatcher(): void {
       if (registries.has(projectId)) scheduleReload(projectId);
     });
   console.log('[mini-app-services] services file watcher started');
+
+  // localPath 外置项目（开发仓库直连安装）的 src/services 不在上面的 watch 根下，单独补监听，
+  // 让「改 services 文件即热重载」对外置开发模式同样成立。
+  try {
+    for (const project of miniAppStore.listProjects()) {
+      if (!project.localPath) continue; // 目录内的项目已由上面的 watcher 覆盖
+      const dir = join(project.localPath, 'src', 'services');
+      if (!existsSync(dir)) continue;
+      chokidar
+        .watch(['*.js', '*.mjs', '*.cjs'], {
+          cwd: dir,
+          ignoreInitial: true,
+          awaitWriteFinish: { stabilityThreshold: 150, pollInterval: 50 },
+        })
+        .on('all', () => {
+          if (registries.has(project.id)) scheduleReload(project.id);
+        });
+      console.log(`[mini-app-services] watching external services: ${project.id} -> ${dir}`);
+    }
+  } catch (err) {
+    console.error('[mini-app-services] failed to watch localPath services:', err instanceof Error ? err.message : err);
+  }
 }
 
 /**
