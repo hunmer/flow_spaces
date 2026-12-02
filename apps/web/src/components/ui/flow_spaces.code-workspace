@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"path": "../../../../.."
+		},
+		{
+			"path": "../../../../../../flow-spaces-mini-apps"
+		},
+		{
+			"path": "../../../../../../flow-spaces-plugins"
+		},
+		{
+			"path": "../../../../../../game-asset-canvas"
+		},
+		{
+			"path": "../../../../../../flow-spaces-workflows"
+		}
+	],
+	"settings": {}
+}
