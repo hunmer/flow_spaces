@@ -2,5 +2,8 @@
   "newFolder": "New Folder",
   "folderNamePlaceholder": "Folder name",
   "select": "Select",
-  "selectDirectory": "Select a directory to check permissions"
+  "selectDirectory": "Select a directory to check permissions",
+  "filterPlaceholder": "Filter by name…",
+  "clearFilter": "Clear filter",
+  "noMatch": "No matching names"
 }

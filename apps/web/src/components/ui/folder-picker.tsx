@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from 'next-intl';
-import { File, Folder, FolderOpen, ChevronRight, ArrowUp, Home, Loader2, FolderPlus, Check, X, ShieldCheck, ShieldAlert, ShieldOff } from "lucide-react";
+import { File, Folder, FolderOpen, ChevronRight, ArrowUp, Home, Loader2, FolderPlus, Check, X, Search, ShieldCheck, ShieldAlert, ShieldOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -61,6 +61,7 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
   const [newFolderName, setNewFolderName] = useState("");
   const [permission, setPermission] = useState<PermissionCheckResult | null>(null);
   const [checkingPermission, setCheckingPermission] = useState(false);
+  const [filter, setFilter] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const newFolderInputRef = useRef<HTMLInputElement>(null);
@@ -107,6 +108,7 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
       setFilesTotal(data.filesTotal ?? (data.files?.length ?? 0));
       setParentPath(data.parent);
       setDrives(data.drives ?? []);
+      setFilter("");
       checkPermission(data.path);
     } catch (err: unknown) {
       if (browsePathRef.current !== path) return;
@@ -213,7 +215,14 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
     }
   };
 
-  const hasEntries = directories.length > 0 || files.length > 0;
+  const lowerFilter = filter.trim().toLowerCase();
+  const filteredDirectories = lowerFilter
+    ? directories.filter(d => d.name.toLowerCase().includes(lowerFilter))
+    : directories;
+  const filteredFiles = lowerFilter
+    ? files.filter(f => f.name.toLowerCase().includes(lowerFilter))
+    : files;
+  const hasEntries = filteredDirectories.length > 0 || filteredFiles.length > 0;
 
   return (
     <div className={cn("relative", className)}>
@@ -297,10 +306,11 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
               <button
                 type="button"
                 onClick={selectCurrent}
-                className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
+                className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors cursor-pointer"
                 title={t('select')}
               >
                 <Check className="size-3.5" />
+                {t('select')}
               </button>
             )}
           </div>
@@ -335,6 +345,33 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
             </div>
           )}
 
+          {/* Name filter */}
+          <div className="flex items-center gap-1.5 border-b border-border px-3 py-1.5">
+            <Search className="size-3.5 text-muted-foreground shrink-0" />
+            <Input
+              className="flex-1 h-7 text-sm"
+              placeholder={t('filterPlaceholder')}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setFilter("");
+                }
+              }}
+            />
+            {filter && (
+              <button
+                type="button"
+                onClick={() => setFilter("")}
+                className="flex size-6 items-center justify-center rounded-md hover:bg-accent transition-colors cursor-pointer"
+                title={t('clearFilter')}
+              >
+                <X className="size-3.5 text-muted-foreground" />
+              </button>
+            )}
+          </div>
+
           {/* Directory + file list */}
           <div ref={listRef} onScroll={handleListScroll} className="flex-1 overflow-y-auto p-1.5">
             {loading ? (
@@ -345,10 +382,12 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
             ) : error ? (
               <div className="px-3 py-8 text-center text-xs text-destructive">{error}</div>
             ) : !hasEntries ? (
-              <div className="px-3 py-8 text-center text-xs text-muted-foreground">No subdirectories</div>
+              <div className="px-3 py-8 text-center text-xs text-muted-foreground">
+                {lowerFilter ? t('noMatch') : "No subdirectories"}
+              </div>
             ) : (
               <>
-                {directories.map((dir) => (
+                {filteredDirectories.map((dir) => (
                   <button
                     key={dir.path}
                     type="button"
@@ -364,7 +403,7 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
                     <ChevronRight className="size-3 text-muted-foreground shrink-0" />
                   </button>
                 ))}
-                {files.map((file) => (
+                {filteredFiles.map((file) => (
                   <button
                     key={file.path}
                     type="button"
@@ -380,7 +419,7 @@ export function FolderPicker({ value, onChange, className, placeholder = "/path/
                     <Loader2 className="size-3.5 animate-spin mr-2" />
                     Loading more...
                   </div>
-                ) : files.length > 0 && files.length < filesTotal ? (
+                ) : !lowerFilter && files.length > 0 && files.length < filesTotal ? (
                   <div className="py-2 text-center text-xs text-muted-foreground">
                     {files.length} / {filesTotal}
                   </div>
