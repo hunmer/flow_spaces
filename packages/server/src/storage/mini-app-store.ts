@@ -670,6 +670,8 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
       icon: manifest.icon ?? existing.icon,
       agentPermissions: manifest.agentPermissions ?? existing.agentPermissions,
       agentChatPlacement: manifest.agentChatPlacement ?? existing.agentChatPlacement,
+      enableAgents: manifest.enableAgents ?? existing.enableAgents,
+      agents: manifest.agents ?? existing.agents,
       storeUrl: manifest.storeUrl ?? existing.storeUrl,
       storeChecksum: manifest.storeChecksum ?? existing.storeChecksum,
     };

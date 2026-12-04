@@ -683,13 +683,15 @@ function activatePlugin(plugin: PluginMeta): void {
   try {
     runPluginServerEntry(plugin, dir, serverPath);
     nextState.failureReason = undefined;
+    nextState.activated = true;
   } catch (error) {
-    // 单个插件激活失败只记录原因，不中断其他插件/工作流节点的加载
+    // 单个插件激活失败只记录原因，不中断其他插件/工作流节点的加载。
+    // 失败不置 activated=true，让后续查询可以重试（例如缺失依赖装好后无需重启即可自动恢复）。
     nextState.failureReason = error instanceof Error ? error.message : String(error);
     console.error(`[plugin:${plugin.id}] activate failed:`, error);
+    return;
   }
   nextState.configSnapshot = JSON.stringify(getPluginConfig(plugin.id));
-  nextState.activated = true;
 }
 
 function refreshPluginRuntimeConfig(plugin: PluginMeta, config: Record<string, string>): void {
