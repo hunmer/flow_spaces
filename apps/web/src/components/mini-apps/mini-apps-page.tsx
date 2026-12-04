@@ -16,9 +16,8 @@ import { MiniAppCard } from './mini-apps-card';
 import { MiniAppCreateDialog } from './mini-apps-create-dialog';
 import { MiniAppLocalImportDialog } from './mini-apps-local-import-dialog';
 import { MiniAppGithubImportDialog } from './mini-apps-github-import-dialog';
-import { MiniAppStoreDetailDialog } from './mini-apps-store-detail';
 import { MiniAppStoreCard, type MiniAppIndexItem } from './mini-apps-store-card';
-import { MiniAppListDialog } from './mini-apps-list-dialog';
+import { MiniAppStoreDetailDialog } from './mini-apps-store-detail';
 import {
   MiniAppFilterToolbar,
   useMiniAppFilters,
@@ -54,9 +53,9 @@ function MiniAppListPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [allPlugins, setAllPlugins] = useState<{ id: string; name: string; iconPath?: string }[]>([]);
-  // 多选 Dialog 状态
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
+  // 卡片内联选择模式：'picker' = 工具条「选择」按钮（选已登记应用）；'scan' = 扫描本地应用（登记未入库目录）；null = 关闭
+  const [selectMode, setSelectMode] = useState<null | 'picker' | 'scan'>(null);
+  const [selectIds, setSelectIds] = useState<string[]>([]);
 
   // 商店模式：开启后复用列表卡片网格展示商店索引
   const [storeMode, setStoreMode] = useState(false);
@@ -70,16 +69,18 @@ function MiniAppListPage() {
   // 从 GitHub 仓库地址安装独立 mini-app 仓库（header 导入下拉第二项弹出的对话框）
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
-  // 扫描本地应用选择模式：scan-local 返回的未登记候选以卡片形式内联展示，勾选后登记
-  const [scanActive, setScanActive] = useState(false);
+  // 扫描本地应用选择模式：scan-local 返回的未登记候选与勾选 id
   const [scanCandidates, setScanCandidates] = useState<MiniAppProject[]>([]);
   const [scanLoading, setScanLoading] = useState(false);
   const [scanRegistering, setScanRegistering] = useState(false);
-  const [scanSelectedIds, setScanSelectedIds] = useState<string[]>([]);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [availableUpdates, setAvailableUpdates] = useState<MiniAppUpdate[]>([]);
 
   const filters = useMiniAppFilters({ projects, persistKey: 'miniapp-filter' });
+
+  // 选择模式派生：scan 模式渲染扫描候选卡片，picker 模式渲染当前过滤后的列表卡片
+  const scanModeActive = selectMode === 'scan';
+  const selectConfirmDisabled = scanRegistering || selectIds.length === 0;
 
   const loadProjects = useCallback(async () => {
     try {
@@ -258,59 +259,62 @@ function MiniAppListPage() {
   };
 
   // 多选 Dialog 确认回调：返回选中的完整项目数据
-  const handlePickerConfirm = useCallback((selected: MiniAppProject[]) => {
-    setPickerOpen(false);
-    setPickerSelectedIds([]);
-    toast.success(t('listDialog.selected', { count: selected.length }));
-    // TODO: 在此消费 selected —— 例如绑定到工作流、批量导出等
-    // eslint-disable-next-line no-console
-    console.log('[mini-apps picker] selected:', selected);
-  }, [t]);
-
-  const openPicker = useCallback(() => {
-    setPickerSelectedIds([]);
-    setPickerOpen(true);
+  // 工具条「选择」按钮：进入内联选择模式，当前列表卡片可勾选（默认不选）
+  const startPickerMode = useCallback(() => {
+    setSelectMode('picker');
+    setSelectIds([]);
   }, []);
 
   // 扫描本地应用：进入内联选择模式，候选以卡片展示（默认全选，点卡片切换）
   const startScanMode = useCallback(async () => {
-    setScanSelectedIds([]);
+    setSelectMode('scan');
+    setSelectIds([]);
     setScanCandidates([]);
-    setScanActive(true);
     setScanLoading(true);
     try {
       const candidates = await sdk.miniApp.scanLocal();
       if (!candidates.length) {
         toast.info(t('scan.empty'));
-        setScanActive(false);
+        setSelectMode(null);
         return;
       }
       setScanCandidates(candidates);
-      setScanSelectedIds(candidates.map((c) => c.id)); // 默认全选
+      setSelectIds(candidates.map((c) => c.id)); // 默认全选
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('scan.failed'));
-      setScanActive(false);
+      setSelectMode(null);
     } finally {
       setScanLoading(false);
     }
   }, [t]);
 
-  const toggleScanCandidate = useCallback((id: string) => {
-    setScanSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  const toggleSelect = useCallback((id: string) => {
+    setSelectIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   }, []);
 
-  const cancelScanMode = useCallback(() => {
+  const cancelSelectMode = useCallback(() => {
     if (scanRegistering) return;
-    setScanActive(false);
+    setSelectMode(null);
     setScanCandidates([]);
-    setScanSelectedIds([]);
+    setSelectIds([]);
   }, [scanRegistering]);
 
-  // 提交：仅把勾选目录登记进列表，不移动/复制文件
-  const handleScanConfirm = useCallback(async () => {
-    if (scanRegistering) return;
-    const selected = scanCandidates.filter((c) => scanSelectedIds.includes(c.id));
+  // 确认：picker 模式仅消费所选（TODO 接业务）；scan 模式把勾选目录登记进列表，不移动/复制文件
+  const handleSelectConfirm = useCallback(async () => {
+    if (scanRegistering || !selectMode) return;
+    const selected = selectMode === 'scan'
+      ? scanCandidates.filter((c) => selectIds.includes(c.id))
+      : projects.filter((p) => selectIds.includes(p.id));
     if (!selected.length) return;
+    if (selectMode === 'picker') {
+      setSelectMode(null);
+      setSelectIds([]);
+      toast.success(t('listDialog.selected', { count: selected.length }));
+      // TODO: 在此消费 selected —— 例如绑定到工作流、批量导出等
+      // eslint-disable-next-line no-console
+      console.log('[mini-apps picker] selected:', selected);
+      return;
+    }
     setScanRegistering(true);
     try {
       const dirs = selected
@@ -320,16 +324,16 @@ function MiniAppListPage() {
       const result = await sdk.miniApp.registerScanned(dirs);
       if (result.errors.length) toast.error(t('scan.partialFailed', { count: result.errors.length }));
       else toast.success(t('scan.registered', { count: result.registered.length }));
-      setScanActive(false);
+      setSelectMode(null);
       setScanCandidates([]);
-      setScanSelectedIds([]);
+      setSelectIds([]);
       await loadProjects();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('scan.failed'));
     } finally {
       setScanRegistering(false);
     }
-  }, [t, loadProjects, scanRegistering, scanCandidates, scanSelectedIds]);
+  }, [t, loadProjects, scanRegistering, selectMode, scanCandidates, selectIds, projects]);
 
   return (
     <div className="p-6 h-full flex flex-col">
@@ -453,11 +457,11 @@ function MiniAppListPage() {
         </div>
       </div>
 
-      {/* Filters toolbar (search / type / sort / tags) — 商店模式与扫描选择模式下隐藏（GitHub 安装入口在 header 导入下拉） */}
-      {!storeMode && !scanActive && (
+      {/* Filters toolbar (search / type / sort / tags) — 商店模式与选择模式下隐藏（GitHub 安装入口在 header 导入下拉） */}
+      {!storeMode && !selectMode && (
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <MiniAppFilterToolbar state={filters} showSearch={false} />
-          <Button variant="outline" size="sm" className="shrink-0" onClick={openPicker}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={startPickerMode}>
             <CheckSquare className="h-4 w-4 mr-2" />
             {t('page.select')}
           </Button>
@@ -483,7 +487,7 @@ function MiniAppListPage() {
         </div>
       )}
 
-      {!storeMode && !scanActive && availableUpdates.length > 0 && (
+      {!storeMode && !selectMode && availableUpdates.length > 0 && (
         <div className="mb-4 flex flex-col gap-2">
           {availableUpdates.map((update) => (
             <div key={update.id} className="flex items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-secondary-default p-3">
@@ -509,42 +513,60 @@ function MiniAppListPage() {
       )}
 
       {/* Content */}
-      {scanActive ? (
-        scanLoading ? (
-          <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
-            {t('scan.loading')}
-          </div>
-        ) : (
-          <>
-            {/* 扫描选择模式操作条 */}
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              <span className="text-sm text-muted-foreground">
-                {t('scan.selectedCount', { count: scanSelectedIds.length })}
-              </span>
-              <div className="ml-auto flex gap-2">
-                <Button variant="outline" size="sm" disabled={scanRegistering} onClick={cancelScanMode}>
-                  {t('card.cancel')}
-                </Button>
-                <Button size="sm" disabled={scanRegistering || scanSelectedIds.length === 0} onClick={handleScanConfirm}>
-                  {t('scan.confirm', { count: scanSelectedIds.length })}
-                </Button>
-              </div>
+      {selectMode ? (
+        <>
+          {/* 选择模式操作条：显示已选数 + 取消/确认 */}
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <span className="text-sm text-muted-foreground">
+              {t('scan.selectedCount', { count: selectIds.length })}
+            </span>
+            <div className="ml-auto flex gap-2">
+              <Button variant="outline" size="sm" disabled={scanRegistering} onClick={cancelSelectMode}>
+                {t('card.cancel')}
+              </Button>
+              <Button size="sm" disabled={selectConfirmDisabled} onClick={handleSelectConfirm}>
+                {scanModeActive
+                  ? t('scan.confirm', { count: selectIds.length })
+                  : t('filters.confirm')}
+              </Button>
             </div>
+          </div>
+          {scanModeActive ? (
+            scanLoading ? (
+              <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
+                {t('scan.loading')}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+                {scanCandidates.map((candidate) => (
+                  <MiniAppCard
+                    key={candidate.id}
+                    project={candidate}
+                    onDelete={() => {}}
+                    allPlugins={allPlugins}
+                    selectable
+                    selected={selectIds.includes(candidate.id)}
+                    onToggleSelect={() => toggleSelect(candidate.id)}
+                  />
+                ))}
+              </div>
+            )
+          ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
-              {scanCandidates.map((candidate) => (
+              {filters.filtered.map((project) => (
                 <MiniAppCard
-                  key={candidate.id}
-                  project={candidate}
+                  key={project.id}
+                  project={project}
                   onDelete={() => {}}
                   allPlugins={allPlugins}
                   selectable
-                  selected={scanSelectedIds.includes(candidate.id)}
-                  onToggleSelect={() => toggleScanCandidate(candidate.id)}
+                  selected={selectIds.includes(project.id)}
+                  onToggleSelect={() => toggleSelect(project.id)}
                 />
               ))}
             </div>
-          </>
-        )
+          )}
+        </>
       ) : storeMode ? (
         storeLoading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
@@ -617,16 +639,6 @@ function MiniAppListPage() {
         open={githubDialogOpen}
         onOpenChange={setGithubDialogOpen}
         onImported={loadProjects}
-      />
-      <MiniAppListDialog
-        open={pickerOpen}
-        projects={projects}
-        selectable
-        selectedIds={pickerSelectedIds}
-        onSelectedIdsChange={setPickerSelectedIds}
-        onConfirm={handlePickerConfirm}
-        onClose={() => setPickerOpen(false)}
-        confirmLabelKey="filters.confirm"
       />
     </div>
   );
