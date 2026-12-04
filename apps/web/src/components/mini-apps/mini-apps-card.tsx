@@ -44,7 +44,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
     setCreatingShortcut(true);
     try {
       const iconBuffer = await miniAppShortcutIcon(project.name, project.icon,
-        project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id) : undefined);
+        project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id, project.dirName) : undefined);
       await shortcutApi.createDesktopShortcut({ id: project.id, name: project.name, iconBuffer });
       toast.success(t('card.shortcutCreated'));
     } catch {
@@ -85,7 +85,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
 
   const hasBackground = !!project.backgroundUrl;
   const backgroundUrl = project.backgroundUrl
-    ? sdk.miniApp.getBackgroundUrl(project.id)
+    ? sdk.miniApp.getBackgroundUrl(project.id, project.dirName)
     : undefined;
 
   return (
@@ -165,7 +165,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
         <div className="flex h-full items-center gap-3 p-3">
           <AgentIcon
             name={project.name}
-            avatarUrl={project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id) : undefined}
+            avatarUrl={project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id, project.dirName) : undefined}
             icon={project.icon}
             bordered={false}
             textSize="text-2xl"

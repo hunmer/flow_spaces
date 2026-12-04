@@ -31,6 +31,8 @@ export interface MiniAppProject {
   lastLaunchAt?: string;
   /** 直接关联的本地项目目录，删除列表项时不删除该目录 */
   localPath?: string;
+  /** 扫描候选/登记来源目录名，未登记时后端按它探测图标/封面 */
+  dirName?: string;
   storeUrl?: string;
   storeChecksum?: string;
   /** 更新时保留开发版源码安装模式 */
@@ -189,14 +191,14 @@ export function createMiniAppApi(http: HttpClient) {
     uploadAvatar: (id: string, dataUrl: string): Promise<{ url: string }> =>
       http.post(`/api/mini-apps/${encodeURIComponent(id)}/avatar`, { dataUrl }),
 
-    getAvatarUrl: (id: string): string =>
-      `/api/mini-apps/${encodeURIComponent(id)}/avatar`,
+    getAvatarUrl: (id: string, dir?: string): string =>
+      `/api/mini-apps/${encodeURIComponent(id)}/avatar${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`,
 
     uploadBackground: (id: string, dataUrl: string): Promise<{ url: string }> =>
       http.post(`/api/mini-apps/${encodeURIComponent(id)}/background`, { dataUrl }),
 
-    getBackgroundUrl: (id: string): string =>
-      `/api/mini-apps/${encodeURIComponent(id)}/background`,
+    getBackgroundUrl: (id: string, dir?: string): string =>
+      `/api/mini-apps/${encodeURIComponent(id)}/background${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`,
 
     /** Reveal project folder in OS file manager */
     revealFolder: (id: string): Promise<{ ok: true; path: string }> =>

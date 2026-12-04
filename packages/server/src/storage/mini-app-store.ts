@@ -32,6 +32,8 @@ export interface MiniAppProject {
   createdAt: string;
   /** 直接关联的本地项目目录，删除列表项时不删除该目录 */
   localPath?: string;
+  /** 扫描候选/登记来源目录名（mini-apps 根下单级目录），未登记时按它探测展示资源 */
+  dirName?: string;
   storeUrl?: string;
   storeChecksum?: string;
   /** 更新时保留开发版源码安装模式 */
@@ -290,6 +292,23 @@ export function addLocalProject(directory: string): MiniAppProject {
   return project;
 }
 
+/** 未登记扫描候选的展示资源：按目录名在 mini-apps 根下探测约定图标/封面文件（防穿越）。 */
+export function findScanAssetFile(dirName: string, kind: 'avatar' | 'background'): string | null {
+  if (!isSafeScanDirName(dirName)) return null;
+  let directory: string;
+  try {
+    const root = realpathSync(baseDir());
+    directory = realpathSync(join(root, dirName));
+    if (!directory.startsWith(root + sep)) return null;
+  } catch {
+    return null;
+  }
+  const names = kind === 'avatar'
+    ? ['avatar.png', 'icon.png', 'icon.svg']
+    : ['background.png', 'background.jpg', 'background.jpeg', 'background.webp', 'cover.png', 'cover.jpg', 'cover.jpeg', 'cover.webp'];
+  return names.map(name => join(directory, name)).find(path => existsSync(path)) ?? null;
+}
+
 /** 扫描候选目录名合法性：仅允许单级目录名，防路径穿越。 */
 function isSafeScanDirName(dirName: string): boolean {
   return !!dirName && !/[/\\\\]/.test(dirName) && !dirName.includes('..') && dirName !== '.' && dirName !== '..';
@@ -302,7 +321,9 @@ function readScanManifest(dirName: string, directory: string): MiniAppProject | 
     || (manifest.type !== 'react' && manifest.type !== 'html')) return null;
   try {
     const id = safeNameId(typeof manifest.id === 'string' && manifest.id.trim() ? manifest.id : dirName);
-    return stripLegacyTimestamps({
+    // 候选展示与登记落盘都带上自动发现的展示资源：manifest.json 显式字段优先，
+    // 约定文件名（avatar/icon/background/cover）兜底。
+    return stripLegacyTimestamps(withProjectAssets({
       ...manifest,
       id,
       name: manifest.name,
@@ -311,7 +332,8 @@ function readScanManifest(dirName: string, directory: string): MiniAppProject | 
       version: manifest.version ?? '1.0.0',
       createdAt: manifest.createdAt ?? new Date().toISOString(),
       localPath: directory,
-    });
+      dirName,
+    }));
   } catch {
     return null; // manifest.id 归一化后为空等异常目录，跳过
   }

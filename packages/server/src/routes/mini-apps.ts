@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import { exec } from 'node:child_process';
 import * as svc from '../services/mini-apps.js';
 import { invokeService } from '../services/mini-app-services.js';
-import { getProject, readAgentsConfig, readAgentConfig, upsertAgentConfig, listAgentChats, clearAgentChats, listChatSessions, getChatSessionDirectory, renameChatSession, branchChatSession, deleteChatMessage, resetAgentsConfig, DuplicateNameError } from '../storage/mini-app-store.js';
+import { getProject, readAgentsConfig, readAgentConfig, upsertAgentConfig, listAgentChats, clearAgentChats, listChatSessions, getChatSessionDirectory, renameChatSession, branchChatSession, deleteChatMessage, resetAgentsConfig, DuplicateNameError, findScanAssetFile } from '../storage/mini-app-store.js';
 import { answerMiniAppAgentQuestion, getRegisteredMiniAppTools, rerunMiniAppAgentTool, runMiniAppAgent } from '../services/mini-app-agent.js';
 
 const router = Router();
@@ -603,18 +603,27 @@ router.post('/:id/avatar', (req: Request<{ id: string }>, res: Response) => {
   } catch (error: any) { res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message }); }
 });
 
-// Serve project avatar
+// Serve project avatar（未登记扫描候选可带 ?dir=<目录名>，按约定文件名直接探测）
 router.get('/:id/avatar', (req: Request<{ id: string }>, res: Response) => {
   try {
-    const project = svc.getProject(req.params.id);
-    if (!project.avatarUrl) { res.status(404).json({ error: 'No avatar' }); return; }
-    const filePath = join(svc.store.getProjectDir(project.id), project.avatarUrl);
-    if (!existsSync(filePath)) { res.status(404).json({ error: 'Avatar file not found' }); return; }
-    const ext = project.avatarUrl.split('.').pop()?.toLowerCase() ?? 'png';
-    const mimeMap: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
-    res.setHeader('Content-Type', mimeMap[ext] ?? 'image/png');
-    res.setHeader('Cache-Control', 'no-cache');
-    createReadStream(filePath).pipe(res);
+    const mimeMap: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+    const serveFile = (filePath: string) => {
+      const ext = filePath.split('.').pop()?.toLowerCase() ?? 'png';
+      res.setHeader('Content-Type', mimeMap[ext] ?? 'image/png');
+      res.setHeader('Cache-Control', 'no-cache');
+      createReadStream(filePath).pipe(res);
+    };
+    try {
+      const project = svc.getProject(req.params.id);
+      if (project.avatarUrl) {
+        const filePath = join(svc.store.getProjectDir(project.id), project.avatarUrl);
+        if (existsSync(filePath)) { serveFile(filePath); return; }
+      }
+    } catch { /* 未登记，继续尝试 ?dir= 扫描候选回退 */ }
+    const dir = typeof req.query.dir === 'string' ? req.query.dir : '';
+    const scanAsset = dir ? findScanAssetFile(dir, 'avatar') : null;
+    if (scanAsset) { serveFile(scanAsset); return; }
+    res.status(404).json({ error: 'No avatar' });
   } catch (error: any) { res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message }); }
 });
 
@@ -648,18 +657,27 @@ router.post('/:id/background', (req: Request<{ id: string }>, res: Response) => 
   } catch (error: any) { res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message }); }
 });
 
-// Serve project background
+// Serve project background（未登记扫描候选可带 ?dir=<目录名>，按约定文件名直接探测）
 router.get('/:id/background', (req: Request<{ id: string }>, res: Response) => {
   try {
-    const project = svc.getProject(req.params.id);
-    if (!project.backgroundUrl) { res.status(404).json({ error: 'No background' }); return; }
-    const filePath = join(svc.store.getProjectDir(project.id), project.backgroundUrl);
-    if (!existsSync(filePath)) { res.status(404).json({ error: 'Background file not found' }); return; }
-    const ext = project.backgroundUrl.split('.').pop()?.toLowerCase() ?? 'png';
-    const mimeMap: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
-    res.setHeader('Content-Type', mimeMap[ext] ?? 'image/png');
-    res.setHeader('Cache-Control', 'no-cache');
-    createReadStream(filePath).pipe(res);
+    const mimeMap: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+    const serveFile = (filePath: string) => {
+      const ext = filePath.split('.').pop()?.toLowerCase() ?? 'png';
+      res.setHeader('Content-Type', mimeMap[ext] ?? 'image/png');
+      res.setHeader('Cache-Control', 'no-cache');
+      createReadStream(filePath).pipe(res);
+    };
+    try {
+      const project = svc.getProject(req.params.id);
+      if (project.backgroundUrl) {
+        const filePath = join(svc.store.getProjectDir(project.id), project.backgroundUrl);
+        if (existsSync(filePath)) { serveFile(filePath); return; }
+      }
+    } catch { /* 未登记，继续尝试 ?dir= 扫描候选回退 */ }
+    const dir = typeof req.query.dir === 'string' ? req.query.dir : '';
+    const scanAsset = dir ? findScanAssetFile(dir, 'background') : null;
+    if (scanAsset) { serveFile(scanAsset); return; }
+    res.status(404).json({ error: 'No background' });
   } catch (error: any) { res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message }); }
 });
 
