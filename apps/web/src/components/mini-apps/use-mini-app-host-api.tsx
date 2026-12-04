@@ -1041,6 +1041,47 @@ export function useMiniAppHostApi(
       return `${baseUrl || ''}/api/mini-apps/${encodedProjectId}/src/file?${params.toString()}`;
     };
 
+    // agent SSE 流式对话（POST /agents/:agentId/chat）。解析 event:/data: 帧，
+    // onEvent 依次收到 {type:'reasoning'|'tool_use'|'tool_result'|'text', ...}（text 事件带 text 字符串）。
+    // resolve 值为 message_saved 的 { userMessage, agentMessage }。
+    const chatAgent = async (
+      agentId: string,
+      message: string,
+      opts?: { sessionId?: string; route?: string; signal?: AbortSignal; onEvent?: (ev: { type: string; text?: string; [k: string]: unknown }) => void },
+    ): Promise<{ userMessage?: unknown; agentMessage?: unknown }> => {
+      const sessionId = opts?.sessionId || `agent-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const resp = await sdk.miniApp.agentChat(projectId, agentId, { sessionId, message, route: opts?.route }, { signal: opts?.signal });
+      if (!resp.ok || !resp.body) throw new Error(`Agent chat failed: ${resp.status} ${resp.statusText}`);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let saved: { userMessage?: unknown; agentMessage?: unknown } | null = null;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let sep: number;
+        while ((sep = buf.indexOf('\n\n')) >= 0) {
+          const frame = buf.slice(0, sep);
+          buf = buf.slice(sep + 2);
+          let ev = 'message';
+          let data = '';
+          for (const line of frame.split('\n')) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim();
+            else if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '');
+          }
+          if (!data) continue;
+          let payload: any;
+          try { payload = JSON.parse(data); } catch { payload = { raw: data }; }
+          if (ev === 'error') throw new Error(payload?.message || 'Agent error');
+          if (ev === 'message_saved') { saved = payload; continue; }
+          if (ev === 'done') continue;
+          opts?.onEvent?.({ type: ev, ...payload, text: ev === 'text' ? String(payload?.line ?? '') : payload?.text });
+        }
+      }
+      return saved ?? {};
+    };
+
     const pluginApi = {
       callPluginTool: executePluginTool,
       executePluginTool,
@@ -1059,6 +1100,7 @@ export function useMiniAppHostApi(
       registerBackgroundService,
       submitBackgroundTask,
       openAgentEditor,
+      chatAgent,
       localFileUrl,
       proxyImageUrl,
       getRuntimeContext: () => runtimeContextRef.current,
