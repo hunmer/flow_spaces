@@ -290,6 +290,73 @@ export function addLocalProject(directory: string): MiniAppProject {
   return project;
 }
 
+/** 扫描候选目录名合法性：仅允许单级目录名，防路径穿越。 */
+function isSafeScanDirName(dirName: string): boolean {
+  return !!dirName && !/[/\\\\]/.test(dirName) && !dirName.includes('..') && dirName !== '.' && dirName !== '..';
+}
+
+/** 从目录内 manifest.json 解析出可登记的 MiniAppProject 形状（不校验入口文件存在性）。 */
+function readScanManifest(dirName: string, directory: string): MiniAppProject | null {
+  const manifest = readJsonFile<Partial<MiniAppProject>>(join(directory, 'manifest.json'));
+  if (!manifest || typeof manifest.name !== 'string' || !manifest.name.trim()
+    || (manifest.type !== 'react' && manifest.type !== 'html')) return null;
+  try {
+    const id = safeNameId(typeof manifest.id === 'string' && manifest.id.trim() ? manifest.id : dirName);
+    return stripLegacyTimestamps({
+      ...manifest,
+      id,
+      name: manifest.name,
+      type: manifest.type,
+      mainFile: manifest.mainFile ?? (manifest.type === 'react' ? 'index.jsx' : 'index.html'),
+      version: manifest.version ?? '1.0.0',
+      createdAt: manifest.createdAt ?? new Date().toISOString(),
+      localPath: directory,
+    });
+  } catch {
+    return null; // manifest.id 归一化后为空等异常目录，跳过
+  }
+}
+
+/**
+ * 扫描 mini-apps/ 根下尚未登记的应用目录（含有效 manifest.json 且入口文件存在）。
+ * 供「扫描本地应用」弹窗展示候选；登记用 registerScannedProject。
+ */
+export function scanLocalProjects(): MiniAppProject[] {
+  const root = baseDir();
+  if (!existsSync(root)) return [];
+  const registered = new Set(listProjects().map(p => p.id));
+  const candidates: MiniAppProject[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !isSafeScanDirName(entry.name)) continue;
+    const directory = join(root, entry.name);
+    const candidate = readScanManifest(entry.name, directory);
+    if (!candidate || registered.has(candidate.id)) continue;
+    // 与 addLocalProject 同规：入口文件必须存在于 src/ 下
+    const srcRoot = resolve(directory, 'src');
+    const entryPath = resolve(srcRoot, candidate.mainFile);
+    if (isAbsolute(candidate.mainFile) || !entryPath.startsWith(srcRoot + sep)
+      || !existsSync(entryPath) || !statSync(entryPath).isFile()) continue;
+    candidates.push(candidate);
+  }
+  return candidates;
+}
+
+/**
+ * 把 mini-apps/ 根下扫描到的目录登记进列表：localPath 指向目录自身，
+ * 不移动/复制文件；从列表移除时也只删登记不删文件。
+ */
+export function registerScannedProject(dirName: string): MiniAppProject {
+  if (!isSafeScanDirName(dirName)) throw new Error('Invalid directory name');
+  const directory = realpathSync(join(baseDir(), dirName));
+  if (!statSync(directory).isDirectory()) throw new Error('Directory not found');
+  const project = readScanManifest(dirName, directory);
+  if (!project) throw new Error('manifest.json must contain a name and a valid type (react/html)');
+  if (getProject(project.id)) throw new Error(`Project already registered: ${project.id}`);
+  assertNameUnique(project.name);
+  writeJsonFile(indexPath(), [...listProjects(), project]);
+  return project;
+}
+
 export function createProject(input: {
   name: string;
   description?: string;

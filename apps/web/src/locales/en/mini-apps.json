@@ -13,7 +13,16 @@
     "empty": "No custom pages yet.",
     "createFirst": "Create your first page",
     "noMatch": "No pages match your search.",
-    "select": "Select"
+    "select": "Select",
+    "scanLocal": "Scan local apps"
+  },
+  "scan": {
+    "title": "Scan Local Apps",
+    "loading": "Scanning…",
+    "empty": "No unregistered local apps found",
+    "failed": "Scan failed",
+    "registered": "Added {count} apps",
+    "partialFailed": "{count} apps failed to add"
   },
   "updates": {
     "check": "Check for updates",
@@ -41,7 +50,8 @@
     "title": "Select Pages",
     "cancel": "Cancel",
     "selectedCount": "{count} selected",
-    "selected": "{count} selected"
+    "selected": "{count} selected",
+    "selectAll": "Select all"
   },
   "card": {
     "createDesktopShortcut": "Create desktop shortcut",

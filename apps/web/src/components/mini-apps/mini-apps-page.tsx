@@ -70,6 +70,12 @@ function MiniAppListPage() {
   // 从 GitHub 仓库地址安装独立 mini-app 仓库（header 导入下拉第二项弹出的对话框）
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
+  // 扫描本地应用弹窗：scan-local 返回的未登记候选与勾选 id
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanCandidates, setScanCandidates] = useState<MiniAppProject[]>([]);
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanRegistering, setScanRegistering] = useState(false);
+  const [scanSelectedIds, setScanSelectedIds] = useState<string[]>([]);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [availableUpdates, setAvailableUpdates] = useState<MiniAppUpdate[]>([]);
 
@@ -266,6 +272,45 @@ function MiniAppListPage() {
     setPickerOpen(true);
   }, []);
 
+  // 扫描本地应用：拉取未登记候选并弹窗展示（全选默认勾上由弹窗内交互完成）
+  const openScanDialog = useCallback(async () => {
+    setScanSelectedIds([]);
+    setScanCandidates([]);
+    setScanOpen(true);
+    setScanLoading(true);
+    try {
+      const candidates = await sdk.miniApp.scanLocal();
+      setScanCandidates(candidates);
+      setScanSelectedIds(candidates.map((c) => c.id)); // 默认全选
+      if (!candidates.length) toast.info(t('scan.empty'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('scan.failed'));
+    } finally {
+      setScanLoading(false);
+    }
+  }, [t]);
+
+  // 提交：仅把勾选目录登记进列表，不移动/复制文件
+  const handleScanConfirm = useCallback(async (selected: MiniAppProject[]) => {
+    if (!selected.length || scanRegistering) return;
+    setScanRegistering(true);
+    try {
+      const dirs = selected
+        .map((p) => p.localPath ? p.localPath.replace(/[\\/]+$/, '') : '')
+        .filter(Boolean)
+        .map((p) => p.split(/[\\/]/).pop()!);
+      const result = await sdk.miniApp.registerScanned(dirs);
+      if (result.errors.length) toast.error(t('scan.partialFailed', { count: result.errors.length }));
+      else toast.success(t('scan.registered', { count: result.registered.length }));
+      setScanOpen(false);
+      await loadProjects();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('scan.failed'));
+    } finally {
+      setScanRegistering(false);
+    }
+  }, [t, loadProjects, scanRegistering]);
+
   return (
     <div className="p-6 h-full flex flex-col">
       {/* Header — sticky：吸附在 shell topbar 下缘，内容从其下方滚过（.main 拥有滚动） */}
@@ -315,6 +360,10 @@ function MiniAppListPage() {
               <DropdownMenuItem onClick={() => setGithubDialogOpen(true)}>
                 <Globe className="h-3.5 w-3.5 mr-2" />
                 {t('page.importGithub')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openScanDialog}>
+                <Search className="h-3.5 w-3.5 mr-2" />
+                {t('page.scanLocal')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -370,6 +419,10 @@ function MiniAppListPage() {
               <DropdownMenuItem onClick={() => setGithubDialogOpen(true)}>
                 <Globe className="h-3.5 w-3.5 mr-2" />
                 {t('page.importGithub')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openScanDialog}>
+                <Search className="h-3.5 w-3.5 mr-2" />
+                {t('page.scanLocal')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -518,6 +571,18 @@ function MiniAppListPage() {
         onConfirm={handlePickerConfirm}
         onClose={() => setPickerOpen(false)}
         confirmLabelKey="filters.confirm"
+      />
+      <MiniAppListDialog
+        open={scanOpen}
+        projects={scanLoading ? [] : scanCandidates}
+        selectable
+        selectedIds={scanSelectedIds}
+        onSelectedIdsChange={setScanSelectedIds}
+        onConfirm={handleScanConfirm}
+        onClose={() => !scanRegistering && setScanOpen(false)}
+        confirmLabelKey="filters.confirm"
+        title={t('scan.title')}
+        emptyText={scanLoading ? t('scan.loading') : (scanCandidates.length === 0 ? t('scan.empty') : undefined)}
       />
     </div>
   );

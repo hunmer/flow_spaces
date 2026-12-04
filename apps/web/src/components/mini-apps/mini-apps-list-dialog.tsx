@@ -34,6 +34,10 @@ interface MiniAppListDialogProps {
   /** 确认按钮文案 key，默认 page.create */
   confirmLabelKey?: 'page.create' | 'filters.confirm';
   allowEmptySelection?: boolean;
+  /** 覆盖默认标题（如「扫描本地应用」） */
+  title?: string;
+  /** 覆盖空列表文案（如「扫描中…」） */
+  emptyText?: string;
 }
 
 export function MiniAppListDialog({
@@ -49,6 +53,8 @@ export function MiniAppListDialog({
   showTagsFilter = true,
   confirmLabelKey = 'page.create',
   allowEmptySelection = false,
+  title,
+  emptyText,
 }: MiniAppListDialogProps) {
   const t = useTranslations('mini-apps');
   const filters = useMiniAppFilters({ projects });
@@ -63,6 +69,13 @@ export function MiniAppListDialog({
     onSelectedIdsChange(Array.from(next));
   };
 
+  // 全选/清空当前过滤后的列表；默认新勾选全部、已有全选时清空
+  const allSelected = filters.filtered.length > 0 && filters.filtered.every(p => selectedSet.has(p.id));
+  const toggleAll = () => {
+    if (!onSelectedIdsChange) return;
+    onSelectedIdsChange(allSelected ? [] : filters.filtered.map(p => p.id));
+  };
+
   const handleConfirm = () => {
     if (!onConfirm) return;
     const selected = projects.filter(p => selectedSet.has(p.id));
@@ -73,7 +86,7 @@ export function MiniAppListDialog({
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t('listDialog.title')}</DialogTitle>
+          <DialogTitle>{title ?? t('listDialog.title')}</DialogTitle>
         </DialogHeader>
         <MiniAppFilterToolbar
           state={filters}
@@ -81,10 +94,20 @@ export function MiniAppListDialog({
           showTypeFilter={showTypeFilter}
           showTagsFilter={showTagsFilter}
         />
+        {selectable && filters.filtered.length > 0 ? (
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              checked={allSelected}
+              onCheckedChange={() => toggleAll()}
+              onClick={(e) => e.stopPropagation()}
+            />
+            {t('listDialog.selectAll')}
+          </label>
+        ) : null}
         <div className="max-h-[400px] space-y-1 overflow-y-auto">
           {filters.filtered.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {projects.length === 0 ? t('page.empty') : t('page.noMatch')}
+              {emptyText ?? (projects.length === 0 ? t('page.empty') : t('page.noMatch'))}
             </div>
           ) : null}
           {filters.filtered.map((project) => {

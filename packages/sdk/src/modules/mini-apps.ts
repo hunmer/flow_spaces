@@ -156,6 +156,14 @@ export function createMiniAppApi(http: HttpClient) {
     addLocal: (path: string): Promise<MiniAppProject> =>
       http.post('/api/mini-apps/local', { path }),
 
+    /** 扫描 mini-apps/ 根下未登记的应用目录（不动文件），返回候选清单 */
+    scanLocal: (): Promise<MiniAppProject[]> =>
+      http.get('/api/mini-apps/scan-local'),
+
+    /** 把勾选的目录登记进 mini-app 列表（不移动/复制文件） */
+    registerScanned: (directories: string[]): Promise<{ registered: MiniAppProject[]; errors: Array<{ directory: string; error: string }> }> =>
+      http.post('/api/mini-apps/scan-local/register', { directories }),
+
     importZip: (data: { zip: string; name?: string; type?: 'react' | 'html'; description?: string; id?: string; storeUrl?: string; storeChecksum?: string }): Promise<MiniAppProject> =>
       http.post('/api/mini-apps/import', data),
 

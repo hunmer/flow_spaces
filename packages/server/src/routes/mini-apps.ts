@@ -40,6 +40,27 @@ router.post('/local', (req: Request, res: Response) => {
   }
 });
 
+// 扫描 mini-apps/ 根下未登记的应用目录（不动文件），供前端弹窗勾选
+router.get('/scan-local', (_req: Request, res: Response) => {
+  try { res.json(svc.store.scanLocalProjects()); }
+  catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
+// 把勾选的目录登记进列表（localPath 指向目录自身，不移动/复制文件）
+router.post('/scan-local/register', (req: Request, res: Response) => {
+  const dirs = req.body?.directories;
+  if (!Array.isArray(dirs) || !dirs.length || dirs.some((d: unknown) => typeof d !== 'string')) {
+    res.status(400).json({ error: 'directories (string[]) is required' }); return;
+  }
+  const registered: unknown[] = [];
+  const errors: { directory: string; error: string }[] = [];
+  for (const directory of dirs) {
+    try { registered.push(svc.store.registerScannedProject((directory as string).trim())); }
+    catch (error: any) { errors.push({ directory, error: error.message }); }
+  }
+  res.json({ registered, errors });
+});
+
 router.get('/:id', (req: Request<{ id: string }>, res: Response) => {
   try { res.json(svc.getProject(req.params.id)); }
   catch (error: any) { res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message }); }
