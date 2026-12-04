@@ -85,7 +85,7 @@ export function PluginConfigSchemeControl({
         <PopoverTrigger
           nativeButton={false}
           render={<span />}
-          className="inline-flex h-6 min-w-0 flex-1 items-center gap-0.5 rounded px-1.5 text-[10px] hover:bg-muted cursor-pointer"
+          className="inline-flex h-6 min-w-0 flex-1 items-center gap-0.5 rounded bg-muted/60 px-1.5 text-[10px] hover:bg-muted cursor-pointer"
         >
           <span className="min-w-0 flex-1 truncate">{selectedLabel || selectedScheme || defaultLabel || t('sidebar.defaultConfig')}</span>
           <ChevronDown className="h-2.5 w-2.5 shrink-0 opacity-50" />
