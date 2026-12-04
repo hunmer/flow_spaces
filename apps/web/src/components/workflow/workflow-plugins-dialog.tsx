@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
 import { pluginApi, type StoreWorkflowPlugin, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { toPinyinSearchKey } from '@/lib/utils';
+import { cx } from '@/utils/cx';
 import {
   ArrowDownUp, PackagePlus, RefreshCw, Search, Store,
 } from 'lucide-react';
@@ -68,16 +69,24 @@ function getUpdatablePluginIds(plugins: WorkflowPlugin[], storeById: Map<string,
   return ids;
 }
 
-export function WorkflowPluginsDialog({
-  open,
-  onOpenChange,
+/**
+ * 插件管理主体（本地/商店双 tab、筛选、批量更新、缺装提示条）。
+ * 弹窗（WorkflowPluginsDialog）与独立页面（/plugins 的 WorkflowPluginsPage）
+ * 复用同一份逻辑：
+ *   - `active` 控制数据加载时机：弹窗传 `open`，页面挂载即 true。
+ *   - `asPage` 时标题渲染为普通 h2（DialogTitle 依赖 Dialog 上下文），
+ *     头部右侧不再为弹窗关闭按钮预留 pr-10。
+ */
+export function WorkflowPluginsPanel({
+  active,
+  asPage = false,
   workflow,
   onWorkflowChange,
   missingPluginIds = [],
   initialSearch = '',
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  active: boolean;
+  asPage?: boolean;
   workflow: Workflow | null;
   onWorkflowChange: (workflow: Workflow) => void;
   missingPluginIds?: string[];
@@ -211,15 +220,15 @@ export function WorkflowPluginsDialog({
   }, [workflow]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     void loadPlugins();
     void loadStorePlugins();
-  }, [open, locale]);
+  }, [active, locale]);
 
-  // 仅在对话框打开时按传入的初始词初始化一次搜索；安装插件会让父组件的
+  // 仅在面板激活时按传入的初始词初始化一次搜索；安装插件会让父组件的
   // missingPluginSearch(=initialSearch) 变化，不应反复重置用户当前的搜索状态
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     const keyword = initialSearch.trim();
     if (!keyword) return;
     setActiveTab('store');
@@ -228,7 +237,7 @@ export function WorkflowPluginsDialog({
     setStatus('all');
     setSortBy('default');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [active]);
 
   function updateWorkflowPlugins(pluginId: string, enabled: boolean) {
     if (!workflow) return;
@@ -512,10 +521,10 @@ export function WorkflowPluginsDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 overflow-x-hidden rounded-none p-0 sm:h-[85vh] sm:w-[80vw] sm:max-h-[85vh] sm:max-w-none sm:rounded-xl">
-          <DialogHeader className="flex flex-row flex-wrap items-center gap-2 border-b px-4 py-2 pr-10">
-            <DialogTitle className="text-sm font-semibold">{t('title')}</DialogTitle>
+      <DialogHeader className={cx('flex flex-row flex-wrap items-center gap-2 border-b px-4 py-2', asPage ? 'pr-4' : 'pr-10')}>
+        {asPage
+          ? <h2 className="text-sm font-semibold">{t('title')}</h2>
+          : <DialogTitle className="text-sm font-semibold">{t('title')}</DialogTitle>}
             <div className="flex items-center gap-1 rounded-md bg-muted p-0.5">
               <Button
                 variant={activeTab === 'local' ? 'default' : 'ghost'}
@@ -716,8 +725,6 @@ export function WorkflowPluginsDialog({
               )}
             </div>
           </ScrollArea>
-        </DialogContent>
-      </Dialog>
 
       <PluginConfigDialog
         open={Boolean(configPlugin)}
@@ -729,5 +736,39 @@ export function WorkflowPluginsDialog({
         legacyWorkflowId={workflow?.id}
       />
     </>
+  );
+}
+
+/**
+ * 弹窗形态：Dialog 壳包 WorkflowPluginsPanel，保留给编辑器等需要绑定
+ * workflow 上下文的调用方；无上下文的全局插件管理走独立页面 /plugins。
+ */
+export function WorkflowPluginsDialog({
+  open,
+  onOpenChange,
+  workflow,
+  onWorkflowChange,
+  missingPluginIds = [],
+  initialSearch = '',
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  workflow: Workflow | null;
+  onWorkflowChange: (workflow: Workflow) => void;
+  missingPluginIds?: string[];
+  initialSearch?: string;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 overflow-x-hidden rounded-none p-0 sm:h-[85vh] sm:w-[80vw] sm:max-h-[85vh] sm:max-w-none sm:rounded-xl">
+        <WorkflowPluginsPanel
+          active={open}
+          workflow={workflow}
+          onWorkflowChange={onWorkflowChange}
+          missingPluginIds={missingPluginIds}
+          initialSearch={initialSearch}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }

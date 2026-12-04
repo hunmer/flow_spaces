@@ -23,6 +23,7 @@ import {
   Workflow,
   AppWindow,
   LayoutDashboard,
+  Puzzle,
   ChevronRight,
   X,
   Settings,
@@ -51,7 +52,7 @@ import {
   DashboardSidebar,
   type DashboardNavItem,
 } from "@/components/application/dashboard/dashboard-sidebar";
-import { RiHomeLine, RiFlowChart, RiLayoutGridLine } from "@remixicon/react";
+import { RiHomeLine, RiFlowChart, RiLayoutGridLine, RiPuzzle2Line } from "@remixicon/react";
 import { Avatar } from "./Avatar";
 import { Tooltip } from "./Tooltip";
 import { T } from "./motion-tokens";
@@ -74,6 +75,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { id: "/home", label: "Home", icon: LayoutDashboard },
       { id: "/workflows", label: "Workflows", icon: Workflow },
+      { id: "/plugins", label: "Plugins", icon: Puzzle },
       { id: "/mini-apps", label: "Mini Apps", icon: AppWindow },
     ],
   },
@@ -83,13 +85,15 @@ const SECTIONS: NavSection[] = [
 const ROUTE_TITLES: Record<string, string> = {
   "/home": "Home",
   "/workflows": "Workflows",
+  "/plugins": "Plugins",
   "/mini-apps": "Mini Apps",
 };
 
-/** The same three routes as SECTIONS, typed for the BoardUI sidebar. */
+/** The same routes as SECTIONS, typed for the BoardUI sidebar. */
 const BOARDUI_NAV: DashboardNavItem[] = [
   { key: "/home", label: "Home", icon: RiHomeLine, href: "/home" },
   { key: "/workflows", label: "Workflows", icon: RiFlowChart, href: "/workflows" },
+  { key: "/plugins", label: "Plugins", icon: RiPuzzle2Line, href: "/plugins" },
   { key: "/mini-apps", label: "Mini Apps", icon: RiLayoutGridLine, href: "/mini-apps" },
 ];
 

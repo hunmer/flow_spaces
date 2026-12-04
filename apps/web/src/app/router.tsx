@@ -14,6 +14,7 @@
  */
 import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
 import { WorkflowsPage } from "@/components/workflows/workflows-page";
+import { WorkflowPluginsPage } from "@/components/workflow/workflow-plugins-page";
 import { MiniAppPage } from "@/components/mini-apps/mini-apps-page";
 import WorkflowEditorPageClient from "@/app/workflows/[id]/workflow-editor-page-client";
 import MiniAppEditorPageClient from "@/app/mini-apps/[id]/mini-app-editor-page-client";
@@ -49,6 +50,7 @@ export function AppRoutes() {
       {/* /home：boardui 仪表盘首页主体（O5：嵌全局 SidebarRail 布局，不再自带 shell） */}
       <Route path="/home" element={<MarketingHome />} />
         <Route path="/workflows" element={<WorkflowsPage />} />
+        <Route path="/plugins" element={<WorkflowPluginsPage />} />
         <Route path="/mini-apps" element={<MiniAppPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

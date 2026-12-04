@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Chip } from '@/components/base/badges/chip';
 import { Plus, Plug, CheckSquare, Download, Trash2, Search, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { WorkflowPluginsDialog } from '@/components/workflow/workflow-plugins-dialog';
 import { WorkflowListDialog } from '@/components/workflow/workflow-list-dialog';
 import { WorkflowInfoDialog } from '@/components/workflow/workflow-info-dialog';
 import { WorkflowCard } from '@/components/workflows/workflow-card';
@@ -36,7 +35,6 @@ export function WorkflowsPage() {
   const [templateSearch, setTemplateSearch] = useState('');
   const [templateCategory, setTemplateCategory] = useState('');
   const [importingTemplateId, setImportingTemplateId] = useState<string | null>(null);
-  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [listDialogOpen, setListDialogOpen] = useState(false);
   const [infoDialogOpen, setInfoDialogOpen] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowTemplate | null>(null);
@@ -273,7 +271,7 @@ export function WorkflowsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setPluginsOpen(true)}>
+          <Button variant="outline" onClick={() => nativeNavigate(router, '/plugins')}>
             <Plug className="h-4 w-4 mr-1" /> {t('page.plugins')}
           </Button>
           <Button onClick={() => setInfoDialogOpen(true)}>
@@ -391,13 +389,6 @@ export function WorkflowsPage() {
           ))}
         </div>
       )}
-
-      <WorkflowPluginsDialog
-        open={pluginsOpen}
-        onOpenChange={setPluginsOpen}
-        workflow={null}
-        onWorkflowChange={() => {}}
-      />
 
       <WorkflowInfoDialog
         open={infoDialogOpen}
