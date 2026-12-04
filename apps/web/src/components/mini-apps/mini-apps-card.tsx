@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import type { MiniAppProject } from '@flow-spaces/sdk';
 import { cn } from '@/lib/utils';
 import { Chip } from '@/components/base/badges/chip';
-import { Pencil, Copy, Trash2, MoreVertical, Download, Share2, FolderOpen } from 'lucide-react';
+import { Pencil, Copy, Trash2, MoreVertical, Download, Share2, FolderOpen, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { ShareDialog } from '@/components/common/share-dialog';
@@ -27,9 +27,13 @@ interface MiniAppCardProps {
   onUpdated?: (project: MiniAppProject) => void;
   /** 全部插件清单（由父组件加载，用于展示已启用插件的图标） */
   allPlugins?: { id: string; name: string; iconPath?: string }[];
+  /** 选择模式：点击卡片切换选中，左上角显示 checkbox，隐藏右上角操作菜单 */
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }
 
-export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlugins }: MiniAppCardProps) {
+export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlugins, selectable, selected, onToggleSelect }: MiniAppCardProps) {
   const t = useTranslations('mini-apps');
   const shortcutApi = typeof window === 'undefined' ? undefined : (window as typeof window & {
     electronAPI?: { miniApps?: { createDesktopShortcut: (project: { id: string; name: string; iconBuffer: ArrayBuffer }) => Promise<void> } };
@@ -89,10 +93,35 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
       <FeatureCard
         backgroundImage={backgroundUrl}
         color="blue"
-        className="cursor-pointer aspect-[16/9]"
-        onClick={() => window.open(miniAppPreviewUrl(project.id), '_blank')}
+        className={cn(
+          "cursor-pointer aspect-[16/9]",
+          selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+        )}
+        onClick={selectable ? onToggleSelect : () => window.open(miniAppPreviewUrl(project.id), '_blank')}
       >
-        {/* Dropdown menu (top-right) */}
+        {/* 选择模式：左上角 checkbox */}
+        {selectable && (
+          <div className="absolute top-2 left-2 z-20" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              aria-pressed={!!selected}
+              onClick={onToggleSelect}
+              className={cn(
+                "flex items-center justify-center h-5 w-5 rounded border transition-colors cursor-pointer",
+                selected
+                  ? "bg-primary border-primary text-primary-foreground"
+                  : hasBackground
+                    ? "bg-black/30 border-white/60 text-transparent hover:bg-black/50"
+                    : "bg-background/80 border-border-button-default hover:bg-accent",
+              )}
+            >
+              <Check className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Dropdown menu (top-right) — 选择模式下隐藏（候选未登记，编辑/删除无意义） */}
+        {!selectable && (
         <div className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(
@@ -130,6 +159,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        )}
 
         {/* Horizontal content: icon + info */}
         <div className="flex h-full items-center gap-3 p-3">

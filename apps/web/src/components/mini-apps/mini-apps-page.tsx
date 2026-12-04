@@ -70,8 +70,8 @@ function MiniAppListPage() {
   // 从 GitHub 仓库地址安装独立 mini-app 仓库（header 导入下拉第二项弹出的对话框）
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
-  // 扫描本地应用弹窗：scan-local 返回的未登记候选与勾选 id
-  const [scanOpen, setScanOpen] = useState(false);
+  // 扫描本地应用选择模式：scan-local 返回的未登记候选以卡片形式内联展示，勾选后登记
+  const [scanActive, setScanActive] = useState(false);
   const [scanCandidates, setScanCandidates] = useState<MiniAppProject[]>([]);
   const [scanLoading, setScanLoading] = useState(false);
   const [scanRegistering, setScanRegistering] = useState(false);
@@ -272,27 +272,45 @@ function MiniAppListPage() {
     setPickerOpen(true);
   }, []);
 
-  // 扫描本地应用：拉取未登记候选并弹窗展示（全选默认勾上由弹窗内交互完成）
-  const openScanDialog = useCallback(async () => {
+  // 扫描本地应用：进入内联选择模式，候选以卡片展示（默认全选，点卡片切换）
+  const startScanMode = useCallback(async () => {
     setScanSelectedIds([]);
     setScanCandidates([]);
-    setScanOpen(true);
+    setScanActive(true);
     setScanLoading(true);
     try {
       const candidates = await sdk.miniApp.scanLocal();
+      if (!candidates.length) {
+        toast.info(t('scan.empty'));
+        setScanActive(false);
+        return;
+      }
       setScanCandidates(candidates);
       setScanSelectedIds(candidates.map((c) => c.id)); // 默认全选
-      if (!candidates.length) toast.info(t('scan.empty'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('scan.failed'));
+      setScanActive(false);
     } finally {
       setScanLoading(false);
     }
   }, [t]);
 
+  const toggleScanCandidate = useCallback((id: string) => {
+    setScanSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  }, []);
+
+  const cancelScanMode = useCallback(() => {
+    if (scanRegistering) return;
+    setScanActive(false);
+    setScanCandidates([]);
+    setScanSelectedIds([]);
+  }, [scanRegistering]);
+
   // 提交：仅把勾选目录登记进列表，不移动/复制文件
-  const handleScanConfirm = useCallback(async (selected: MiniAppProject[]) => {
-    if (!selected.length || scanRegistering) return;
+  const handleScanConfirm = useCallback(async () => {
+    if (scanRegistering) return;
+    const selected = scanCandidates.filter((c) => scanSelectedIds.includes(c.id));
+    if (!selected.length) return;
     setScanRegistering(true);
     try {
       const dirs = selected
@@ -302,14 +320,16 @@ function MiniAppListPage() {
       const result = await sdk.miniApp.registerScanned(dirs);
       if (result.errors.length) toast.error(t('scan.partialFailed', { count: result.errors.length }));
       else toast.success(t('scan.registered', { count: result.registered.length }));
-      setScanOpen(false);
+      setScanActive(false);
+      setScanCandidates([]);
+      setScanSelectedIds([]);
       await loadProjects();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('scan.failed'));
     } finally {
       setScanRegistering(false);
     }
-  }, [t, loadProjects, scanRegistering]);
+  }, [t, loadProjects, scanRegistering, scanCandidates, scanSelectedIds]);
 
   return (
     <div className="p-6 h-full flex flex-col">
@@ -361,7 +381,7 @@ function MiniAppListPage() {
                 <Globe className="h-3.5 w-3.5 mr-2" />
                 {t('page.importGithub')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={openScanDialog}>
+              <DropdownMenuItem onClick={startScanMode}>
                 <Search className="h-3.5 w-3.5 mr-2" />
                 {t('page.scanLocal')}
               </DropdownMenuItem>
@@ -420,7 +440,7 @@ function MiniAppListPage() {
                 <Globe className="h-3.5 w-3.5 mr-2" />
                 {t('page.importGithub')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={openScanDialog}>
+              <DropdownMenuItem onClick={startScanMode}>
                 <Search className="h-3.5 w-3.5 mr-2" />
                 {t('page.scanLocal')}
               </DropdownMenuItem>
@@ -433,8 +453,8 @@ function MiniAppListPage() {
         </div>
       </div>
 
-      {/* Filters toolbar (search / type / sort / tags) — 商店模式下隐藏（GitHub 安装入口在 header 导入下拉） */}
-      {!storeMode && (
+      {/* Filters toolbar (search / type / sort / tags) — 商店模式与扫描选择模式下隐藏（GitHub 安装入口在 header 导入下拉） */}
+      {!storeMode && !scanActive && (
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <MiniAppFilterToolbar state={filters} showSearch={false} />
           <Button variant="outline" size="sm" className="shrink-0" onClick={openPicker}>
@@ -463,7 +483,7 @@ function MiniAppListPage() {
         </div>
       )}
 
-      {!storeMode && availableUpdates.length > 0 && (
+      {!storeMode && !scanActive && availableUpdates.length > 0 && (
         <div className="mb-4 flex flex-col gap-2">
           {availableUpdates.map((update) => (
             <div key={update.id} className="flex items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-secondary-default p-3">
@@ -489,7 +509,43 @@ function MiniAppListPage() {
       )}
 
       {/* Content */}
-      {storeMode ? (
+      {scanActive ? (
+        scanLoading ? (
+          <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
+            {t('scan.loading')}
+          </div>
+        ) : (
+          <>
+            {/* 扫描选择模式操作条 */}
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <span className="text-sm text-muted-foreground">
+                {t('scan.selectedCount', { count: scanSelectedIds.length })}
+              </span>
+              <div className="ml-auto flex gap-2">
+                <Button variant="outline" size="sm" disabled={scanRegistering} onClick={cancelScanMode}>
+                  {t('card.cancel')}
+                </Button>
+                <Button size="sm" disabled={scanRegistering || scanSelectedIds.length === 0} onClick={handleScanConfirm}>
+                  {t('scan.confirm', { count: scanSelectedIds.length })}
+                </Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+              {scanCandidates.map((candidate) => (
+                <MiniAppCard
+                  key={candidate.id}
+                  project={candidate}
+                  onDelete={() => {}}
+                  allPlugins={allPlugins}
+                  selectable
+                  selected={scanSelectedIds.includes(candidate.id)}
+                  onToggleSelect={() => toggleScanCandidate(candidate.id)}
+                />
+              ))}
+            </div>
+          </>
+        )
+      ) : storeMode ? (
         storeLoading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
             {t('store.loading')}
@@ -571,18 +627,6 @@ function MiniAppListPage() {
         onConfirm={handlePickerConfirm}
         onClose={() => setPickerOpen(false)}
         confirmLabelKey="filters.confirm"
-      />
-      <MiniAppListDialog
-        open={scanOpen}
-        projects={scanLoading ? [] : scanCandidates}
-        selectable
-        selectedIds={scanSelectedIds}
-        onSelectedIdsChange={setScanSelectedIds}
-        onConfirm={handleScanConfirm}
-        onClose={() => !scanRegistering && setScanOpen(false)}
-        confirmLabelKey="filters.confirm"
-        title={t('scan.title')}
-        emptyText={scanLoading ? t('scan.loading') : (scanCandidates.length === 0 ? t('scan.empty') : undefined)}
       />
     </div>
   );

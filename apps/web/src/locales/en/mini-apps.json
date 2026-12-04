@@ -17,12 +17,13 @@
     "scanLocal": "Scan local apps"
   },
   "scan": {
-    "title": "Scan Local Apps",
     "loading": "Scanning…",
     "empty": "No unregistered local apps found",
     "failed": "Scan failed",
     "registered": "Added {count} apps",
-    "partialFailed": "{count} apps failed to add"
+    "partialFailed": "{count} apps failed to add",
+    "selectedCount": "{count} selected",
+    "confirm": "Add selected ({count})"
   },
   "updates": {
     "check": "Check for updates",
@@ -50,8 +51,7 @@
     "title": "Select Pages",
     "cancel": "Cancel",
     "selectedCount": "{count} selected",
-    "selected": "{count} selected",
-    "selectAll": "Select all"
+    "selected": "{count} selected"
   },
   "card": {
     "createDesktopShortcut": "Create desktop shortcut",

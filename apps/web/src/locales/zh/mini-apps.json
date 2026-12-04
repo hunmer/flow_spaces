@@ -17,12 +17,13 @@
     "scanLocal": "扫描本地应用"
   },
   "scan": {
-    "title": "扫描本地应用",
     "loading": "扫描中…",
     "empty": "没有发现可添加的本地应用",
     "failed": "扫描失败",
     "registered": "已添加 {count} 个应用",
-    "partialFailed": "{count} 个应用添加失败"
+    "partialFailed": "{count} 个应用添加失败",
+    "selectedCount": "已选 {count} 项",
+    "confirm": "添加选中 ({count})"
   },
   "updates": {
     "check": "检查更新",
@@ -50,8 +51,7 @@
     "title": "选择页面",
     "cancel": "取消",
     "selectedCount": "已选 {count} 项",
-    "selected": "已选择 {count} 项",
-    "selectAll": "全选"
+    "selected": "已选择 {count} 项"
   },
   "card": {
     "createDesktopShortcut": "创建桌面快捷方式",
