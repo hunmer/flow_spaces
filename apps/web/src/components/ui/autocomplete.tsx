@@ -359,7 +359,9 @@ export type AutocompleteListProps = Omit<
   ReactType.ComponentProps<"div">,
   "children"
 > & {
-  children?: (group: unknown, index: number) => React.ReactNode;
+  children?:
+    | React.ReactNode
+    | ((group: unknown, index: number) => React.ReactNode);
 };
 
 export function AutocompleteList({

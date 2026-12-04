@@ -92,7 +92,7 @@ export function PluginConfigSchemeControl({
         </PopoverTrigger>
         <PopoverContent className="w-44 p-0" align="end">
           <Command>
-            <CommandList>{() => (<>
+            <CommandList>
               <CommandGroup>
                 <CommandItem value="__default__" className="text-xs" onClick={() => void onSelect('')}>
                   {defaultLabel || t('sidebar.defaultConfig')}
@@ -123,7 +123,7 @@ export function PluginConfigSchemeControl({
                   </CommandItem>
                 ) : null}
               </CommandGroup>
-            </>)}</CommandList>
+            </CommandList>
           </Command>
         </PopoverContent>
       </Popover>
