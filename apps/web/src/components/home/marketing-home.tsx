@@ -9,7 +9,7 @@
  * 数据来源说明（O5 要求注明）：
  * - 真实数据：KPI 卡（工作流总数 / Mini App 总数 / 节点总数 / 近 7 天更新数，
  *   来自 useWorkflowStore + sdk.miniApp.list()）、调用量双图卡
- *   （useInvocationStats ← sdk.workflow.listAllExecutionLogs 聚合出
+ *   （useInvocationStats ← 执行摘要聚合出
  *   24 小时 / 本周每天 / 本年每月的调用次数）与底部工作流表格
  *   （useWorkflowStore.workflows）。
  */
@@ -43,7 +43,7 @@ function useHomeDashboard() {
   const workflows = useWorkflowStore((s) => s.workflows);
   const loadWorkflows = useWorkflowStore((s) => s.loadWorkflows);
   const [miniApps, setMiniApps] = useState<MiniAppProject[] | null>(null);
-  const usage = useInvocationStats();
+  const executions = useInvocationStats();
 
   useEffect(() => {
     loadWorkflows();
@@ -72,12 +72,12 @@ function useHomeDashboard() {
     };
   }, [workflows, miniApps]);
 
-  return { workflows, miniApps, stats, usage };
+  return { workflows, miniApps, stats, ...executions };
 }
 
 export function MarketingHome() {
   // 真实数据：KPI 统计 + 调用量序列 + 工作流表格行（单次加载，父子共享）
-  const { workflows, stats, usage } = useHomeDashboard();
+  const { workflows, stats, usage, recent, refresh } = useHomeDashboard();
 
   const deltaColor: Stat["deltaColor"] = stats.recentCreated > 0 ? "lime" : "neutral";
   const kpiStats: Stat[] = [
@@ -137,8 +137,8 @@ export function MarketingHome() {
           <UsagePeriodChartCard weekly={usage?.weekly ?? []} monthly={usage?.monthly ?? []} />
         </div>
 
-        {/* 工作流执行记录 —— 真实数据（sdk.workflow.listAllExecutions，已结束并落盘的执行） */}
-        <WorkflowExecutionsCard />
+        {/* 工作流执行记录 */}
+        <WorkflowExecutionsCard logs={recent} refresh={refresh} />
 
         <div className="h-2" />
       </div>

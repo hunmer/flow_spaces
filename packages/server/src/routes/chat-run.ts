@@ -2,7 +2,7 @@ import { Router, type Response } from 'express';
 import type { BuiltInAgentToolName, Message, WorkflowAgentTimelineItem, WorkflowAgentToolCall, Workspace } from '@flow-spaces/shared';
 import * as chatService from '../services/chat.js';
 import { generateChatSessionTitle } from '../services/generated-title.js';
-import { langchainChat, mapLangChainChatProvider } from '../adapters/langchain-chat.js';
+import { langchainChat, mapLangChainChatProvider } from '../adapters/chat-entry.js';
 import type { AgentRuntimeEvent } from '../adapters/agent-runtime-types.js';
 import { buildAgentPrompt } from '../ws/agent-prompt.js';
 import { createThinkTagSplitter } from '../services/think-tags.js';

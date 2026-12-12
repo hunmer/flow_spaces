@@ -7,16 +7,17 @@
  * - weekly  本周（周一起）每天一个点；
  * - monthly 本年每月一个点。
  *
- * 数据来源：sdk.workflow.listAllExecutionLogs(limit)
+ * 数据来源：首页图表和最近执行记录共用一次摘要查询
  * （GET /api/workflows/execution-logs/all，按 startedAt 聚合）。
  * 桶结构固定（24 / 7 / 12 个点，计数可为 0）；加载完成前返回 null。
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { ExecutionLog } from "@flow-spaces/shared";
 import { sdk } from "@/lib/sdk";
 
-/** 尽量拉全量历史：按天/月聚合需要完整记录，多拉无害。 */
+/** 统计最近 2000 条，表格只展示最新 20 条。 */
 const LIST_LIMIT = 2000;
 
 export type UsagePoint = {
@@ -81,19 +82,25 @@ function aggregate(logs: { startedAt: number }[], now = Date.now()): InvocationS
   return { hourly, weekly, monthly };
 }
 
-export function useInvocationStats() {
-  const [stats, setStats] = useState<InvocationStats | null>(null);
+export type ExecutionSummary = Pick<ExecutionLog, "id" | "workflowId" | "startedAt" | "finishedAt" | "status"> & {
+  workflowName?: string;
+  stepCount?: number;
+  steps?: ExecutionLog["steps"]; // 兼容忽略 view 参数的旧服务器
+};
 
-  useEffect(() => {
-    let alive = true;
-    sdk.workflow
-      .listAllExecutionLogs(LIST_LIMIT)
-      .then((logs) => alive && setStats(aggregate(logs)))
-      .catch(() => alive && setStats(aggregate([])));
-    return () => {
-      alive = false;
-    };
+export function useInvocationStats() {
+  const [data, setData] = useState<{ stats: InvocationStats; recent: ExecutionSummary[] } | null>(null);
+  const pending = useRef<Promise<ExecutionSummary[]> | null>(null);
+
+  const refresh = useCallback(() => {
+    if (pending.current) return;
+    pending.current = sdk.http.get<ExecutionSummary[]>(`/api/workflows/execution-logs/all?limit=${LIST_LIMIT}&view=summary`);
+    pending.current
+      .then((logs) => setData({ stats: aggregate(logs), recent: logs.slice(0, 20) }))
+      .catch(() => setData((prev) => prev ?? { stats: aggregate([]), recent: [] }))
+      .finally(() => { pending.current = null; });
   }, []);
 
-  return stats;
+  useEffect(refresh, [refresh]);
+  return { usage: data?.stats, recent: data?.recent ?? null, refresh };
 }

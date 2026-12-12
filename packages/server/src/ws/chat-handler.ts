@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import { broadcastToWorkspace } from './connection-manager.js';
 import { registerHandler } from './handler.js';
 import * as chatService from '../services/chat.js';
-import { langchainChat, mapLangChainChatProvider } from '../adapters/langchain-chat.js';
+import { langchainChat, mapLangChainChatProvider } from '../adapters/chat-entry.js';
 
 export interface ChatRunHandle {
   controller: AbortController;

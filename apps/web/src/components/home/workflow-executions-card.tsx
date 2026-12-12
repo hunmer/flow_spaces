@@ -3,22 +3,16 @@
 /**
  * 首页「工作流执行记录」面板（从 marketing-home.tsx 的需求拆出）。
  *
- * 数据来源：sdk.workflow.listAllExecutionLogs(limit)（GET /api/workflows/execution-logs/all，
- * 已结束并落盘的执行日志；正在运行的会话由 WorkflowsTable 的 active 轮询展示）。
+ * 与首页图表共享执行摘要。
  * 文案：locales/{en,zh}/home.json 的 workflowExecutions 命名空间。
  */
 
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslations } from "next-intl";
 import { RiFlowChart, RiRefreshLine } from "@remixicon/react";
 
-import { sdk } from "@/lib/sdk";
 import { formatDurationHms } from "@/lib/format";
-import type { ExecutionLog } from "@flow-spaces/shared";
-
-/** 首次加载条数（手动刷新时也按此拉取）。 */
-const LIST_LIMIT = 20;
+import type { ExecutionSummary } from "@/hooks/use-invocation-stats";
 
 function formatExecDuration(ms?: number) {
   if (!ms || ms < 0) return null;
@@ -32,21 +26,11 @@ const STATUS_STYLES: Record<string, string> = {
   error: "bg-background-secondary-default text-text-error-primary",
 };
 
-export function WorkflowExecutionsCard() {
+export function WorkflowExecutionsCard({ logs, refresh }: {
+  logs: ExecutionSummary[] | null;
+  refresh: () => void;
+}) {
   const t = useTranslations("home.workflowExecutions");
-  const [logs, setLogs] = useState<(ExecutionLog & { workflowName?: string })[] | null>(null);
-
-  const refresh = useCallback(() => {
-    sdk.workflow
-      .listAllExecutionLogs(LIST_LIMIT)
-      .then(setLogs)
-      .catch(() => setLogs((prev) => prev ?? []));
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
   const finished = logs ?? [];
   const runningCount = finished.filter((l) => l.status === "running").length;
   const completedCount = finished.filter((l) => l.status === "completed").length;
@@ -140,7 +124,7 @@ export function WorkflowExecutionsCard() {
                     ) ?? t("timePlaceholder")}
                   </td>
                   <td className="px-5 py-2.5 text-end text-text-tertiary">
-                    {Array.isArray(log.steps) ? log.steps.length : 0}
+                    {log.stepCount ?? log.steps?.length ?? 0}
                   </td>
                 </tr>
               ))}

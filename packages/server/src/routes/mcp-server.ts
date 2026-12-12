@@ -1,8 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { getAccessToken } from '../services/auth-store.js';
-import { createAgentToolsMcpServer } from '../services/agent-tools-mcp.js';
 import { getWorkspace, listWorkspaces } from '../storage/workspace-store.js';
 
 /**
@@ -45,6 +43,12 @@ async function handleMcpRequest(req: Request, res: Response): Promise<void> {
     ? req.query.tools.split(',').map((item) => item.trim()).filter(Boolean)
     : undefined;
 
+  const [{ StreamableHTTPServerTransport }, { createAgentToolsMcpServer }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
+    import('../services/agent-tools-mcp.js'),
+  ]);
+  if (res.destroyed) return;
+
   // stateless：每个请求独立的 server+transport，用完即关
   const server = createAgentToolsMcpServer(workspaceId, { allowedTools });
   const transport = new StreamableHTTPServerTransport({
@@ -60,8 +64,8 @@ async function handleMcpRequest(req: Request, res: Response): Promise<void> {
 }
 
 const paths = ['/', '/:workspaceId'];
-router.post(paths, (req, res) => void handleMcpRequest(req, res));
-router.get(paths, (req, res) => void handleMcpRequest(req, res));
-router.delete(paths, (req, res) => void handleMcpRequest(req, res));
+router.post(paths, handleMcpRequest);
+router.get(paths, handleMcpRequest);
+router.delete(paths, handleMcpRequest);
 
 export default router;

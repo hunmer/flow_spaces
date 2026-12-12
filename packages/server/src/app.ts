@@ -72,13 +72,11 @@ import mcpRouter from './routes/mcp.js';
 import agentSseRouter from './routes/agent-sse.js';
 import searchRouter from './routes/search.js';
 import notificationRouter from './routes/notification.js';
-import knowledgeBaseRouter from './routes/knowledge-base.js';
 import agentCommandsRouter from './routes/agent-commands.js';
 import externalImportRouter from './routes/external-import.js';
 import chatRouter from './routes/chat.js';
 import chatRunRouter from './routes/chat-run.js';
 import miniAppRouter from './routes/mini-apps.js';
-import sqliteRouter from './routes/sqlite.js';
 import mcpServerRouter from './routes/mcp-server.js';
 import { getUserSettings, setUserAvatarUrl, removeUserAvatarUrl, getStoreSources, setStoreSources, type StoreSourcesConfig } from './storage/user-settings-store.js';
 import { getDataDir } from './storage/json-store.js';
@@ -364,7 +362,11 @@ app.use('/api/workspaces/:id/channels', channelRouter);
 app.use('/api/workspaces', workspaceRouter);
 app.use('/api/workflows', workflowRouter);
 app.use('/api/mini-apps', miniAppRouter);
-app.use('/api/sqlite', sqliteRouter);
+// 仅首次访问数据库相关路由时加载校验库，Express 5 负责转发异步错误。
+app.use('/api/sqlite', async (req, res, next) => {
+  const { default: router } = await import('./routes/sqlite.js');
+  router(req, res, next);
+});
 app.use('/api/plugins', pluginRouter);
 
 // Initialize workflow execution infrastructure
@@ -397,7 +399,10 @@ registerMiniAppChannels();
 app.use('/api/workspaces/:id/agents', agentRouter);
 
 app.use('/api/workspaces/:id/search', searchRouter);
-app.use('/api/workspaces/:id/knowledge-bases', knowledgeBaseRouter);
+app.use('/api/workspaces/:id/knowledge-bases', async (req, res, next) => {
+  const { default: router } = await import('./routes/knowledge-base.js');
+  router(req, res, next);
+});
 app.use('/api/workspaces/:id/notifications', notificationRouter);
 app.use('/api/agents', agentRouter);
 app.use('/api', llmRouter);

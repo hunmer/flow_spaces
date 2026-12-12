@@ -1,10 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MultiServerMCPClient } from '@langchain/mcp-adapters';
-import type { Connection } from '@langchain/mcp-adapters';
-import { MemorySaver } from '@langchain/langgraph';
-import { createAgent, initChatModel, tool } from 'langchain';
+import type { Connection, MultiServerMCPClient } from '@langchain/mcp-adapters';
+import type { MemorySaver } from '@langchain/langgraph';
 import type { CreateAgentParams } from 'langchain';
 import type { Message } from '@flow-spaces/shared';
 import type {
@@ -32,7 +30,7 @@ const SERVER_PUBLIC_DIR = join(fileURLToPath(new URL('../../public/', import.met
 export class LangChainRuntime implements AgentRuntime {
   private abortController: AbortController | null = null;
   private static nextRunId = 1;
-  private static readonly checkpointer = new MemorySaver();
+  private static checkpointer: MemorySaver | undefined;
 
   constructor(private readonly config: AgentRuntimeConfig = {}) {}
 
@@ -65,17 +63,23 @@ export class LangChainRuntime implements AgentRuntime {
     }
 
     try {
+      // 只在首次运行智能体时解析模型依赖，所有会话继续共享同一份检查点。
+      const [{ createAgent, initChatModel, tool }, { MemorySaver }] = await Promise.all([
+        import('langchain'),
+        import('@langchain/langgraph'),
+      ]);
+      this.abortController.signal.throwIfAborted();
       d('initializing chat model');
       const chatModel = await withTemporaryEnv(
         buildProviderEnv(this.config, modelSettings.provider),
         () => initChatModel(model, buildModelConfig(this.config)),
       );
       d(`chat model initialized | type=${getObjectTypeName(chatModel)}`);
-      mcpClient = createLangChainMcpClient(runtimeOptions?.mcpServers, output, runtimeOptions, d, progress);
+      mcpClient = await createLangChainMcpClient(runtimeOptions?.mcpServers, output, runtimeOptions, d, progress);
       d(`MCP client ${mcpClient ? 'created' : 'not created'}`);
       const mcpTools = mcpClient ? await mcpClient.getTools() : [];
       if (mcpClient) d(`resolved MCP tools | servers=${Object.keys(runtimeOptions?.mcpServers ?? {}).join(',') || '-'} count=${mcpTools.length} tools=${mcpTools.map((mcpTool) => mcpTool.name).join(',') || '-'}`);
-      const runtimeTools = buildLangChainTools(runtimeOptions?.functionTools, output, runtimeOptions, d, progress);
+      const runtimeTools = buildLangChainTools(tool, runtimeOptions?.functionTools, output, runtimeOptions, d, progress);
       d(`creating agent | runtimeTools=${runtimeTools.length} mcpTools=${mcpTools.length} systemPrompt=${runtimeOptions?.systemPrompt ? `${runtimeOptions.systemPrompt.length}chars` : '-'} outputStyle=${runtimeOptions?.outputStyle ?? '-'}`);
       const agent = createAgent({
         model: chatModel,
@@ -84,7 +88,7 @@ export class LangChainRuntime implements AgentRuntime {
           ...mcpTools,
         ],
         systemPrompt: runtimeOptions?.systemPrompt,
-        checkpointer: LangChainRuntime.checkpointer,
+        checkpointer: LangChainRuntime.checkpointer ??= new MemorySaver(),
       });
       d(`agent created | type=${getObjectTypeName(agent)}`);
 
@@ -475,6 +479,7 @@ function sanitizeSkillName(name: string | undefined): string {
 }
 
 function buildLangChainTools(
+  tool: typeof import('langchain').tool,
   functionTools: AgentFunctionTool[] | undefined,
   output: string[],
   options: AgentRunOptions | undefined,
@@ -625,13 +630,13 @@ export function stringifyToolResult(result: unknown): string {
   }
 }
 
-function createLangChainMcpClient(
+async function createLangChainMcpClient(
   mcpServers: Record<string, unknown> | undefined,
   output: string[],
   options: AgentRunOptions | undefined,
   log: (message: string) => void,
   progress: LangChainRunProgress = createLangChainRunProgress(),
-): MultiServerMCPClient | undefined {
+): Promise<MultiServerMCPClient | undefined> {
   log(`normalizing MCP servers | requested=${Object.keys(mcpServers ?? {}).join(',') || '-'}`);
   const normalizedMcpServers = normalizeLangChainMcpServers(mcpServers);
   if (!normalizedMcpServers) {
@@ -639,6 +644,7 @@ function createLangChainMcpClient(
     return undefined;
   }
   log(`normalized MCP servers | ${summarizeMcpServersForLog(normalizedMcpServers)}`);
+  const { MultiServerMCPClient } = await import('@langchain/mcp-adapters');
   return new MultiServerMCPClient({
     throwOnLoadError: true,
     prefixToolNameWithServerName: true,

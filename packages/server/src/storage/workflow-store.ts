@@ -280,7 +280,7 @@ export function addExecutionLog(workflowId: string, log: any) {
   return log;
 }
 
-export function listAllExecutionLogs(limit = 50) {
+export function listAllExecutionLogs(limit = 50, summary = false) {
   const dir = workflowsDir();
   if (!existsSync(dir)) return [];
   const results: any[] = [];
@@ -300,7 +300,14 @@ export function listAllExecutionLogs(limit = 50) {
       .forEach(f => {
         try {
           const log = JSON.parse(readFileSync(path.join(historyDir, f), 'utf-8'));
-          results.push({ ...log, workflowName });
+          // 仪表盘只保留摘要，避免扫描期间持有全部工作流快照和步骤输出。
+          if (summary) {
+            const { id, workflowId, startedAt, finishedAt, status, steps } = log;
+            results.push({ id, workflowId, workflowName, startedAt, finishedAt, status,
+              stepCount: Array.isArray(steps) ? steps.length : 0 });
+          } else {
+            results.push({ ...log, workflowName });
+          }
         } catch { /* ignore */ }
       });
   }

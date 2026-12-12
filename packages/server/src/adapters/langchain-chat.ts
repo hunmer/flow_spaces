@@ -26,27 +26,8 @@ import {
   withTemporaryEnv,
 } from './langchain-runtime.js';
 
-export type LangChainChatProvider = 'openai' | 'anthropic';
-
-/** Chat agent provider ids accepted by mapLangChainChatProvider. */
-const OPENAI_COMPATIBLE_PROVIDERS = new Set<string>([
-  'openai-chat-completions',
-  'openai-responses',
-  'openai-chat-completions-to-anthropic-messages',
-  'openai-responses-to-anthropic-messages',
-]);
-
-/**
- * Map a chat agent provider id onto the module provider ('openai' | 'anthropic').
- * Missing/empty falls back to the chat service default 'openai-chat-completions'.
- * Returns null for unsupported providers (gemini-generate-content, unknown ids).
- */
-export function mapLangChainChatProvider(provider?: string): LangChainChatProvider | null {
-  const normalized = provider?.trim() || 'openai-chat-completions';
-  if (normalized === 'anthropic-messages') return 'anthropic';
-  if (OPENAI_COMPATIBLE_PROVIDERS.has(normalized)) return 'openai';
-  return null;
-}
+import type { LangChainChatProvider } from './chat-entry.js';
+export { mapLangChainChatProvider, type LangChainChatProvider } from './chat-entry.js';
 
 /** Structurally compatible with AgentFunctionTool (extra fields like `annotations` are ignored). */
 export interface LangChainChatTool {

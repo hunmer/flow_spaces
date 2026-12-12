@@ -16,7 +16,8 @@ import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { langchainChat, type LangChainChatTool } from './langchain-chat.js';
+import { langchainChat } from './chat-entry.js';
+import type { LangChainChatTool } from './langchain-chat.js';
 
 interface RecordedRequest {
   method: string | undefined;

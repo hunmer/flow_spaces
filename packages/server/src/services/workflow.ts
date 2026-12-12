@@ -421,8 +421,8 @@ export function listExecutionLogs(workflowId: string): ExecutionLog[] {
   return store.listExecutionLogs(workflowId);
 }
 
-export function listAllExecutionLogs(limit?: number) {
-  return store.listAllExecutionLogs(limit);
+export function listAllExecutionLogs(limit?: number, summary = false) {
+  return store.listAllExecutionLogs(limit, summary);
 }
 
 // ---- Metrics summary (统计页真实数据) ----

@@ -86,7 +86,7 @@ router.delete('/folders/:folderId', (req: Request<{ folderId: string }>, res: Re
 router.get('/execution-logs/all', (req: Request, res: Response) => {
   try {
     const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
-    res.json(ws.listAllExecutionLogs(limit));
+    res.json(ws.listAllExecutionLogs(limit, req.query.view === 'summary'));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
