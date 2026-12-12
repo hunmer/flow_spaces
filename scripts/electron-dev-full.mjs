@@ -46,16 +46,20 @@ const start = (name, cmd, cmdArgs, options = {}) => {
   return child;
 };
 
-const devUrl = process.env.ELECTRON_DEV_URL || "http://127.0.0.1:5173";
-let serverReady = false;
-try {
-  serverReady = (await fetch(devUrl, { signal: AbortSignal.timeout(2000) })).ok;
-} catch { /* 未启动，由本脚本拉起默认 Vite */ }
-// 显式指定的服务由调用者管理，不替换其地址。
-vite = !serverReady && !process.env.ELECTRON_DEV_URL
-  ? start("vite", process.execPath, [path.join(webDir, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", "5173", "--strictPort"])
-  : null;
-console.log(`[dev-full] ${serverReady ? "复用前端服务" : "等待前端服务"} ${devUrl}`);
+async function ensureVite() {
+  const devUrl = process.env.ELECTRON_DEV_URL || "http://127.0.0.1:5173";
+  let serverReady = false;
+  try {
+    serverReady = (await fetch(devUrl, { signal: AbortSignal.timeout(2000) })).ok;
+  } catch { /* 未启动，由本脚本拉起默认 Vite */ }
+  // 显式指定的服务由调用者管理，不替换其地址。
+  if (exiting) return;
+  vite = !serverReady && !process.env.ELECTRON_DEV_URL
+    ? start("vite", process.execPath, [path.join(webDir, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", "5173", "--strictPort"])
+    : null;
+  console.log(`[dev-full] ${serverReady ? "复用前端服务" : "等待前端服务"} ${devUrl}`);
+}
+
 function killTree(child) {
   if (!child || child.exitCode !== null || !child.pid) return;
   if (win) {
@@ -83,9 +87,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 try {
   const backendUrl = process.env.NEXT_PUBLIC_SERVER_URL || process.env.SERVER_URL || "http://127.0.0.1:3110";
   const target = new URL(backendUrl);
-  await ensureDevServer({
+  const backendReady = ensureDevServer({
     url: backendUrl,
     start: () => {
+      if (exiting) throw new Error("启动已取消");
       if (process.env.NEXT_PUBLIC_SERVER_URL || process.env.SERVER_URL) {
         throw new Error(`指定的后端不可用，请先启动: ${backendUrl}`);
       }
@@ -97,6 +102,7 @@ try {
       return backend;
     },
   });
+  await Promise.all([backendReady, ensureVite()]);
   console.log(`[dev-full] 后端已就绪 ${backendUrl}`);
   if (!exiting) electron = start("electron", process.execPath, [path.join(root, "scripts", "electron-dev.mjs")]);
 } catch (error) {

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useId,
   useState,
   useRef,
@@ -47,7 +49,6 @@ import {
 import { resolveServerAssetUrl } from "@/lib/server";
 import { useTranslations } from "next-intl";
 import { useTheme } from "../layout/theme-provider";
-import { SettingsDialog } from "../settings/settings-dialog";
 import {
   DashboardSidebar,
   type DashboardNavItem,
@@ -58,6 +59,8 @@ import { Tooltip } from "./Tooltip";
 import { T } from "./motion-tokens";
 import styles from "./sidebar-rail.module.css";
 import "./rail-tokens.css";
+
+const SettingsDialog = lazy(() => import("../settings/settings-dialog").then(m => ({ default: m.SettingsDialog })));
 
 type NavChild = { id: string; label: string };
 type NavEntry = NavChild & {
@@ -932,7 +935,11 @@ export function SidebarRail() {
                 )}
             </AnimatePresence>
           </Dialog.Root>
-          <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+          {settingsOpen && (
+            <Suspense fallback={null}>
+              <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+            </Suspense>
+          )}
         </section>
       </TooltipPrimitive.Provider>
     </LayoutGroup>

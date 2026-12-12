@@ -18,7 +18,7 @@
  *   #root 高度                        → styles/app-root.css（SPA 特有容器层，
  *                                     原 Next 无 #root；h-full 链在此补齐）
  */
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "sonner";
@@ -27,7 +27,7 @@ import { LocaleProvider } from "@/components/layout/locale-provider";
 import { ViewportInsets } from "@/components/layout/viewport-insets";
 import { ElectronTitlebar } from "@/components/layout/electron-titlebar";
 import { DevInspector } from "@/components/layout/dev-inspector";
-import { CommandPalette } from "@/components/command-palette/command-palette";
+import { useSearchCommands } from "@/stores/search-commands/store";
 import { CustomCursor } from "react-cursor-studio";
 import { AppRoutes } from "@/app/router";
 
@@ -35,6 +35,27 @@ import "flexlayout-react/style/light.css";
 import "tippy.js/dist/tippy.css";
 import "@/styles/globals.css";
 import "@/styles/app-root.css";
+
+const LazyCommandPalette = lazy(() =>
+  import("@/components/command-palette/command-palette").then(m => ({ default: m.CommandPalette })),
+);
+
+function CommandPalette() {
+  const open = useSearchCommands(s => s.open);
+  // ── 全局 ⌘K / Ctrl+K ─────────────────────────────────────────────────
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        useSearchCommands.getState().togglePalette('shortcut');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return open ? <Suspense fallback={null}><LazyCommandPalette /></Suspense> : null;
+}
 
 // 免鉴权环境预置登录标记（lib/auth.ts isAuthenticated() 读取；
 // 独立 server 数据目录无 auth.json 时接口层同样放行，双保险）

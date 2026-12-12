@@ -50,78 +50,7 @@ export default defineConfig(({ command }) => {
       process.env.NEXT_PUBLIC_SERVER_URL ?? "",
     ),
   },
-  build: {
-    rollupOptions: {
-      output: {
-        /**
-         * 大库拆独立 vendor chunk（T5）：原单 entry 11.6MB（gzip 3.3MB），
-         * 首屏与缓存都不友好。按库分组后 entry 只剩业务代码。
-         * pnpm 路径形如 .pnpm/<pkg>@<ver>/node_modules/<pkg>/...，
-         * 用 "node_modules/<pkg>" 段匹配；顺序敏感，具体包在前。
-         */
-        manualChunks(id) {
-          if (!id.includes("node_modules/")) return;
-          if (
-            id.includes("node_modules/@codemirror/") ||
-            id.includes("node_modules/@lezer/") ||
-            id.includes("node_modules/@uiw/")
-          )
-            return "vendor-codemirror";
-          if (
-            id.includes("node_modules/katex") ||
-            id.includes("node_modules/@vscode/rehype-katex")
-          )
-            return "vendor-katex";
-          if (
-            id.includes("node_modules/@tiptap/") ||
-            id.includes("node_modules/prosemirror-")
-          )
-            return "vendor-tiptap";
-          if (id.includes("node_modules/@xyflow/")) return "vendor-xyflow";
-          // d3/victory-vendor/@dagrejs 等共享基础库保留在 vendor-misc。
-          if (id.includes("node_modules/recharts")) return "vendor-recharts";
-          // —— vendor-misc 瘦身（O4）：把兜底组里的大块头拆独立 chunk ——
-          // @babel/standalone（5.5MB）已在消费点 react-renderer.tsx 改为动态
-          // import，独立成 chunk 后按需加载，不进首屏。
-          if (id.includes("node_modules/@babel/standalone"))
-            return "vendor-babel";
-          // elkjs（1.6MB）：被 xyflow 布局使用。⚠️ 不能归入 recharts
-          // 等业务组（曾造成 circular chunk TDZ 空白页），但独立自身 chunk
-          // 拓扑在其使用方之下，安全。
-          if (id.includes("node_modules/elkjs")) return "vendor-elk";
-          // lucide-react（1.3MB）全量图标库，叶子依赖
-          if (id.includes("node_modules/lucide-react")) return "vendor-icons";
-          // react-aria 全家桶（react-aria/react-aria-components/react-stately/
-          // @internationalized/date-fns/react-day-picker ≈1.4MB）
-          if (
-            id.includes("node_modules/react-aria") ||
-            id.includes("node_modules/react-aria-components") ||
-            id.includes("node_modules/react-stately") ||
-            id.includes("node_modules/@internationalized/") ||
-            id.includes("node_modules/react-day-picker") ||
-            id.includes("node_modules/date-fns")
-          )
-            return "vendor-aria";
-          // 媒体重库：lightgallery
-          if (id.includes("node_modules/lightgallery")) return "vendor-media";
-          if (
-            id.includes("node_modules/framer-motion") ||
-            id.includes("node_modules/motion")
-          )
-            return "vendor-framer-motion";
-          // React 基座单独一组，业务迭代不影响框架缓存
-          if (
-            id.includes("node_modules/react/") ||
-            id.includes("node_modules/react-dom/") ||
-            id.includes("node_modules/scheduler")
-          )
-            return "vendor-react";
-          // 剩余第三方长尾统一兜底组，保证 entry 只含业务代码
-          return "vendor-misc";
-        },
-      },
-    },
-  },
+  // 保留 Rollup 的动态导入边界，避免首页预加载编辑器依赖。
   server: {
     // 与 Electron 的 DEV_URL 保持一致，避免 localhost 仅监听 IPv6 ::1。
     host: "127.0.0.1",

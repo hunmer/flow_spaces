@@ -1,5 +1,5 @@
 /** Reuse an existing backend, or wait for the backend started by this session. */
-export async function ensureDevServer({ url, start, timeoutMs = 30000, intervalMs = 300 }) {
+export async function ensureDevServer({ url, start, timeoutMs = 30000, intervalMs = 75 }) {
   const healthy = async () => {
     try {
       const response = await fetch(new URL('/api/health', url), { signal: AbortSignal.timeout(2000) });

@@ -40,12 +40,15 @@ function pickFreePort() {
 
 async function waitForServer(url, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
+  let delay = 25;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      await res.body?.cancel();
       if (res.ok) return true;
     } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(100, delay * 2);
   }
   return false;
 }
@@ -185,7 +188,7 @@ function killEmbeddedServer() {
   serverChild = null;
 }
 
-async function createWindow(miniAppId) {
+async function createWindow(miniAppId, serverPort) {
   const win = new BrowserWindow({
     ...DEFAULT_WINDOW_OPTIONS,
     webPreferences: {
@@ -199,9 +202,8 @@ async function createWindow(miniAppId) {
 
   let loadTarget;
   if (IS_PACKAGED) {
-    const port = await startEmbeddedServer();
-    loadTarget = `http://127.0.0.1:${port}`;
-    appOrigin = `http://127.0.0.1:${port}`;
+    loadTarget = `http://127.0.0.1:${serverPort}`;
+    appOrigin = loadTarget;
     const up = await waitForServer(loadTarget, 30000);
     if (!up) {
       await win.loadURL(
@@ -326,10 +328,12 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  startup = app.whenReady().then(async () => {
-    await createWindow(miniAppLaunchId(process.argv));
+  // 获得单实例锁后，内嵌服务与 Chromium 并行初始化，macOS 重新开窗复用原端口。
+  const serverStartup = IS_PACKAGED ? startEmbeddedServer() : undefined;
+  startup = Promise.all([app.whenReady(), serverStartup]).then(async ([, serverPort]) => {
+    await createWindow(miniAppLaunchId(process.argv), serverPort);
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(undefined, serverPort);
     });
   }).catch((error) => {
     console.error("[electron] 启动失败:", error);

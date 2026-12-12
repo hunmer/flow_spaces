@@ -132,18 +132,6 @@ export function CommandPalette() {
     };
   }, [open, loadWorkflows]);
 
-  // ── 全局 ⌘K / Ctrl+K ─────────────────────────────────────────────────
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        useSearchCommands.getState().togglePalette('shortcut');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
   // ── AI 模式：Escape 返回搜索（捕获，优先于 Dialog 关闭） ────────────────
   useEffect(() => {
     if (!open || aiState.mode !== 'ai') return;
