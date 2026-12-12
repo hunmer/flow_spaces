@@ -508,6 +508,10 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   process.exit(1);
 });
 server.listen(PORT, HOST, () => {
+  // 桌面端可立即发起页面请求，无需轮询或重复下载首页。
+  if (process.env.ELECTRON_RUN_AS_NODE === '1' && process.connected) {
+    process.send?.({ type: 'flow-spaces:ready' });
+  }
   console.log(`[server] listening on http://${HOST}:${PORT}`);
   console.log(`[server] websocket on ws://${HOST}:${PORT}/ws?workspaceId=...`);
   ensureBuiltInAgentTemplates();

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import vm from "node:vm";
+import { waitForEmbeddedServer } from "./server-ready.mjs";
 import { createAppInfoApi } from "./app-info.mjs";
 import { miniAppLaunchId, miniAppLaunchUrl, miniAppShortcut, saveMiniAppShortcutIcon } from "./mini-app-shortcuts.mjs";
 
@@ -61,14 +62,17 @@ for (const platform of ["win32", "darwin"]) {
   test(`Electron cold start, second instance, and shortcut IPC on ${platform}`, () => testDesktopShortcut(platform));
 }
 
-async function testDesktopShortcut(platform) {
+test("packaged startup waits for IPC before opening the Mini App", () => testDesktopShortcut("win32", true));
+
+async function testDesktopShortcut(platform, isPackaged = false) {
+  const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
   const windows = [];
   const handlers = new Map();
   const shortcuts = [];
   const macShortcuts = [];
   const externalUrls = [];
   const app = Object.assign(new EventEmitter(), {
-    isPackaged: false,
+    isPackaged,
     setName() {}, setAppUserModelId() {},
     requestSingleInstanceLock: () => true,
     whenReady: () => Promise.resolve(),
@@ -99,8 +103,13 @@ async function testDesktopShortcut(platform) {
     miniAppLaunchId, miniAppLaunchUrl, miniAppShortcut,
     createMacMiniAppShortcut: (...args) => macShortcuts.push(args),
     saveMiniAppShortcutIcon: () => "C:/icons/app.ico",
-    process: { env: {}, platform, execPath: input.executable, argv: ["electron", "--mini-app=cold"] },
-    fetch: async () => ({ ok: true }),
+    AbortSignal, setTimeout, waitForEmbeddedServer,
+    spawn: (_exe, _args, options) => {
+      assert.equal(options.stdio[3], "ipc");
+      return child;
+    },
+    process: { env: { FLOW_SPACES_PORT: "49001" }, resourcesPath: "resources", platform, execPath: input.executable, argv: ["electron", "--mini-app=cold"] },
+    fetch: isPackaged ? undefined : async () => ({ ok: true }),
     ipcMain: { on() {}, handle: (name, handler) => handlers.set(name, handler) },
     shell: {
       openExternal: (url) => externalUrls.push(url),
@@ -110,6 +119,12 @@ async function testDesktopShortcut(platform) {
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   await settle();
   assert.equal(windows.length, 1);
+  if (isPackaged) {
+    assert.equal(windows[0].url, undefined);
+    child.emit("message", { type: "flow-spaces:ready" });
+    await settle();
+    assert.equal(new URL(windows[0].url).port, "49001");
+  }
   assert.equal(new URL(windows[0].url).searchParams.get("id"), "cold");
   app.emit("second-instance", {}, ["electron", "--mini-app=warm"]);
   await settle();

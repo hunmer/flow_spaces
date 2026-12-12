@@ -5,6 +5,7 @@
 //   前端由 server 静态服务（resources/server/web）。
 //   数据写入 userData/data（FLOW_SPACES_DATA_DIR），与开发环境的 ~/.flow-spaces-data 隔离。
 import { app, BrowserWindow, WebContentsView, ipcMain, nativeImage, shell } from "electron";
+import { waitForEmbeddedServer } from "./server-ready.mjs";
 import { attachWindowLoader } from "./window-loader.mjs";
 import { createAppInfoApi } from "./app-info.mjs";
 import { spawn } from "node:child_process";
@@ -141,35 +142,33 @@ function startEmbeddedServer() {
   const resourcesDir = process.resourcesPath; // <app>/Contents/Resources
   const serverRoot = path.join(resourcesDir, "server");
   const serverEntry = path.join(serverRoot, "dist", "app.js");
-  return pickFreePort().then((port) =>
-    new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [serverEntry], {
-        cwd: serverRoot,
-        env: {
-          ...process.env,
-          // 用 Electron 二进制自带 Node 跑 server；Node-API 模块跨 ABI 兼容
-          ELECTRON_RUN_AS_NODE: "1",
-          ELECTRON_NO_ATTACH_CONSOLE: "1",
-          PORT: String(FIXED_PORT ?? port),
-          HOST: "127.0.0.1", // 桌面应用只监听本机回环
-          FLOW_SPACES_DATA_DIR: path.join(app.getPath("userData"), "data"),
-          // 不继承 procm 接管（独立桌面实例）
-          PROCM_ROOM_ID: "",
-          PROCM_WS_URL: "",
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-      });
-      serverChild = child;
-      child.stdout.on("data", (c) => log("out", c));
-      child.stderr.on("data", (c) => log("err", c));
-      child.on("exit", (code, signal) => {
-        console.log(`[server] exited code=${code} signal=${signal}`);
-        serverChild = null;
-      });
-      resolve(FIXED_PORT ?? port);
-    })
-  );
+  return (FIXED_PORT ? Promise.resolve(FIXED_PORT) : pickFreePort()).then((port) => {
+    const child = spawn(process.execPath, [serverEntry], {
+      cwd: serverRoot,
+      env: {
+        ...process.env,
+        // 用 Electron 二进制自带 Node 跑 server；Node-API 模块跨 ABI 兼容
+        ELECTRON_RUN_AS_NODE: "1",
+        ELECTRON_NO_ATTACH_CONSOLE: "1",
+        PORT: String(port),
+        HOST: "127.0.0.1", // 桌面应用只监听本机回环
+        FLOW_SPACES_DATA_DIR: path.join(app.getPath("userData"), "data"),
+        // 不继承 procm 接管（独立桌面实例）
+        PROCM_ROOM_ID: "",
+        PROCM_WS_URL: "",
+      },
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+      windowsHide: true,
+    });
+    serverChild = child;
+    child.stdout.on("data", (c) => log("out", c));
+    child.stderr.on("data", (c) => log("err", c));
+    child.on("exit", (code, signal) => {
+      console.log(`[server] exited code=${code} signal=${signal}`);
+      serverChild = null;
+    });
+    return { port, ready: waitForEmbeddedServer(child) };
+  });
 }
 
 /** 终止 server 及其派生进程树（win 上 child.kill 只杀主进程）。 */
@@ -188,7 +187,7 @@ function killEmbeddedServer() {
   serverChild = null;
 }
 
-async function createWindow(miniAppId, serverPort) {
+async function createWindow(miniAppId, embedded) {
   const win = new BrowserWindow({
     ...DEFAULT_WINDOW_OPTIONS,
     webPreferences: {
@@ -202,9 +201,9 @@ async function createWindow(miniAppId, serverPort) {
 
   let loadTarget;
   if (IS_PACKAGED) {
-    loadTarget = `http://127.0.0.1:${serverPort}`;
+    loadTarget = `http://127.0.0.1:${embedded.port}`;
     appOrigin = loadTarget;
-    const up = await waitForServer(loadTarget, 30000);
+    const up = await embedded.ready;
     if (!up) {
       await win.loadURL(
         `data:text/html,<h3>Server failed to start</h3><p>${loadTarget}</p><p>Check application logs.</p>`,
@@ -330,10 +329,10 @@ if (!app.requestSingleInstanceLock()) {
 
   // 获得单实例锁后，内嵌服务与 Chromium 并行初始化，macOS 重新开窗复用原端口。
   const serverStartup = IS_PACKAGED ? startEmbeddedServer() : undefined;
-  startup = Promise.all([app.whenReady(), serverStartup]).then(async ([, serverPort]) => {
-    await createWindow(miniAppLaunchId(process.argv), serverPort);
+  startup = Promise.all([app.whenReady(), serverStartup]).then(async ([, embedded]) => {
+    await createWindow(miniAppLaunchId(process.argv), embedded);
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow(undefined, serverPort);
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(undefined, embedded);
     });
   }).catch((error) => {
     console.error("[electron] 启动失败:", error);

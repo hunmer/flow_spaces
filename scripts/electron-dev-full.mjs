@@ -95,7 +95,7 @@ try {
         throw new Error(`指定的后端不可用，请先启动: ${backendUrl}`);
       }
       const serverDir = path.join(root, "packages", "server");
-      backend = start("backend", process.execPath, [path.join(serverDir, "node_modules", "tsx", "dist", "cli.mjs"), "watch", "src/app.ts"], {
+      backend = start("backend", process.execPath, [path.join(serverDir, "node_modules", "tsx", "dist", "cli.mjs"), "watch", "--tsconfig", "tsconfig.dev.json", "src/app.ts"], {
         cwd: serverDir,
         env: { ...process.env, PORT: target.port || "3110", HOST: target.hostname },
       });

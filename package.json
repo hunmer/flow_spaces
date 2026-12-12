@@ -5,14 +5,14 @@
   "packageManager": "pnpm@10.17.1",
   "description": "Flow Spaces — workflow visual editor & mini-apps, migrated from flow-spaces (Next.js) to Vite + React 19",
   "scripts": {
-    "dev": "pnpm build:packages && pnpm --filter @flow-spaces/web dev",
+    "dev": "pnpm --filter @flow-spaces/web dev",
     "build": "pnpm build:packages && pnpm --filter @flow-spaces/web build",
     "preview": "pnpm --filter @flow-spaces/web preview",
     "typecheck": "pnpm --filter @flow-spaces/web typecheck",
     "build:packages": "pnpm --filter @flow-spaces/sdk build",
     "build:electron": "node scripts/electron-build.mjs",
     "dev:server": "pnpm --filter @flow-spaces/server dev",
-    "dev:all": "pnpm build:packages && pnpm dev:server & pnpm dev",
+    "dev:all": "pnpm --parallel --filter @flow-spaces/server --filter @flow-spaces/web dev",
     "mini-app:build": "node scripts/build-mini-app.mjs"
   },
   "devDependencies": {

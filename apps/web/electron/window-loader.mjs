@@ -49,7 +49,7 @@ export function attachWindowLoader(win, WebContentsView) {
       await entry.view.webContents.executeJavaScript(`
         document.documentElement.animate(
           [{ opacity: 1 }, { opacity: 0 }],
-          { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280, fill: 'forwards', easing: 'ease-out' }
+          { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 80, fill: 'forwards', easing: 'ease-out' }
         ).finished.then(() => undefined)
       `);
     } catch { /* 窗口关闭或下一次导航时，动画可能中断。 */ }

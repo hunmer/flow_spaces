@@ -33,6 +33,11 @@ export default defineConfig(({ command }) => {
   ],
   resolve: {
     alias: [
+      // 开发时直接加载工作区源码，修改 SDK / shared 后无需预编译。
+      ...(isDev ? [
+        { find: "@flow-spaces/sdk", replacement: r("../../packages/sdk/src/index.ts") },
+        { find: "@flow-spaces/shared", replacement: r("../../packages/shared/src/index.ts") },
+      ] : []),
       // `@` → src (same convention as the original project)
       { find: "@", replacement: r("./src") },
       // `next/*` → compatibility shims (see MIGRATION-NOTES.md)

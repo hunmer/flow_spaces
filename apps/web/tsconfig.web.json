@@ -21,6 +21,8 @@
     /* Aliases — keep in sync with vite.config.ts */
     "baseUrl": ".",
     "paths": {
+      "@flow-spaces/sdk": ["../../packages/sdk/src/index.ts"],
+      "@flow-spaces/shared": ["../../packages/shared/src/index.ts"],
       "@/*": ["./src/*"],
       "next/*": ["./src/shims/next/*"],
       "next-intl": ["./src/shims/next-intl.tsx"]
