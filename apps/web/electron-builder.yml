@@ -10,6 +10,7 @@
 #   resources/server/public     ← 静态资源（排除用户数据 uploads/avatars）
 #   resources/server/node_modules ← 冻结 lockfile 的扁平生产依赖（按 Electron ABI 准备原生模块）
 appId: com.flowspaces.desktop
+beforePack: ./check-embedded-server.cjs
 productName: Flow Spaces
 # 覆盖 asar 内 package.json 的 name（Electron 用它决定 userData 目录）：
 # scoped name @flow-spaces/web 会生成 ~/Library/Application Support/@flow-spaces/web
