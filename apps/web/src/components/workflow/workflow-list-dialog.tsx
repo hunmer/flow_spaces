@@ -114,6 +114,7 @@ export function WorkflowListDialog({
           state={filters}
           className="gap-1.5"
           showCurrentFilter={hasCurrent}
+          autoFocusSearch={hasCurrent}
         />
         <div className="max-h-[400px] space-y-1 overflow-y-auto">
           {filters.filtered.length === 0 ? (

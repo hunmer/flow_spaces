@@ -7,6 +7,7 @@ import { Loader2, PackageOpen, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/base/badges/chip';
 import type { MiniAppProject } from '@flow-spaces/sdk';
+import { normalizeWorkflowKey } from '@/lib/mini-app-workflows';
 import { sdk } from '@/lib/sdk';
 import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
 import { pluginApi, type StoreWorkflowPlugin } from '@/lib/workflow-plugin-api';
@@ -16,15 +17,6 @@ import type { WorkflowIndexItem } from '@/components/workflows/workflow-template
 
 /** 内置插件随宿主分发，永不缺失（与 MiniAppPreview 的工具栏警示逻辑口径一致） */
 const BUILTIN_PLUGIN_ID = '@flow-spaces/builtin';
-
-/**
- * 工作流依赖匹配键归一：商店模板 id 用连字符（text-to-image）而安装后的
- * workflow.name 用下划线（text_to_image，= 模板 data.name），统一按 `_` 比较，
- * 使 enabledWorkflows 写模板 id 或 data.name 均可命中。
- */
-function normalizeWorkflowKey(key: string): string {
-  return key.trim().toLowerCase().replace(/-/g, '_');
-}
 
 type GuardPhase = 'checking' | 'missing' | 'installing';
 

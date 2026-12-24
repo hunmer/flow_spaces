@@ -246,6 +246,7 @@ export default function MiniAppPreviewPageClient() {
             hideHeader={embedded}
             onReload={loadProject}
             enabledPlugins={project.enabledPlugins}
+            enabledWorkflows={project.enabledWorkflows}
             enableAgents={project.enableAgents}
             agentChatPlacement={project.agentChatPlacement}
             devices={project.devices}

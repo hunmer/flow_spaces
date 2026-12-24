@@ -163,6 +163,7 @@ export interface WorkflowFilterToolbarProps {
   className?: string;
   /** 是否显示搜索框。默认 true；主列表页传 false 以便把搜索框自渲染到工具栏最右侧。 */
   showSearch?: boolean;
+  autoFocusSearch?: boolean;
   /** 是否显示类型过滤（normal/workspace/当前）。默认 true。 */
   showTypeFilter?: boolean;
   /** 是否显示定时过滤。默认 true。 */
@@ -180,6 +181,7 @@ export function WorkflowFilterToolbar({
   state,
   className,
   showSearch = true,
+  autoFocusSearch = false,
   showTypeFilter = true,
   showScheduleFilter = true,
   showTagsFilter = true,
@@ -235,6 +237,7 @@ export function WorkflowFilterToolbar({
         <div className="relative flex-1 min-w-[140px] max-w-xs">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            autoFocus={autoFocusSearch}
             placeholder={t('page.searchPlaceholder')}
             value={search}
             onChange={e => setSearch(e.target.value)}

@@ -226,6 +226,7 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
                     onReload={loadFiles}
                     reloadSignal={reloadSignal}
                     enabledPlugins={project.enabledPlugins}
+                    enabledWorkflows={project.enabledWorkflows}
                     enableAgents={project.enableAgents}
                     agentChatPlacement={project.agentChatPlacement}
                     devices={project.devices}

@@ -25,6 +25,7 @@ import { PluginConfigSchemeControl } from '@/components/plugins/plugin-config-sc
 import { WorkflowPluginsDialog } from '@/components/workflow/workflow-plugins-dialog';
 import { WorkflowListDialog } from '@/components/workflow/workflow-list-dialog';
 import { MiniAppWorkflowConfigDialog } from '../mini-app-workflow-config-dialog';
+import { currentWorkflowIds } from '@/lib/mini-app-workflows';
 import { listMiniAppWorkflowConfigs } from '@/lib/mini-app-workflow-config';
 import { DEVICE_FRAMES, expandDevices, DeviceFrame } from './device-frame';
 import { MiniAppInfoDialog } from './info-dialog';
@@ -45,6 +46,7 @@ export interface MiniAppPreviewProps {
   hideHeader?: boolean;
   /** List of enabled plugin IDs */
   enabledPlugins?: string[];
+  enabledWorkflows?: string[];
   /** 开启 agent 对话（manifest.enableAgents） */
   enableAgents?: boolean;
   /** Agent Chat 展示位置；mini-app-slot 由 mini-app 提供挂载插槽。 */
@@ -106,7 +108,7 @@ function PluginAvatarGroup({ avatars, renderHoverCard }: {
   );
 }
 
-export function MiniAppPreview({ type, sourceCode, error, onError, projectId, projectName, hideHeader, enabledPlugins, files, mainFile, compiled, compiledCss, storeDist, storeDevelopment, enableAgents, agentChatPlacement, devices, allowScroll = false, onReload, headerStart, toolbarExtra, shareUrl, reloadSignal }: MiniAppPreviewProps) {
+export function MiniAppPreview({ type, sourceCode, error, onError, projectId, projectName, hideHeader, enabledPlugins, enabledWorkflows, files, mainFile, compiled, compiledCss, storeDist, storeDevelopment, enableAgents, agentChatPlacement, devices, allowScroll = false, onReload, headerStart, toolbarExtra, shareUrl, reloadSignal }: MiniAppPreviewProps) {
   const t = useTranslations('mini-apps');
   const fastLoading = useMiniAppFastLoading(projectId, !storeDevelopment);
   const setAppFastLoading = useMiniAppLoadingStore((state) => state.setAppFastLoading);
@@ -188,9 +190,7 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
   }, []);
   const [allPlugins, setAllPlugins] = useState<WorkflowPlugin[]>([]);
   const [pluginConfigSchemes, setPluginConfigSchemes] = useState<Record<string, string>>({});
-  const [workflowConfigsOpen, setWorkflowConfigsOpen] = useState(false);
-  const [configuredWorkflows, setConfiguredWorkflows] = useState<Workflow[]>([]);
-  const [allConfiguredWorkflows, setAllConfiguredWorkflows] = useState<Workflow[]>([]);
+  const [workflowList, setWorkflowList] = useState<{ workflows: Workflow[]; currentIds: Set<string> } | null>(null);
   const [configWorkflow, setConfigWorkflow] = useState<Workflow | null>(null);
   const [newSchemePluginId, setNewSchemePluginId] = useState<string | null>(null);
   const [newSchemeName, setNewSchemeName] = useState('');
@@ -297,13 +297,11 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
       listMiniAppWorkflowConfigs(projectId),
       sdk.workflow.list(),
     ]);
-    const configuredIds = new Set(configs.map(config => config.workflowId));
-    setConfiguredWorkflows(workflows.filter(workflow => configuredIds.has(workflow.id)));
-    // 弹窗需要全集，便于用户切换 normal/workspace 时查看所有工作流；
-    // “当前工作流”类型通过 configuredIds 收窄到已配置子集。
-    setAllConfiguredWorkflows(workflows);
-    setWorkflowConfigsOpen(true);
-  }, [projectId]);
+    setWorkflowList({
+      workflows,
+      currentIds: currentWorkflowIds(workflows, enabledWorkflows, configs),
+    });
+  }, [projectId, enabledWorkflows]);
 
   // 插件商店弹窗（未安装插件警示标签触发）：安装完成后重载本地清单，警示自动消失
   const [storeOpen, setStoreOpen] = useState(false);
@@ -591,16 +589,18 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
       {projectId && (
         <MiniAppInfoDialog open={infoOpen} onOpenChange={setInfoOpen} projectId={projectId} shareUrl={shareUrl} />
       )}
-      <WorkflowListDialog
-        open={workflowConfigsOpen}
-        workflows={allConfiguredWorkflows}
-        currentWorkflowIds={new Set(configuredWorkflows.map(w => w.id))}
-        onCreate={() => {}}
-        onClose={() => setWorkflowConfigsOpen(false)}
-        showCreate={false}
-        selectable={false}
-        onConfigure={(workflow) => setConfigWorkflow(workflow)}
-      />
+      {workflowList && (
+        <WorkflowListDialog
+          open
+          workflows={workflowList.workflows}
+          currentWorkflowIds={workflowList.currentIds}
+          onCreate={() => {}}
+          onClose={() => setWorkflowList(null)}
+          showCreate={false}
+          selectable={false}
+          onConfigure={(workflow) => setConfigWorkflow(workflow)}
+        />
+      )}
       {projectId ? (
         <MiniAppWorkflowConfigDialog
           open={Boolean(configWorkflow)}
