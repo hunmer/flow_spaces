@@ -37,6 +37,7 @@ export function PluginConfigSchemeControl({
 }) {
   const t = useTranslations('workflows');
   const [schemes, setSchemes] = useState<string[]>([]);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const [newSchemeOpen, setNewSchemeOpen] = useState(false);
   const [newSchemeName, setNewSchemeName] = useState('');
 
@@ -81,7 +82,7 @@ export function PluginConfigSchemeControl({
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1', className)} onClick={(event) => event.stopPropagation()}>
-      <Popover>
+      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <PopoverTrigger
           nativeButton={false}
           render={<span />}
@@ -107,6 +108,7 @@ export function PluginConfigSchemeControl({
                 <CommandItem
                   className="text-xs text-primary"
                   onClick={() => {
+                    setPopoverOpen(false);
                     if (onCreateRequest) {
                       onCreateRequest();
                       return;
