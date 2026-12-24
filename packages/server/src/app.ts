@@ -80,6 +80,7 @@ import miniAppRouter from './routes/mini-apps.js';
 import mcpServerRouter from './routes/mcp-server.js';
 import { getUserSettings, setUserAvatarUrl, removeUserAvatarUrl, getStoreSources, setStoreSources, type StoreSourcesConfig } from './storage/user-settings-store.js';
 import { getDataDir } from './storage/json-store.js';
+import npmSettingsRouter from './routes/npm-settings.js';
 import { authMiddleware, verifyToken } from './middleware/auth.js';
 import { handleConnection } from './ws/handler.js';
 import { broadcastToAll } from './ws/connection-manager.js';
@@ -341,6 +342,8 @@ function sanitizeStoreSources(input: unknown): { sources: StoreSourcesConfig | n
   }
   return { sources };
 }
+
+app.use('/api/user/npm-settings', npmSettingsRouter);
 
 app.get('/api/user/store-sources', (_req, res) => {
   res.json({ sources: getStoreSources() });

@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { PlusIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PluginDownloadSettings } from './plugin-download-settings';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   defaultStoreSources,
@@ -199,6 +200,7 @@ export function StoreSourcesPanel() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PluginDownloadSettings />
       <p className="text-xs text-muted-foreground">{t('storeSourcesDesc')}</p>
       {usingDefaults && !dirty && (
         <p className="text-xs text-muted-foreground">{t('storeSourceDefaultHint')}</p>

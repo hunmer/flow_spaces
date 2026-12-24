@@ -7,6 +7,7 @@ import { builtinModules } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import AdmZip from 'adm-zip';
+import { ProxyAgent, fetch as proxyFetch } from 'undici';
 import { createBuiltinPluginApi, runWithPluginSource } from './plugin-runtime-api.js';
 import { getNpmSettings } from '../storage/npm-settings-store.js';
 import {
@@ -253,7 +254,8 @@ function installPluginDependencies(dir: string): boolean {
   });
 
   if (result.error || result.status !== 0) {
-    const detail = (result.error?.message || result.stderr || result.stdout || '').trim();
+    const detail = (result.error?.message || result.stderr || result.stdout || '').trim()
+      .replace(/(https?:\/\/)[^\s/]+@/gi, '$1***@');
     console.error('[plugin] failed to install dependencies', {
       dir,
       command,
@@ -261,9 +263,7 @@ function installPluginDependencies(dir: string): boolean {
       proxy: npmSettings.proxy ? 'configured' : 'none',
       status: result.status,
       signal: result.signal,
-      error: result.error?.message,
-      stderr: result.stderr?.trim(),
-      stdout: result.stdout?.trim(),
+      detail,
     });
     throw new Error(`Failed to install plugin dependencies in ${dir}${detail ? `: ${detail}` : ''}`);
   }
@@ -907,15 +907,22 @@ function getGithubStoreParts(sourceUrl: string): { owner: string; repo: string; 
 }
 
 async function fetchBuffer(url: string): Promise<Buffer> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+  const { proxy } = getNpmSettings();
+  const dispatcher = proxy ? new ProxyAgent(proxy) : undefined;
+  try {
+    const res = dispatcher ? await proxyFetch(url, { dispatcher }) : await fetch(url);
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new Error(`fetch ${url} failed: ${res.status}`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  } finally {
+    await dispatcher?.close();
+  }
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`fetch ${url} failed: ${res.status}`);
-  return res.json() as Promise<T>;
+  return JSON.parse(new TextDecoder().decode(await fetchBuffer(url))) as T;
 }
 
 async function tryInstallStoreZip(pluginId: string, sourceUrl: string): Promise<boolean> {
