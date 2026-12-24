@@ -19,6 +19,7 @@ import {
 } from '@/lib/native-notification';
 import { ensureMiniAppWorkflowConfig, readMiniAppWorkflowConfig } from '@/lib/mini-app-workflow-config';
 import { createWorkflowParameterOptionsReader } from '@/lib/mini-app-workflows';
+import { createPublicFileUploader } from '@/lib/mini-app-upload';
 import { workflowApi } from '@/lib/workflow-api';
 import {
   clearMiniAppHostSlots,
@@ -1113,6 +1114,7 @@ export function useMiniAppHostApi(
       loadCdnModule,
       openWorkflowListDialog,
       getWorkflowParameterOptions: createWorkflowParameterOptionsReader(workflowApi.get),
+      uploadFilesToPublic: createPublicFileUploader(executePluginTool),
     };
 
     const fileApi = {

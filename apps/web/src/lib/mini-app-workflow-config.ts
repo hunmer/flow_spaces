@@ -22,8 +22,8 @@ export function miniAppWorkflowConfigPath(workflowId: string): string {
 
 async function readJson<T>(projectId: string, filePath: string): Promise<T | null> {
   try {
-    const { content } = await sdk.miniApp.readDataFile(projectId, filePath);
-    return JSON.parse(content) as T;
+    const { content } = await sdk.miniApp.readOptionalDataFile(projectId, filePath);
+    return content === null ? null : JSON.parse(content) as T;
   } catch {
     return null;
   }

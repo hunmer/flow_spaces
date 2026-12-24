@@ -130,6 +130,9 @@ export function createMiniAppApi(http: HttpClient) {
     readDataFile: (id: string, filePath: string): Promise<{ content: string }> =>
       http.get(`/api/mini-apps/${encodeURIComponent(id)}/data/content?path=${encodeURIComponent(filePath)}`),
 
+    readOptionalDataFile: (id: string, filePath: string): Promise<{ content: string | null }> =>
+      http.get(`/api/mini-apps/${encodeURIComponent(id)}/data/content?path=${encodeURIComponent(filePath)}&optional=true`),
+
     getAgentFilesTree: (id: string, path = '', depth = 1, scope: 'preview' | 'editor' = 'preview'): Promise<FileNode[]> =>
       http.get(`/api/mini-apps/${encodeURIComponent(id)}/agent-files/tree?path=${encodeURIComponent(path)}&depth=${depth}&scope=${encodeURIComponent(scope)}`),
 
