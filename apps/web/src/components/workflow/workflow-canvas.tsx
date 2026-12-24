@@ -26,6 +26,7 @@ import type { ExecutionLog, Workflow, StagedNode } from '@flow-spaces/shared';
 import { WORKFLOW_NODE_DRAG_MIME, WORKFLOW_STAGED_NODE_DRAG_MIME } from './workflow-drag-types';
 import { WorkflowNode as WorkflowNodeComponent } from './workflow-node';
 import { WorkflowLogsCollapsedContext } from './workflow-logs-collapsed-context';
+import { isUnselectedPropertyDash } from './workflow-edge-display';
 import { WorkflowEdge as WorkflowEdgeComponent } from './workflow-edge';
 import { WorkflowGroupOverlay } from './workflow-group-node';
 import { WorkflowHelperLines } from './workflow-helper-lines';
@@ -625,7 +626,7 @@ export function WorkflowCanvas({
     onStopExecution,
   });
 
-  const { rfNodes, rfEdges } = useCanvasData({
+  const { rfNodes, rfEdges, selectedNodeIdSet } = useCanvasData({
     workflow,
     selectedNodeId,
     selectedNodeIds,
@@ -677,12 +678,15 @@ export function WorkflowCanvas({
   const displayedEdges = useMemo(() => rfEdges.map(edge => (
     {
       ...edge,
-      hidden: edge.hidden || collapsedContent.nodeIds.has(edge.source) || collapsedContent.nodeIds.has(edge.target),
+      hidden: edge.hidden
+        || collapsedContent.nodeIds.has(edge.source)
+        || collapsedContent.nodeIds.has(edge.target)
+        || isUnselectedPropertyDash(edge, nodeDisplayMode, selectedNodeIdSet),
       ...(edge.id === dropTargetEdgeId
         ? { data: { ...(edge.data as Record<string, unknown>), isNodeDropTarget: true } }
         : {}),
     }
-  )), [collapsedContent.nodeIds, dropTargetEdgeId, rfEdges]);
+  )), [collapsedContent.nodeIds, dropTargetEdgeId, rfEdges, nodeDisplayMode, selectedNodeIdSet]);
   const visibleNodeIds = useMemo(
     () => isPreview ? new Set(rfNodes.map(node => node.id)) : null,
     [isPreview, rfNodes],
