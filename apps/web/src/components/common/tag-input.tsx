@@ -24,12 +24,8 @@ export function TagInput({ value, onChange, placeholder, addLabel, className }: 
   const submit = () => {
     const tag = input.trim();
     if (editingTag) {
-      // 编辑已有 badge：先移除原 tag，再添加新值（值未变则仅退出编辑态）
-      const rest = value.filter(t => t !== editingTag);
-      if (tag && tag !== editingTag && !rest.includes(tag)) {
-        onChange([...rest, tag]);
-      } else {
-        onChange(rest);
+      if (tag && !value.includes(tag)) {
+        onChange(value.map(item => item === editingTag ? tag : item));
       }
       setEditingTag(null);
     } else if (tag && !value.includes(tag)) {
@@ -60,6 +56,7 @@ export function TagInput({ value, onChange, placeholder, addLabel, className }: 
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') {
               e.preventDefault();
               submit();
