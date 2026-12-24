@@ -1,0 +1,17 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/shared/package.json
+!packages/shared/dist/**
+!packages/server/package.json
+!packages/server/dist/**
+!packages/server/public/**
+packages/server/public/uploads
+packages/server/public/avatars
+packages/server/public/fonts
+!packages/templates/**
+!apps/web/dist/**
+**/node_modules
+**/.env*
+**/*.map
