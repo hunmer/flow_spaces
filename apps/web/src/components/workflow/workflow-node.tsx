@@ -94,7 +94,7 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     [sharedVariableContext],
   ));
   const sourceData = getRecordValue(nodeData.executionLogData) ?? nodeData;
-  const connectionState = useConnection();
+  const fromHandle = useConnection(connection => connection.fromHandle);
   const workflowNodeType = typeof nodeData.nodeType === 'string' ? nodeData.nodeType : type;
   const scheduleNodeInternals = useWorkflowNodeInternals();
   useSyncExternalStore(
@@ -135,7 +135,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
   const nodeBodyRef = useRef<HTMLDivElement>(null);
   const propertyContentRef = useRef<HTMLDivElement | null>(null);
   const [measuredPropertyHeight, setMeasuredPropertyHeight] = useState<number>(0);
-  const rafCleanupRef = useRef<(() => void) | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   const displayLabel = useMemo(
@@ -216,8 +215,8 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
   const canShowPropertyBadgeHandles = nodeDisplayMode === 'properties' && !isLoopBody && !isNodeCollapsed;
   const canShowPropertyNodeView = canShowPropertyBadgeHandles && !hasCustomView;
   const variableReferences = useMemo(
-    () => Array.from(new Set(getWorkflowNodeVariableReferences(sourceData))),
-    [sourceData],
+    () => canShowPropertyNodeView ? [] : Array.from(new Set(getWorkflowNodeVariableReferences(sourceData))),
+    [canShowPropertyNodeView, sourceData],
   );
   const embeddedMode = nodeData.embeddedMode === 'issue' ? 'issue' : null;
   const variableContext = useMemo(() => sharedVariableContext ?? ({
@@ -317,50 +316,15 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     if (!canShowPropertyNodeView || !canShowNodeContent || typeof ResizeObserver === 'undefined') return;
     const wrapper = propertyContentRef.current;
     if (!wrapper) return;
-    let observedTarget: HTMLElement | null = null;
-    let frame = 0;
-    const resizeObserver = new ResizeObserver(() => scheduleUpdate());
-    const observeCurrentTarget = () => {
-      const nextTarget = wrapper.firstElementChild as HTMLElement | null;
-      if (nextTarget === observedTarget) return nextTarget;
-      if (observedTarget) resizeObserver.unobserve(observedTarget);
-      observedTarget = nextTarget;
-      if (observedTarget) resizeObserver.observe(observedTarget);
-      return observedTarget;
-    };
-    const update = () => {
-      const measureTarget = observeCurrentTarget();
-      if (!measureTarget) return;
-      const panelHeight = measureTarget.offsetHeight;
-      if (!panelHeight) return;
-      const next = Math.min(PROPERTY_NODE_MAX_HEIGHT, panelHeight + NODE_VERTICAL_BORDER);
-      setMeasuredPropertyHeight(prev => (prev === next ? prev : next));
-    };
-    const scheduleUpdate = () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-    // 首次延迟到布局稳定后测量（双 rAF 应对 panel 异步内容），ResizeObserver 负责后续变化
-    const raf1 = requestAnimationFrame(() => {
-      update();
-      const raf2 = requestAnimationFrame(scheduleUpdate);
-      rafCleanupRef.current = () => cancelAnimationFrame(raf2);
+    // 面板已限高，仅在外层实际尺寸变化时同步，内部滚动和字段更新无需重新测量。
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry.contentRect.height;
+      if (height > 0) {
+        setMeasuredPropertyHeight(Math.min(PROPERTY_NODE_MAX_HEIGHT, Math.ceil(height) + NODE_VERTICAL_BORDER));
+      }
     });
-    rafCleanupRef.current = () => cancelAnimationFrame(raf1);
-    resizeObserver.observe(wrapper);
-    observeCurrentTarget();
-    const mutationObserver = new MutationObserver(scheduleUpdate);
-    mutationObserver.observe(wrapper, { childList: true, subtree: true });
-    return () => {
-      rafCleanupRef.current?.();
-      rafCleanupRef.current = null;
-      if (frame) cancelAnimationFrame(frame);
-      mutationObserver.disconnect();
-      resizeObserver.disconnect();
-    };
+    observer.observe(wrapper);
+    return () => observer.disconnect();
   }, [canShowPropertyNodeView, canShowNodeContent]);
 
   const handleCtx: HandleContext = useMemo(
@@ -659,7 +623,8 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     workflowNodeType,
     collapsedOutputKeys,
     workflowNodes: variableContext.nodes,
-    connectionState,
+    fromHandle,
+    nodeData: sourceData,
     propertyModeBadgePosition,
     handleCtx,
     floatingHandleClassName,

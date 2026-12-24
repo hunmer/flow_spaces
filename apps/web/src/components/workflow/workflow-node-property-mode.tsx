@@ -8,6 +8,7 @@ import type { OutputField } from '@flow-spaces/shared';
 import { Focusable } from 'react-aria-components';
 import { Tooltip, TooltipTrigger } from '@/components/base/tooltip/tooltip';
 import { cn } from '@/lib/utils';
+import { groupPropertyHandles, LEFT_LABEL_MAX_WIDTH, scrollBadgeLabel } from './workflow-property-handles';
 import { getWorkflowFieldHandleId } from './workflow-field-handles';
 import { getEffectiveDataType } from './workflow-properties-utils';
 import {
@@ -61,7 +62,8 @@ export interface UseWorkflowNodePropertyModeParams {
   workflowNodeType: string;
   collapsedOutputKeys: Record<string, boolean>;
   workflowNodes: WorkflowNodeLike[];
-  connectionState: ConnectionState;
+  fromHandle: ConnectionState['fromHandle'];
+  nodeData: Record<string, unknown>;
   propertyModeBadgePosition: PropertyModeBadgePosition;
   handleCtx: HandleContext;
   floatingHandleClassName: string;
@@ -238,18 +240,6 @@ function getPropertyModeHandlesForLayout(
   return [...inputHandles, ...propertyHandles, ...outputHandles];
 }
 
-function getVisiblePropertyModeHandlesForLayout(handles: PropertyModeHandle[], collapsedOutputKeys: Record<string, boolean>) {
-  return handles.filter((handle) => {
-    let ancestor = handle.parentCollapsedKey;
-    while (ancestor) {
-      if (collapsedOutputKeys[ancestor]) return false;
-      const ancestorHandle = handles.find(item => item.collapsedKey === ancestor);
-      ancestor = ancestorHandle?.parentCollapsedKey;
-    }
-    return true;
-  });
-}
-
 function estimatePropertyModeBadgeWidth(handle: PropertyModeHandle): number {
   const labelWidth = handle.label.length * PROPERTY_MODE_BADGE_LABEL_CHAR_WIDTH;
   const typeWidth = handle.valueType
@@ -260,7 +250,7 @@ function estimatePropertyModeBadgeWidth(handle: PropertyModeHandle): number {
   const gapWidth = Math.max(0, childCount - 1) * PROPERTY_MODE_BADGE_GAP;
   return PROPERTY_MODE_BADGE_X_PADDING
     + collapseButtonWidth
-    + labelWidth
+    + (handle.side === 'left' ? Math.min(LEFT_LABEL_MAX_WIDTH, labelWidth) : labelWidth)
     + typeWidth
     + gapWidth
     + PROPERTY_MODE_BADGE_WIDTH_BUFFER;
@@ -304,7 +294,7 @@ export function getPropertyModeBadgeLayoutOverflow(
   nodeHeight = 0,
 ): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
   const collapsedOutputKeys = data[COLLAPSED_OUTPUT_HANDLES_KEY];
-  const visibleHandles = getVisiblePropertyModeHandlesForLayout(
+  const groups = groupPropertyHandles(
     getPropertyModeHandlesForLayout(definition, data),
     collapsedOutputKeys && typeof collapsedOutputKeys === 'object' && !Array.isArray(collapsedOutputKeys)
       ? collapsedOutputKeys as Record<string, boolean>
@@ -313,26 +303,18 @@ export function getPropertyModeBadgeLayoutOverflow(
 
   let left = 0;
   let right = 0;
-  let leftCount = 0;
-  let rightCount = 0;
-  for (const handle of visibleHandles) {
-    if (handle.side === 'left') leftCount += 1;
-    else rightCount += 1;
-
-    const badgeWidth = estimatePropertyModeBadgeWidth(handle);
-    const depthOffset = (handle.depth ?? 0) * PROPERTY_MODE_BADGE_DEPTH_OFFSET;
-    if (handle.side === 'left') {
-      left = Math.max(left, Math.max(0, badgeWidth - depthOffset));
-    } else {
-      right = Math.max(right, badgeWidth + depthOffset);
-    }
+  for (const handle of groups.left) {
+    left = Math.max(left, estimatePropertyModeBadgeWidth(handle) - (handle.depth ?? 0) * PROPERTY_MODE_BADGE_DEPTH_OFFSET);
+  }
+  for (const handle of groups.right) {
+    right = Math.max(right, estimatePropertyModeBadgeWidth(handle) + (handle.depth ?? 0) * PROPERTY_MODE_BADGE_DEPTH_OFFSET);
   }
 
   const badgePosition = data.propertyModeBadgePosition === 'top' || data.propertyModeBadgePosition === 'bottom'
     ? data.propertyModeBadgePosition
     : 'center';
-  const leftVerticalOverflow = getPropertyModeBadgeVerticalOverflow(leftCount, nodeHeight, badgePosition);
-  const rightVerticalOverflow = getPropertyModeBadgeVerticalOverflow(rightCount, nodeHeight, badgePosition);
+  const leftVerticalOverflow = getPropertyModeBadgeVerticalOverflow(groups.left.length, nodeHeight, badgePosition);
+  const rightVerticalOverflow = getPropertyModeBadgeVerticalOverflow(groups.right.length, nodeHeight, badgePosition);
   const top = Math.max(leftVerticalOverflow.top, rightVerticalOverflow.top);
   const bottom = Math.max(leftVerticalOverflow.bottom, rightVerticalOverflow.bottom);
 
@@ -356,7 +338,8 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
     workflowNodeType,
     collapsedOutputKeys,
     workflowNodes,
-    connectionState,
+    fromHandle,
+    nodeData,
     propertyModeBadgePosition,
     handleCtx,
     floatingHandleClassName,
@@ -383,9 +366,8 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
     }));
     if (isStartNode) return inputHandles;
 
-    const currentNode = workflowNodes.find(node => node.id === id);
     const propertyHandles = propertyFields.flatMap<PropertyModeHandle>((field, index) => {
-      const items = field.type === 'array' ? getPropertyArrayItems(currentNode?.data, field.key) : [];
+      const items = field.type === 'array' ? getPropertyArrayItems(nodeData, field.key) : [];
       const hasArrayItemFields = items.length > 0 && Array.isArray(field.fields) && field.fields.length > 0;
       const handles: PropertyModeHandle[] = [{
         id: getWorkflowFieldHandleId('property', field.key, index),
@@ -463,30 +445,11 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
     }, []);
 
     return [...inputHandles, ...propertyHandles, ...outputHandles];
-  }, [canShowPropertyNodeView, id, inputFields, outputFields, propertyFields, workflowNodeType, workflowNodes]);
+  }, [canShowPropertyNodeView, nodeData, inputFields, outputFields, propertyFields, workflowNodeType]);
 
-  // output 子属性：若任一祖先被折叠则隐藏
-  const isOutputHandleVisible = useCallback((handle: PropertyModeHandle) => {
-    let ancestor = handle.parentCollapsedKey;
-    while (ancestor) {
-      if (collapsedOutputKeys[ancestor]) return false;
-      const ancestorHandle = propertyModeHandles.find(h => h.collapsedKey === ancestor);
-      ancestor = ancestorHandle?.parentCollapsedKey;
-    }
-    return true;
-  }, [collapsedOutputKeys, propertyModeHandles]);
-
-  const propertyModeLeftHandles = useMemo(
-    () => propertyModeHandles.filter(handle => handle.side === 'left' && isOutputHandleVisible(handle)),
-    [propertyModeHandles, isOutputHandleVisible],
-  );
-  const propertyModeRightHandles = useMemo(
-    () => propertyModeHandles.filter(handle => handle.side === 'right' && isOutputHandleVisible(handle)),
-    [propertyModeHandles, isOutputHandleVisible],
-  );
-  const propertyModeHiddenHandles = useMemo(
-    () => propertyModeHandles.filter(handle => !isOutputHandleVisible(handle)),
-    [propertyModeHandles, isOutputHandleVisible],
+  const { left: propertyModeLeftHandles, right: propertyModeRightHandles, hidden: propertyModeHiddenHandles } = useMemo(
+    () => groupPropertyHandles(propertyModeHandles, collapsedOutputKeys),
+    [propertyModeHandles, collapsedOutputKeys],
   );
 
   const getHandleValueType = useCallback((nodeId: string, handleId: string | null | undefined): OutputField['type'] | undefined => {
@@ -509,10 +472,13 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
     }
   ), [getHandleValueType]);
 
+  const sourceType = useMemo(
+    () => fromHandle ? getHandleValueType(fromHandle.nodeId, fromHandle.id) : undefined,
+    [fromHandle, getHandleValueType],
+  );
+
   const getPropertyHandleVisualState = useCallback((handle: PropertyModeHandle): VisualState => {
-    const fromHandle = connectionState.fromHandle;
-    const inProgress = connectionState.inProgress;
-    if (!inProgress || !fromHandle) {
+    if (!fromHandle) {
       return {
         isActiveSource: false,
         isIncompatibleTarget: false,
@@ -520,7 +486,6 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
       };
     }
 
-    const sourceType = getHandleValueType(fromHandle.nodeId, fromHandle.id);
     const isActiveSource = handle.type === 'source'
       && fromHandle.nodeId === id
       && fromHandle.id === handle.id
@@ -530,7 +495,7 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
       && !areWorkflowHandleValueTypesCompatible(sourceType, handle.valueType);
 
     return { isActiveSource, isIncompatibleTarget, sourceType };
-  }, [connectionState.fromHandle, connectionState.inProgress, getHandleValueType, id]);
+  }, [fromHandle, sourceType, id]);
 
   const renderBadgeHandle = useCallback((handle: PropertyModeHandle, index: number, total: number) => {
     const isSourceHandle = handle.type === 'source';
@@ -586,7 +551,15 @@ export function useWorkflowNodePropertyMode(params: UseWorkflowNodePropertyModeP
             {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
         ) : null}
-        <span>{handle.label}</span>
+        {handle.side === 'left' ? (
+          <span
+            className="nowheel overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+            style={{ maxWidth: LEFT_LABEL_MAX_WIDTH }}
+            onWheel={scrollBadgeLabel}
+          >
+            {handle.label}
+          </span>
+        ) : <span>{handle.label}</span>}
         {handle.valueType ? (
           <span className="rounded bg-background/60 px-1 py-px text-[9px] leading-none opacity-80">
             {handle.valueType}
