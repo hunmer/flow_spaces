@@ -177,9 +177,9 @@ export function WorkflowsPage() {
 
   const handleListOpen = useCallback((wf: WorkflowTemplate) => {
     handleRecordOpen(wf);
-    nativeNavigate(router, `/workflows/${wf.id}`);
+    window.open(`/workflows/${wf.id}`, '_blank', 'noopener,noreferrer');
     setListDialogOpen(false);
-  }, [router, handleRecordOpen]);
+  }, [handleRecordOpen]);
 
   const handleListCreate = useCallback(async () => {
     const created = await workflowApi.create({
@@ -384,7 +384,7 @@ export function WorkflowsPage() {
               selectionMode={selectionMode}
               selected={selectedIds.has(workflow.id)}
               onToggleSelect={() => toggleSelect(workflow.id)}
-              onRecordOpen={handleRecordOpen}
+              onOpen={handleListOpen}
             />
           ))}
         </div>
