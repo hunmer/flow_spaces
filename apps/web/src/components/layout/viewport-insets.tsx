@@ -23,7 +23,8 @@ function updateViewportInsets() {
 function isEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
 
-  return target.matches("input, textarea, [contenteditable='true'], [contenteditable='']");
+  // Switch 等控件的隐藏输入框不需要为软键盘滚动视口。
+  return target.matches("input:not([type='checkbox']):not([type='radio']), textarea, [contenteditable='true'], [contenteditable='']");
 }
 
 function refreshAfterEditableFocus(target: EventTarget | null) {
@@ -31,6 +32,7 @@ function refreshAfterEditableFocus(target: EventTarget | null) {
 
   const element = target as HTMLElement;
   const refresh = () => {
+    if (document.activeElement !== element) return;
     updateViewportInsets();
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
