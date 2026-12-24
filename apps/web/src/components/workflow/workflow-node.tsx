@@ -18,7 +18,7 @@ import {
 import { BorderGlide } from '@/components/ui/border-glide';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { cn } from '@/lib/utils';
-import { getWorkflowNodeSize, getWorkflowNodeVariableReferences } from './workflow-node-size';
+import { getWorkflowNodeSize, getWorkflowNodeVariableReferences, PROPERTY_NODE_MAX_HEIGHT } from './workflow-node-size';
 import {
   isPluginWorkflowCustomViewDefinition,
   PluginWorkflowCustomView,
@@ -78,6 +78,7 @@ import { useWorkflowNodeInternals } from './use-workflow-node-internals';
 import { useWorkflowNodeContentVisible, WorkflowNodeContentVisibilityContext } from './use-workflow-node-content-visible';
 import type { WorkflowNodeRuntimeSizeEventDetail } from './workflow-canvas-types';
 
+const NODE_VERTICAL_BORDER = 2; // 1px on each side
 const EMPTY_WORKFLOW_NODES: ReturnType<typeof workflowNodesSelector> = [];
 
 function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
@@ -327,12 +328,13 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
       if (observedTarget) resizeObserver.observe(observedTarget);
       return observedTarget;
     };
-    // 用 scrollHeight 取完整内容高度（不受外层节点高度钳制），getBoundingClientRect 在长内容时会被 flex 链路限制
     const update = () => {
       const measureTarget = observeCurrentTarget();
       if (!measureTarget) return;
-      const next = Math.ceil(measureTarget.scrollHeight);
-      if (next > 0) setMeasuredPropertyHeight(prev => (prev === next ? prev : next));
+      const panelHeight = measureTarget.offsetHeight;
+      if (!panelHeight) return;
+      const next = Math.min(PROPERTY_NODE_MAX_HEIGHT, panelHeight + NODE_VERTICAL_BORDER);
+      setMeasuredPropertyHeight(prev => (prev === next ? prev : next));
     };
     const scheduleUpdate = () => {
       if (frame) cancelAnimationFrame(frame);
@@ -838,7 +840,7 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
                 onDebugNode={handlePropertyPanelDebug}
                 onCancelDebug={handlePropertyPanelCancelDebug}
                 dragHandleClassName={WORKFLOW_NODE_DRAG_HANDLE_CLASS}
-                contentScrollable={false}
+                maxHeight={PROPERTY_NODE_MAX_HEIGHT - NODE_VERTICAL_BORDER}
                 usePopoverSelect
               />
             </div>

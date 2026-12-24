@@ -7,7 +7,7 @@ const HEADER_HEIGHT = 33;
 const HANDLE_ROW_HEIGHT = 24;
 const HANDLE_BOTTOM_PADDING = 16;
 const PROPERTY_NODE_MIN_WIDTH = 420;
-const PROPERTY_NODE_MIN_HEIGHT = 560;
+export const PROPERTY_NODE_MAX_HEIGHT = 300;
 const VARIABLE_BADGE_BLOCK_VERTICAL_PADDING = 9;
 const VARIABLE_BADGE_ROW_HEIGHT = 20;
 const WORKFLOW_VARIABLE_SCOPE_PREFIXES = [
@@ -103,8 +103,12 @@ export function getWorkflowNodeSize(
   const handleMinHeight = isLoopBody || sourceHandleCount <= 1
     ? baseMinHeight
     : Math.max(baseMinHeight, HEADER_HEIGHT + sourceHandleCount * HANDLE_ROW_HEIGHT + HANDLE_BOTTOM_PADDING);
-  const minHeight = handleMinHeight + (isPropertyNodeView ? 0 : getWorkflowNodeVariableBadgeHeight(definition, data));
-  const propertyDefaultHeight = Math.max(PROPERTY_NODE_MIN_HEIGHT, handleMinHeight);
+  const minHeight = isPropertyNodeView
+    ? Math.min(PROPERTY_NODE_MAX_HEIGHT, handleMinHeight)
+    : handleMinHeight + getWorkflowNodeVariableBadgeHeight(definition, data);
+  const requestedHeight = typeof data.nodeHeight === 'number'
+    ? data.nodeHeight
+    : typeof data.height === 'number' ? data.height : isPropertyNodeView ? PROPERTY_NODE_MAX_HEIGHT : minHeight;
 
   return {
     minWidth,
@@ -115,19 +119,7 @@ export function getWorkflowNodeSize(
         ? data.nodeWidth
         : typeof data.width === 'number' ? data.width : DEFAULT_NODE_WIDTH,
     ),
-    height: isPropertyNodeView
-      ? Math.max(
-        minHeight,
-        typeof data.nodeHeight === 'number'
-          ? data.nodeHeight
-          : typeof data.height === 'number' ? data.height : propertyDefaultHeight,
-      )
-      : Math.max(
-        minHeight,
-        typeof data.nodeHeight === 'number'
-          ? data.nodeHeight
-          : typeof data.height === 'number' ? data.height : minHeight,
-      ),
+    height: Math.max(minHeight, isPropertyNodeView ? Math.min(PROPERTY_NODE_MAX_HEIGHT, requestedHeight) : requestedHeight),
     sourceHandleCount,
   };
 }

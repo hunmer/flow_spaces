@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Copy, Image as ImageIcon, Save, X } from 'lucide-react';
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
+import { cx } from '@/utils/cx';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Toggle } from '@/components/ui/toggle';
 import { copyToClipboard } from '@/lib/utils';
@@ -62,6 +64,7 @@ interface PropertiesPanelProps {
   workspaceId?: string;
   dragHandleClassName?: string;
   contentScrollable?: boolean;
+  maxHeight?: number;
   usePopoverSelect?: boolean;
   readOnly?: boolean;
 }
@@ -87,10 +90,12 @@ export const WorkflowPropertiesPanel = memo(function WorkflowPropertiesPanel({
   workspaceId,
   dragHandleClassName,
   contentScrollable = true,
+  maxHeight,
   usePopoverSelect = false,
   readOnly = false,
 }: PropertiesPanelProps) {
   const t = useTranslations('workflows');
+  const fade = useScrollFade();
   const [importOpen, setImportOpen] = useState(false);
   const [presetOpen, setPresetOpen] = useState(false);
   const [editingPreset, setEditingPreset] = useState<JsonPreset | null>(null);
@@ -317,7 +322,10 @@ export const WorkflowPropertiesPanel = memo(function WorkflowPropertiesPanel({
   }
 
   return (
-    <div className={`${contentScrollable ? 'h-full' : 'min-h-full'} flex flex-col bg-background`}>
+    <div
+      style={{ maxHeight }}
+      className={cx('flex flex-col bg-background', maxHeight == null && (contentScrollable ? 'h-full' : 'min-h-full'))}
+    >
       <NodeHeader
         node={node}
         data={data}
@@ -520,6 +528,16 @@ export const WorkflowPropertiesPanel = memo(function WorkflowPropertiesPanel({
         </div>
         );
 
+        if (maxHeight != null) {
+          return (
+            <div className="relative flex min-h-0 flex-col">
+              <div className="nowheel nodrag nopan overflow-y-auto overscroll-contain" onScroll={fade.onScroll} tabIndex={0}>
+                {content}
+              </div>
+              <ScrollFade progress={fade.progress} />
+            </div>
+          );
+        }
         return contentScrollable ? (
           <ScrollArea className="min-h-0 flex-1" viewportClassName="flex flex-col">
             {content}

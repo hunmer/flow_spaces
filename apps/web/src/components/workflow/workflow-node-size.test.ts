@@ -24,5 +24,13 @@ test('explicit property mode uses its own initial size without scanning runtime 
   const data = { nodeDisplayMode: 'properties', get workflowEdges(): never { throw new Error('must not scan graph'); } };
   const size = getWorkflowNodeSize(undefined, data);
   assert.equal(size.width, 420);
-  assert.equal(size.height, 560);
+  assert.equal(size.height, 300);
+});
+
+test('property nodes cap saved heights without stretching short nodes or limiting other modes', () => {
+  const data = { nodeDisplayMode: 'properties' };
+  assert.equal(getWorkflowNodeSize(undefined, { ...data, nodeHeight: 560 }).height, 300);
+  assert.equal(getWorkflowNodeSize(undefined, { ...data, height: 480 }).height, 300);
+  assert.equal(getWorkflowNodeSize(undefined, { ...data, nodeHeight: 180 }).height, 180);
+  assert.equal(getWorkflowNodeSize(undefined, { nodeHeight: 560 }).height, 560);
 });
