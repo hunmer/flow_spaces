@@ -18,6 +18,8 @@ import {
   sendNativeNotification,
 } from '@/lib/native-notification';
 import { ensureMiniAppWorkflowConfig, readMiniAppWorkflowConfig } from '@/lib/mini-app-workflow-config';
+import { createWorkflowParameterOptionsReader } from '@/lib/mini-app-workflows';
+import { workflowApi } from '@/lib/workflow-api';
 import {
   clearMiniAppHostSlots,
   registerMiniAppHostSlot,
@@ -1110,6 +1112,7 @@ export function useMiniAppHostApi(
       stopAgentRun,
       loadCdnModule,
       openWorkflowListDialog,
+      getWorkflowParameterOptions: createWorkflowParameterOptionsReader(workflowApi.get),
     };
 
     const fileApi = {

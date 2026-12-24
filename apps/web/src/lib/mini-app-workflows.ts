@@ -1,4 +1,24 @@
-import type { WorkflowTemplate } from '@flow-spaces/shared';
+import type { WorkflowNode, WorkflowTemplate } from '@flow-spaces/shared';
+
+export function createWorkflowParameterOptionsReader(
+  getWorkflow: (id: string) => Promise<{ nodes: Pick<WorkflowNode, 'type' | 'data'>[] }>,
+) {
+  return async function getWorkflowParameterOptions(workflowId: string, parameterName: string): Promise<string[]> {
+    const id = workflowId.trim();
+    const key = parameterName.trim();
+    if (!id || !key || id === '.' || id === '..' || /[\\/?#]/.test(id)) {
+      throw new TypeError('请提供有效的工作流 ID 和参数名');
+    }
+    const workflow = await getWorkflow(id);
+    const fields = workflow.nodes.find(node => node.type === 'start')?.data.inputFields;
+    if (!Array.isArray(fields)) return [];
+    const field = fields.find(item => item?.key === key && item.type === 'select');
+    if (!Array.isArray(field?.options)) return [];
+    const values = field.options.filter((value: unknown): value is string =>
+      typeof value === 'string' && value.trim().length > 0);
+    return [...new Set<string>(values)];
+  };
+}
 
 // 商店模板 ID 如 text-to-image，对应本地工作流名称 text_to_image。
 export function normalizeWorkflowKey(key: string): string {
