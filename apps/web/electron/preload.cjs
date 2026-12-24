@@ -31,6 +31,12 @@ const windowControls = {
 contextBridge.exposeInMainWorld("electronAPI", {
   isElectron: true,
   platform: process.platform,
+  clipboard: {
+    readText: async () => {
+      if (!navigator.userActivation.isActive) throw new Error("Clipboard read requires a user action");
+      return ipcRenderer.invoke("clipboard:readText");
+    },
+  },
   appInfo: {
     getInfo: () => ipcRenderer.invoke('appInfo:get'),
     checkUpdate: () => ipcRenderer.invoke('appInfo:checkUpdate'),

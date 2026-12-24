@@ -4,7 +4,7 @@
 //   （resources/server/dist/app.js，原生依赖由打包脚本按 Electron ABI 准备），
 //   前端由 server 静态服务（resources/server/web）。
 //   数据写入 userData/data（FLOW_SPACES_DATA_DIR），与开发环境的 ~/.flow-spaces-data 隔离。
-import { app, BrowserWindow, WebContentsView, ipcMain, nativeImage, shell } from "electron";
+import { app, BrowserWindow, WebContentsView, clipboard, ipcMain, nativeImage, shell } from "electron";
 import { waitForEmbeddedServer } from "./server-ready.mjs";
 import { attachWindowLoader } from "./window-loader.mjs";
 import { createAppInfoApi } from "./app-info.mjs";
@@ -56,6 +56,14 @@ async function waitForServer(url, timeoutMs = 30000) {
 
 const DEV_ORIGIN = new URL(DEV_URL).origin;
 let appOrigin = DEV_ORIGIN; // 生产模式下启动后更新
+
+ipcMain.handle("clipboard:readText", (event) => {
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame || new URL(frame.url).origin !== appOrigin) {
+    throw new Error("Untrusted clipboard request");
+  }
+  return clipboard.readText();
+});
 
 const appInfoApi = createAppInfoApi(app, async () => (await import('./updater.cjs')).default);
 for (const [channel, handler] of [['appInfo:get', appInfoApi.getInfo], ['appInfo:checkUpdate', appInfoApi.checkUpdate]]) {
