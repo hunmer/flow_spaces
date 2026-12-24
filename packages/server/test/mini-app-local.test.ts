@@ -16,8 +16,10 @@ test('local app stays in its original directory across registration, editing, re
   const manifest = JSON.stringify({ id: 'local-app', name: '本地应用', type: 'react', mainFile: 'index.jsx', pagedConfigs: ['history.json'] });
   writeFileSync(join(directory, 'manifest.json'), manifest);
   writeFileSync(join(directory, 'src/index.jsx'), 'original');
+  writeFileSync(join(directory, 'icon.png'), 'avatar');
   try {
     const project = store.addLocalProject(directory);
+    assert.equal(project.avatarUrl, 'icon.png');
     assert.equal(project.localPath, directory);
     assert.equal(store.getProjectDir(project.id), directory);
     assert.equal(readFileSync(join(directory, 'manifest.json'), 'utf8'), manifest);

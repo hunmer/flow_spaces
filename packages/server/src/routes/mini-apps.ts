@@ -697,12 +697,16 @@ router.get('/:id/export', async (req: Request<{ id: string }>, res: Response) =>
 // ZIP Import
 router.post('/import', async (req: Request, res: Response) => {
   try {
-    const { zip, name, type, description, id, storeUrl, storeChecksum } = req.body;
+    const { zip, name, fallbackName, overwriteId, type, description, id, storeUrl, storeChecksum } = req.body;
     if (!zip) { res.status(400).json({ error: 'zip (base64) is required' }); return; }
     const buffer = Buffer.from(zip, 'base64');
-    const project = await svc.importZip(buffer, { name, type, description, id, storeUrl, storeChecksum });
+    const project = await svc.importZip(buffer, { name, fallbackName, overwriteId, type, description, id, storeUrl, storeChecksum });
     res.json(project);
   } catch (error: any) {
+    if (error instanceof svc.store.ZipOverwriteRequired) {
+      res.status(409).json({ error: 'ZIP_OVERWRITE_REQUIRED', id: error.id, name: error.projectName });
+      return;
+    }
     if (error instanceof DuplicateNameError) { res.status(409).json({ error: 'name already exists' }); return; }
     res.status(500).json({ error: error.message });
   }

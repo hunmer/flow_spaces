@@ -133,10 +133,11 @@ function stripLegacyTimestamps(project: MiniAppProject): MiniAppProject {
 /** 从已有资源补齐列表展示字段，不改写项目 manifest。 */
 function withProjectAssets(project: MiniAppProject): MiniAppProject {
   const directory = project.localPath ?? join(baseDir(), project.id);
-  const firstFile = (names: string[]) => names.find(name => existsSync(join(directory, name)));
+  const firstFile = (names: (string | undefined)[]) => names.find(name =>
+    name && /^[^/\\:]+\.(png|jpe?g|gif|webp|svg)$/i.test(name) && existsSync(join(directory, name)));
   return {
     ...project,
-    avatarUrl: project.avatarUrl || firstFile(['avatar.png', 'icon.png', 'icon.svg']),
+    avatarUrl: project.avatarUrl || firstFile(['avatar.png', project.icon, 'icon.png', 'icon.svg']),
     backgroundUrl: project.backgroundUrl || firstFile(['background.png', 'background.jpg', 'background.jpeg', 'background.webp', 'cover.png', 'cover.jpg', 'cover.jpeg', 'cover.webp']),
   };
 }
@@ -303,7 +304,7 @@ export function addLocalProject(directory: string): MiniAppProject {
     localPath,
   });
   writeJsonFile(indexPath(), [...projects, project]);
-  return project;
+  return withProjectAssets(project);
 }
 
 /** 未登记扫描候选的展示资源：按目录名在 mini-apps 根下探测约定图标/封面文件（防穿越）。 */
@@ -702,7 +703,13 @@ export function upsertStoreProject(input: {
   return project;
 }
 
-export function importFromDir(extractDir: string, manifest: Partial<MiniAppProject> & { name: string; type: 'react' | 'html'; mainFile: string }): MiniAppProject {
+export class ZipOverwriteRequired extends Error {
+  constructor(readonly id: string, readonly projectName: string) {
+    super('Mini app already exists');
+  }
+}
+
+export function importFromDir(extractDir: string, manifest: Partial<MiniAppProject> & { name: string; type: 'react' | 'html'; mainFile: string }, overwriteId?: string): MiniAppProject {
   // id：优先用调用方传入的稳定 id（商店模板 id），否则从 name 生成。创建后固定不变。
   // 这样商店模板可按 id 判断「已安装」、按 storeChecksum 判断「有更新」。
   let id: string;
@@ -715,12 +722,22 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
   const contentRoot = resolveContentRoot(extractDir, manifest.mainFile);
   const existing = getProject(id);
   if (existing?.localPath) throw new Error('Cannot overwrite a linked local mini-app');
+  if (existing && overwriteId !== id) throw new ZipOverwriteRequired(id, existing.name);
+  if (!existing && existsSync(projectDir(id))) throw new Error('Mini app directory already exists');
+  const source = existsSync(join(contentRoot, 'src')) ? join(contentRoot, 'src') : contentRoot;
+  if (!statSync(join(source, manifest.mainFile), { throwIfNoEntry: false })?.isFile()) {
+    throw new Error('Missing mini app entry file');
+  }
 
   if (existing) {
     // ---- 更新模式：覆盖源码，保留用户配置字段，刷新模板版本标记 ----
     const updated: MiniAppProject = {
       ...existing,
       ...mergeDependencies(existing, manifest),
+      version: manifest.version ?? existing.version,
+      avatarUrl: manifest.avatarUrl ?? existing.avatarUrl,
+      backgroundUrl: manifest.backgroundUrl ?? existing.backgroundUrl,
+      storeDist: false,
       pagedConfigs: manifest.pagedConfigs,
       type: manifest.type ?? existing.type,
       mainFile: manifest.mainFile ?? existing.mainFile,
@@ -730,18 +747,16 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
       enableAgents: manifest.enableAgents ?? existing.enableAgents,
       agents: manifest.agents ?? existing.agents,
       storeUrl: manifest.storeUrl ?? existing.storeUrl,
-      storeChecksum: manifest.storeChecksum ?? existing.storeChecksum,
+      storeChecksum: manifest.storeChecksum,
     };
 
     // 全量覆盖 src —— 商店版本即最新全集
     const targetSrc = srcDir(id);
     rmSync(targetSrc, { recursive: true, force: true });
     ensureDir(targetSrc);
-    if (existsSync(join(contentRoot, 'src'))) {
-      copyDirSync(join(contentRoot, 'src'), targetSrc);
-    } else {
-      copyDirSync(contentRoot, targetSrc);
-    }
+    copyDirSync(source, targetSrc);
+    // 快速加载也不能继续使用旧版编译产物。
+    for (const file of ['index.cjs', 'index.css']) rmSync(join(projectDir(id), 'dist', file), { force: true });
 
     writeJsonFile(manifestPath(id), updated);
     const projects = listProjects();
@@ -789,11 +804,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
 
   const targetSrc = srcDir(id);
   ensureDir(targetSrc);
-  if (existsSync(join(contentRoot, 'src'))) {
-    copyDirSync(join(contentRoot, 'src'), targetSrc);
-  } else {
-    copyDirSync(contentRoot, targetSrc);
-  }
+  copyDirSync(source, targetSrc);
 
   const projects = listProjects();
   projects.push(project);

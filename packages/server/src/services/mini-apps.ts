@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync, createWriteStream, rmSync, readdirSync, readFileSync, copyFileSync } from 'node:fs';
+import { statSync, existsSync, mkdirSync, writeFileSync, createWriteStream, rmSync, readdirSync, readFileSync, copyFileSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -314,7 +314,7 @@ export async function exportZip(projectId: string): Promise<Buffer> {
   archive.on('data', (chunk: Buffer) => chunks.push(chunk));
 
   // Add manifest (strip internal fields)
-  const { id, createdAt, localPath, ...manifest } = project;
+  const { createdAt, localPath, ...manifest } = project;
   archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
 
   // Add source files
@@ -349,7 +349,7 @@ export async function exportZip(projectId: string): Promise<Buffer> {
 
 export async function importZip(
   zipBuffer: Buffer,
-  manifest: { name?: string; type?: 'react' | 'html'; description?: string; id?: string; storeUrl?: string; storeChecksum?: string },
+  manifest: { name?: string; fallbackName?: string; overwriteId?: string; type?: 'react' | 'html'; description?: string; id?: string; storeUrl?: string; storeChecksum?: string },
 ): Promise<MiniAppProject> {
   const extractDir = join(tmpdir(), `wui-import-${uuid()}`);
   mkdirSync(extractDir, { recursive: true });
@@ -377,17 +377,23 @@ export async function importZip(
       manifest.type ??
       projectManifest.type ??
       (findFile(contentDir, 'index.jsx') || findFile(contentDir, 'index.tsx') ? 'react' : 'html');
-    const mainFile = type === 'react' ? 'index.jsx' : 'index.html';
-    const name = manifest.name ?? projectManifest.name ?? 'Imported Project';
-
-    // Source directory: prefer src/ subdirectory
-    const srcBase = existsSync(join(contentDir, 'src')) ? join(contentDir, 'src') : contentDir;
-
-    const project = store.importFromDir(srcBase, {
-      name,
+    const root = manifestFile ? dirname(manifestFile) : contentDir;
+    const mainFile = projectManifest.mainFile || (type === 'react'
+      ? (findFile(root, 'index.jsx') ? 'index.jsx' : 'index.tsx') : 'index.html');
+    if (typeof mainFile !== 'string' || /[\\:]|^\/|(?:^|\/)\.\.(?:\/|$)/.test(mainFile)) {
+      throw new Error('Invalid mini app entry file');
+    }
+    const image = (...names: unknown[]) => names.find((name): name is string =>
+      typeof name === 'string' && /^[^/\\:]+\.(png|jpe?g|gif|webp|svg)$/i.test(name)
+      && statSync(join(root, name), { throwIfNoEntry: false })?.isFile() === true);
+    const avatarUrl = image(projectManifest.avatarUrl, 'avatar.png', projectManifest.icon, 'icon.png', 'icon.svg');
+    const backgroundUrl = image(projectManifest.backgroundUrl, 'background.png', 'background.jpg', 'cover.jpg', 'cover.png');
+    const project = store.importFromDir(root, {
+      name: manifest.name ?? projectManifest.name ?? manifest.fallbackName ?? 'Imported Project',
       type: type as 'react' | 'html',
       description: manifest.description ?? projectManifest.description,
       mainFile,
+      version: projectManifest.version,
       tags: projectManifest.tags,
       enabledPlugins: projectManifest.enabledPlugins,
       pagedConfigs: projectManifest.pagedConfigs,
@@ -398,29 +404,16 @@ export async function importZip(
       agentChatPlacement: projectManifest.agentChatPlacement,
       devices: projectManifest.devices,
       icon: projectManifest.icon,
-      avatarUrl: projectManifest.avatarUrl,
-      // 商店导入：传稳定 id / storeUrl / storeChecksum，使服务端按 id 关联已安装项（新建或更新）
-      id: manifest.id,
+      avatarUrl,
+      backgroundUrl,
+      id: manifest.id ?? projectManifest.id,
       storeUrl: manifest.storeUrl,
       storeChecksum: manifest.storeChecksum,
-    });
+    }, manifest.overwriteId);
 
-    // Copy icon file if present
-    if (projectManifest.icon && typeof projectManifest.icon === 'string') {
-      const iconSrc = join(contentDir, projectManifest.icon);
-      if (existsSync(iconSrc)) {
-        copyFileSync(iconSrc, join(store.getProjectDir(project.id), projectManifest.icon));
-      }
+    for (const file of new Set([avatarUrl, backgroundUrl, image(projectManifest.icon)])) {
+      if (file) copyFileSync(join(root, file), join(store.getProjectDir(project.id), file));
     }
-
-    // Copy avatar file if present
-    if (projectManifest.avatarUrl && typeof projectManifest.avatarUrl === 'string') {
-      const avatarSrc = join(contentDir, projectManifest.avatarUrl);
-      if (existsSync(avatarSrc)) {
-        copyFileSync(avatarSrc, join(store.getProjectDir(project.id), projectManifest.avatarUrl));
-      }
-    }
-
     return project;
   } finally {
     try { rmSync(extractDir, { recursive: true, force: true }); } catch { /* ignore */ }

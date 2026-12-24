@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import type { MiniAppProject, MiniAppInstallProgress } from '@flow-spaces/sdk';
+import { ApiError, type MiniAppProject, type MiniAppInstallProgress } from '@flow-spaces/sdk';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { sdk } from '@/lib/sdk';
 import { pluginApi } from '@/lib/workflow-plugin-api';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,7 @@ function MiniAppListPage() {
   const t = useTranslations('mini-apps');
   const [projects, setProjects] = useState<MiniAppProject[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [pendingZip, setPendingZip] = useState<{ zip: string; fallbackName: string; id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [allPlugins, setAllPlugins] = useState<{ id: string; name: string; iconPath?: string }[]>([]);
   // 卡片内联选择模式：'picker' = 工具条「选择」按钮（选已登记应用）；'scan' = 扫描本地应用（登记未入库目录）；null = 关闭
@@ -154,6 +156,22 @@ function MiniAppListPage() {
     setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   }, []);
 
+  const importZip = useCallback(async (zip: string, fallbackName: string, overwriteId?: string) => {
+    try {
+      await sdk.miniApp.importZip({ zip, fallbackName, overwriteId });
+      await loadProjects();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && !overwriteId) {
+        const conflict = JSON.parse(err.body);
+        if (conflict.error === 'ZIP_OVERWRITE_REQUIRED') {
+          setPendingZip({ zip, fallbackName, id: conflict.id, name: conflict.name });
+          return;
+        }
+      }
+      toast.error(err instanceof Error ? err.message : t('page.importFailed'));
+    }
+  }, [loadProjects, t]);
+
   const handleImport = useCallback(async () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -163,15 +181,13 @@ function MiniAppListPage() {
       if (!file) return;
       try {
         const zip = await fileToBase64(file);
-        const name = file.name.replace(/\.zip$/i, '');
-        await sdk.miniApp.importZip({ zip, name });
-        loadProjects();
+        await importZip(zip, file.name.replace(/\.zip$/i, ''));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : '导入失败');
       }
     };
     input.click();
-  }, [loadProjects]);
+  }, [importZip]);
 
   // 商店安装（增量）：server 按文件级 md5 清单对比本地，仅下载缺失/变化的文件。
   // 安装后刷新本地列表与三态按钮，保持商店模式便于连续安装。
@@ -633,6 +649,22 @@ function MiniAppListPage() {
         onInstall={handleInstallStoreItem}
         onClose={() => setSelectedStoreItem(null)}
       />
+      <AlertDialog open={!!pendingZip} onOpenChange={open => { if (!open) setPendingZip(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('page.overwriteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingZip && t('page.overwriteDescription', { name: pendingZip.name, id: pendingZip.id })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('card.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (pendingZip) void importZip(pendingZip.zip, pendingZip.fallbackName, pendingZip.id);
+            }}>{t('page.overwrite')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <MiniAppCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
       <MiniAppLocalImportDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} onImported={loadProjects} />
       <MiniAppGithubImportDialog

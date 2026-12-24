@@ -169,7 +169,7 @@ export function createMiniAppApi(http: HttpClient) {
     registerScanned: (directories: string[]): Promise<{ registered: MiniAppProject[]; errors: Array<{ directory: string; error: string }> }> =>
       http.post('/api/mini-apps/scan-local/register', { directories }),
 
-    importZip: (data: { zip: string; name?: string; type?: 'react' | 'html'; description?: string; id?: string; storeUrl?: string; storeChecksum?: string }): Promise<MiniAppProject> =>
+    importZip: (data: { zip: string; fallbackName?: string; overwriteId?: string; name?: string; type?: 'react' | 'html'; description?: string; id?: string; storeUrl?: string; storeChecksum?: string }): Promise<MiniAppProject> =>
       http.post('/api/mini-apps/import', data),
 
     /** 商店增量安装：按文件级 md5 清单对比本地，仅下载缺失/变化的文件 */
