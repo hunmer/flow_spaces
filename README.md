@@ -47,6 +47,12 @@ docker image load -i flow-spaces-0.1.1.tar
 docker compose up -d --no-build --pull never --wait
 ```
 
+### NAS 上的插件图片地址
+
+局域网部署时，先配置登录密码和 API 令牌。在 NAS 的 `compose.yaml` 中给 `flow-spaces` 服务的 `environment` 添加 `HTTP_HOST`，值为客户端可访问的 NAS IP 或域名，不含协议和端口。例如 `HTTP_HOST: "192.168.1.200"`。插件保存图片时会用它和 `PORT`（默认 3110）生成完整链接。仅修改端口映射或 `CORS_ORIGIN` 时，插件仍可能返回 localhost。
+
+在原部署目录执行 `docker compose up -d --no-build --pull never --wait` 使配置生效。已有生成历史保存的是完整链接，不会自动更新。
+
 ## 更多
 
 - [Mini App 打包指南](docs/miniapp/mini-app-packaging.md)
