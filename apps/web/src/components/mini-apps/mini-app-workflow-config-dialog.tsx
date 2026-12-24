@@ -76,16 +76,16 @@ export function MiniAppWorkflowConfigDialog({
     await writeMiniAppWorkflowConfig(projectId, next);
   }, [config, projectId]);
 
-  const openPluginConfig = useCallback((pluginId: string) => {
+  const openPluginConfig = useCallback((pluginId: string, schemeName?: string) => {
     if (!workflow) return;
     const plugin = pluginById.get(pluginId);
     if (!plugin?.config?.length) return;
     setEditing({
       plugin,
       loadValues: async () => {
-        const override = config?.pluginConfigs[pluginId];
+        const override = schemeName ?? config?.pluginConfigs[pluginId];
         if (override && typeof override === 'object') return normalizeConfigValues(override);
-        if (typeof override === 'string') return pluginConfigSchemeApi.read(pluginId, override);
+        if (override && typeof override === 'string') return pluginConfigSchemeApi.read(pluginId, override);
         const workflowScheme = workflow.pluginConfigSchemes?.[pluginId];
         return workflowScheme
           ? pluginConfigSchemeApi.read(pluginId, workflowScheme)
@@ -126,7 +126,7 @@ export function MiniAppWorkflowConfigDialog({
                       selectedLabel={isCustom ? t('workflowConfig.customConfig') : undefined}
                       defaultLabel={t('workflowConfig.followWorkflow')}
                       onSelect={(schemeName) => updatePluginConfig(plugin.id, schemeName || undefined)}
-                      onEdit={() => openPluginConfig(plugin.id)}
+                      onEdit={(schemeName) => openPluginConfig(plugin.id, schemeName)}
                       className="w-40"
                     />
                   ) : (

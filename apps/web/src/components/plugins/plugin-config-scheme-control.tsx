@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { RiCheckLine } from '@remixicon/react';
+import { RiCheckLine, RiEditLine } from '@remixicon/react';
+import { IconButton } from '@/components/base/buttons/icon-button';
 import { ChevronDown, Plus, Settings, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -98,17 +99,30 @@ export function PluginConfigSchemeControl({
               <CommandGroup>
                 {['', ...schemes].map(name => {
                   const active = name ? selectedScheme === name : !selectedScheme && !selectedLabel;
+                  const label = name || defaultLabel || t('sidebar.defaultConfig');
                   return (
-                    <CommandItem
-                      key={name}
-                      value={name || '__default__'}
-                      aria-selected={active}
-                      className="gap-2 text-caption-1-medium aria-selected:bg-accent-50 aria-selected:text-accent-700"
-                      onClick={() => void onSelect(name)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{name || defaultLabel || t('sidebar.defaultConfig')}</span>
-                      {active && <RiCheckLine className="size-4 shrink-0 text-accent-500" aria-hidden />}
-                    </CommandItem>
+                    <div key={name} className="flex items-center gap-1">
+                      <CommandItem
+                        value={name || '__default__'}
+                        aria-selected={active}
+                        className="min-w-0 flex-1 gap-2 text-caption-1-medium aria-selected:bg-accent-50 aria-selected:text-accent-700"
+                        onClick={() => void onSelect(name)}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        {active && <RiCheckLine className="size-4 shrink-0 text-accent-500" aria-hidden />}
+                      </CommandItem>
+                      <IconButton
+                        icon={RiEditLine}
+                        size="small"
+                        className="size-6 rounded-md border-0 bg-transparent text-foreground-icon-secondary shadow-none"
+                        title={t('sidebar.editConfig')}
+                        aria-label={`${t('sidebar.editConfig')} ${label}`}
+                        onClick={() => {
+                          setPopoverOpen(false);
+                          onEdit(name);
+                        }}
+                      />
+                    </div>
                   );
                 })}
               </CommandGroup>
