@@ -13,7 +13,7 @@ test('local app stays in its original directory across registration, editing, re
   process.env.FLOW_SPACES_MINI_APPS_DIR = registry;
   const directory = join(root, 'my-app');
   mkdirSync(join(directory, 'src'), { recursive: true });
-  const manifest = JSON.stringify({ id: 'local-app', name: '本地应用', type: 'react', mainFile: 'index.jsx' });
+  const manifest = JSON.stringify({ id: 'local-app', name: '本地应用', type: 'react', mainFile: 'index.jsx', pagedConfigs: ['history.json'] });
   writeFileSync(join(directory, 'manifest.json'), manifest);
   writeFileSync(join(directory, 'src/index.jsx'), 'original');
   try {
@@ -25,6 +25,14 @@ test('local app stays in its original directory across registration, editing, re
     assert.equal(store.addLocalProject(directory).id, project.id);
     assert.equal(store.listProjects().length, 1);
     assert.equal(store.readFile(project.id, 'index.jsx'), 'original');
+    store.writeConfig(project.id, 'history.json', [{ id: 1 }]);
+    store.writeConfig(project.id, 'settings.json', { color: 'blue' });
+    assert.deepEqual(store.listConfigs(project.id), {
+      'history.json': { paged: true }, 'settings.json': { color: 'blue' },
+    });
+    assert.deepEqual(store.configForClient(project.id, 'history.json', [1]), { paged: true });
+    assert.equal(store.configForClient(project.id, 'settings.json', 7), 7);
+    assert.deepEqual(store.readConfig(project.id, 'history.json'), [{ id: 1 }]);
     store.writeFile(project.id, 'index.jsx', 'edited');
     assert.equal(readFileSync(join(directory, 'src/index.jsx'), 'utf8'), 'edited');
     assert.throws(() => store.resolveSrcPath(project.id, '../manifest.json'), /escapes/);

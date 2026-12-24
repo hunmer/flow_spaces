@@ -72,7 +72,7 @@ function makeContext(projectId: string): BackgroundContext {
       const next = updater(prev);
       if (next === prev) return next;
       miniAppStore.writeConfig(projectId, path, next);
-      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value: next });
+      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value: miniAppStore.configForClient(projectId, path, next) });
       return next;
     },
     saveImage: (url, opts) => saveImage(projectId, url, opts),

@@ -12,6 +12,8 @@ export interface MiniAppProject {
   type: 'react' | 'html';
   tags?: string[];
   extensions?: 'workspace'[];
+  /** 只推送变更标记，由应用服务分页读取的配置文件。 */
+  pagedConfigs?: string[];
   enabledPlugins?: string[];
   /** 依赖的工作流（本地 workflow id 或 name，也支持商店模板 id/name），预览页据此核查缺失并提示一键安装 */
   enabledWorkflows?: string[];
@@ -535,15 +537,33 @@ export function writeConfig(projectId: string, filePath: string, value: unknown)
   writeFileSync(fullPath, JSON.stringify(value, null, 2), 'utf-8');
 }
 
-/** 扫描 configs 目录，返回所有 .json 文件的 { 相对路径: 解析值 }。 */
+function pagedConfigs(projectId: string): Set<string> {
+  try {
+    const paths = readJsonFile<MiniAppProject>(manifestPath(projectId))?.pagedConfigs;
+    return new Set(Array.isArray(paths) ? paths : []);
+  } catch {
+    // 开发时清单可能正在写入，此时沿用注册信息。
+    return new Set(getProject(projectId)?.pagedConfigs ?? []);
+  }
+}
+
+export function configForClient(projectId: string, path: string, value: unknown): unknown {
+  return pagedConfigs(projectId).has(path) ? { paged: true } : value;
+}
+
+/** 客户端快照跳过分页配置的正文，重连时仍通知应用刷新。 */
 export function listConfigs(projectId: string): Record<string, unknown> {
   const root = join(projectDir(projectId), 'configs');
   const result: Record<string, unknown> = {};
   if (!existsSync(root)) return result;
+  const paged = pagedConfigs(projectId);
   walkDir(root, {
     visit: (fullPath, relPath, isDir) => {
-      if (isDir) return;
-      if (!relPath.endsWith('.json')) return;
+      if (isDir || !relPath.endsWith('.json')) return;
+      if (paged.has(relPath)) {
+        result[relPath] = { paged: true };
+        return;
+      }
       try {
         result[relPath] = JSON.parse(readFileSync(fullPath, 'utf-8'));
       } catch {
@@ -598,6 +618,7 @@ export function upsertStoreProject(input: {
   version?: string;
   tags?: string[];
   enabledPlugins?: string[];
+  pagedConfigs?: string[];
   /** 依赖的工作流声明（manifest.enabledWorkflows），随商店安装/导入透传 */
   enabledWorkflows?: string[];
   mainFile?: string;
@@ -614,6 +635,7 @@ export function upsertStoreProject(input: {
   if (existing) {
     const updated: MiniAppProject = {
       ...existing,
+      pagedConfigs: input.pagedConfigs ?? existing.pagedConfigs,
       type: input.type ?? existing.type,
       mainFile: input.mainFile ?? existing.mainFile,
       icon: input.icon ?? existing.icon,
@@ -647,6 +669,7 @@ export function upsertStoreProject(input: {
     type: input.type ?? 'react',
     tags: input.tags ?? [],
     enabledPlugins: normalizePluginIds(input.enabledPlugins),
+    pagedConfigs: input.pagedConfigs,
     enabledWorkflows: input.enabledWorkflows,
     mainFile: input.mainFile ?? 'index.jsx',
     icon: input.icon,
@@ -687,6 +710,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
     // name/description/tags/enabledPlugins/agentConfigId/agents/avatarUrl/backgroundUrl/version 等用户配置保留。
     const updated: MiniAppProject = {
       ...existing,
+      pagedConfigs: manifest.pagedConfigs,
       type: manifest.type ?? existing.type,
       mainFile: manifest.mainFile ?? existing.mainFile,
       icon: manifest.icon ?? existing.icon,
@@ -732,6 +756,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
     type: manifest.type,
     tags: manifest.tags ?? [],
     enabledPlugins: normalizePluginIds(manifest.enabledPlugins),
+    pagedConfigs: manifest.pagedConfigs,
     enabledWorkflows: manifest.enabledWorkflows,
     agentPermissions: manifest.agentPermissions,
     agentConfigId: manifest.agentConfigId,

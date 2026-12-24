@@ -390,6 +390,7 @@ export async function importZip(
       mainFile,
       tags: projectManifest.tags,
       enabledPlugins: projectManifest.enabledPlugins,
+      pagedConfigs: projectManifest.pagedConfigs,
       enabledWorkflows: projectManifest.enabledWorkflows,
       enableAgents: projectManifest.enableAgents,
       agents: projectManifest.agents,
@@ -486,6 +487,7 @@ export async function installFromStore(input: {
     /** 商店清单（index.json / manifest.json 顶层）可直接携带，免去再拉磁盘 manifest */
     enabledPlugins?: string[];
     /** 依赖的工作流声明（模板 id/name），预览页核查缺失用 */
+    pagedConfigs?: string[];
     enabledWorkflows?: string[];
     mainFile?: string;
   };
@@ -537,6 +539,7 @@ export async function installFromStore(input: {
     version: manifest.version ?? remoteManifest.version,
     tags: manifest.tags ?? remoteManifest.tags,
     enabledPlugins: manifest.enabledPlugins ?? remoteManifest.enabledPlugins,
+    pagedConfigs: manifest.pagedConfigs ?? remoteManifest.pagedConfigs,
     enabledWorkflows: manifest.enabledWorkflows ?? remoteManifest.enabledWorkflows,
     mainFile,
     icon: manifest.icon ?? remoteManifest.icon,

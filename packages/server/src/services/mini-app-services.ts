@@ -81,13 +81,13 @@ function makeContext(projectId: string): MiniAppServiceContext {
     readConfig: (path) => miniAppStore.readConfig(projectId, path),
     writeConfig: (path, value) => {
       miniAppStore.writeConfig(projectId, path, value);
-      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value });
+      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value: miniAppStore.configForClient(projectId, path, value) });
     },
     updateConfig: (path, updater) => {
       const prev = miniAppStore.readConfig(projectId, path);
       const next = updater(prev);
       miniAppStore.writeConfig(projectId, path, next);
-      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value: next });
+      broadcastToWorkspace(projectId, 'miniApp.configChanged', { path, value: miniAppStore.configForClient(projectId, path, next) });
       return next;
     },
     listRunningTasks: () => listTasks(projectId).filter((t) => t.status === 'running'),
