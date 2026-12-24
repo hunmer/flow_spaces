@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { pluginConfigSchemeApi, workflowPluginSchemeApi } from '@/lib/workflow-plugin-api';
-import { cn } from '@/lib/utils';
+import { cx } from '@/utils/cx';
 
 export function PluginConfigSchemeControl({
   pluginId,
@@ -83,7 +83,7 @@ export function PluginConfigSchemeControl({
   }, [loadSchemes, onSelect, pluginId, selectedScheme]);
 
   return (
-    <div className={cn('flex min-w-0 items-center gap-1', className)} onClick={(event) => event.stopPropagation()}>
+    <div className={cx('flex min-w-0 items-center gap-1', className)} onClick={(event) => event.stopPropagation()}>
       <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <PopoverTrigger
           nativeButton={false}
@@ -94,7 +94,7 @@ export function PluginConfigSchemeControl({
           <ChevronDown className="h-2.5 w-2.5 shrink-0 opacity-50" />
         </PopoverTrigger>
         <PopoverContent className="w-44 p-0" align="end">
-          <Command>
+          <Command autoHighlight={false}>
             <CommandList>
               <CommandGroup>
                 {['', ...schemes].map(name => {
@@ -105,7 +105,10 @@ export function PluginConfigSchemeControl({
                       <CommandItem
                         value={name || '__default__'}
                         aria-selected={active}
-                        className="min-w-0 flex-1 gap-2 text-caption-1-medium aria-selected:bg-accent-50 aria-selected:text-accent-700"
+                        className={cx(
+                          'min-w-0 flex-1 gap-2 text-caption-1-medium aria-selected:text-accent-700',
+                          name ? 'aria-selected:bg-accent-50' : 'hover:bg-background-primary-hover',
+                        )}
                         onClick={() => void onSelect(name)}
                       >
                         <span className="min-w-0 flex-1 truncate">{label}</span>
