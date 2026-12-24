@@ -780,6 +780,8 @@ exports.activate = (context) => {
 
 - `context.config.apiKey`
 - workflow 运行时也会把插件配置加载到 `__config__`
+- 服务端节点在 `run(ctx, args)` 中通过 `ctx.config.apiKey` 读取本插件当前生效的配置，包括工作流方案和执行时覆盖值。
+- 密钥字段可加 `"sensitive": true`。配置框会遮挡输入，执行上下文序列化时会省略该字段。配置存储仍为明文，请勿将密钥写入节点参数、日志或输出。
 
 ## 当前推荐实践
 

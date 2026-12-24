@@ -1163,6 +1163,7 @@ export class ExecutionManager {
             return this.executeClientNode(session, node, resolvedData, appendLog);
           }
           return pluginService.executeWorkflowNode(node.type, resolvedData, {
+            pluginConfigs: this.getExecutionConfig(session),
             logger: {
               info: (message) => appendLog('info', message),
               warning: (message) => appendLog('warning', message),
@@ -1896,7 +1897,15 @@ export class ExecutionManager {
           // Ignore stale scheme entries; active config remains available.
         }
       }
-      return [pluginId, { ...namedConfigs, ...activeConfig }];
+      const values = { ...namedConfigs, ...activeConfig };
+      // 允许节点按键读取密钥，但不将其序列化到执行上下文和事件中。
+      for (const { key, sensitive } of pluginService.getPluginConfigFields(pluginId)) {
+        if (!sensitive) continue;
+        for (const source of [values, ...Object.values(namedConfigs)]) {
+          if (Object.hasOwn(source, key)) Object.defineProperty(source, key, { enumerable: false });
+        }
+      }
+      return [pluginId, values];
     }));
   }
 

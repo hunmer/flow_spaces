@@ -1129,11 +1129,14 @@ export async function installTemplatePlugin(pluginId: string, sourceUrl?: string
   return recordPluginInstallation(setPluginEnabled(id, true));
 }
 
+export function getPluginConfigFields(pluginId: string): PluginConfigField[] {
+  return getManifest(pluginId)?.config ?? [];
+}
+
 export function getPluginConfig(pluginId: string): Record<string, string> {
   const state = readState();
-  const manifest = getManifest(pluginId);
   const defaults: Record<string, string> = {};
-  for (const field of manifest?.config || []) {
+  for (const field of getPluginConfigFields(pluginId)) {
     defaults[field.key] = field.value ?? '';
   }
   return { ...defaults, ...(state.config[pluginId] || {}) };
@@ -1327,6 +1330,7 @@ export async function executeWorkflowNode(
   nodeType: string,
   args: Record<string, any>,
   hooks: {
+    pluginConfigs?: Record<string, Record<string, unknown>>;
     logger: {
       info(message: string): void;
       warning(message: string): void;
@@ -1339,10 +1343,18 @@ export async function executeWorkflowNode(
 
   await ensurePluginStartupForTrigger(executable.plugin.id, 'first-request');
 
+  // 仅向节点传入自身的当前配置，不包含其他命名方案，也不写入节点参数。
+  const active = hooks.pluginConfigs?.[executable.plugin.id] ?? getPluginConfig(executable.plugin.id);
+  const config: Record<string, string> = {};
+  for (const { key } of executable.plugin.config ?? []) {
+    const value = active[key];
+    if (typeof value === 'string') config[key] = value;
+  }
   return runWithPluginSource({ pluginId: executable.plugin.id, pluginName: executable.plugin.name }, () =>
     executable.handler(
       {
         api: executable.api,
+        config,
         nodeId: '',
         nodeLabel: nodeType,
         upstream: {},

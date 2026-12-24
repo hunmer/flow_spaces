@@ -132,7 +132,8 @@ export function PluginConfigDialog({
               {(field.type === 'string' || field.type === 'number') && (
                 <Input
                   id={`plugin-config-${field.key}`}
-                  type={field.type === 'number' ? 'number' : 'text'}
+                  type={field.sensitive ? 'password' : field.type === 'number' ? 'number' : 'text'}
+                  autoComplete={field.sensitive ? 'new-password' : undefined}
                   value={values[field.key] ?? ''}
                   placeholder={field.placeholder}
                   onChange={(event) => setField(field.key, event.target.value)}

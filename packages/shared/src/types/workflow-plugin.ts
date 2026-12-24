@@ -23,6 +23,7 @@ export interface PluginConfigField {
   key: string
   label: string
   desc?: string
+  sensitive?: boolean
   type: 'string' | 'number' | 'boolean' | 'select' | 'object'
   value: string
   options?: Array<{ label: string; value: string }>
