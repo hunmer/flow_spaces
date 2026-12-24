@@ -163,7 +163,34 @@ export default async function run(plugin: LoadedPlugin) {
     await assert.rejects(plugin.runAction('ai_image_generate', { prompt: 'x' }), /失败|policy/);
     console.log('✓ error: poll FAILURE');
 
-    return { success: true, cases: 9, fetchCalls: fetchCalls.length };
+    const originalPost = api.postJson;
+    const tls = new Error('Client network socket disconnected before secure TLS connection was established');
+    const generate = () => plugin.runAction('ai_image_generate', { prompt: 'x', apiMode: 'responses' });
+    try {
+      let attempts = 0;
+      api.postJson = async () => {
+        if (++attempts < 3) throw tls;
+        return { output: [{ type: 'image_generation_call', url: 'https://example.com/a.png' }] };
+      };
+      await generate();
+      assert.equal(attempts, 3);
+
+      for (const [error, expected] of [
+        [tls, 6],
+        [new Error('read ECONNRESET'), 1],
+        [new Error('Request timed out'), 1],
+        [new Error('HTTP 503: ' + tls.message), 1],
+      ] as const) {
+        attempts = 0;
+        api.postJson = async () => { attempts++; throw error; };
+        await assert.rejects(generate(), err => err === error);
+        assert.equal(attempts, expected);
+      }
+    } finally {
+      api.postJson = originalPost;
+    }
+
+    return { success: true, cases: 14, fetchCalls: fetchCalls.length };
   } finally {
     (globalThis as { setTimeout: unknown }).setTimeout = origSetTimeout;
     globalThis.fetch = origFetch;
