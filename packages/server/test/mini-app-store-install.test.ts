@@ -140,3 +140,37 @@ test('store installs runtime files by default, adds development on request, and 
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('updating a store app restores declared builtin tools and workflows without granting new third-party plugins', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-app-dependencies-'));
+  const prev = process.env.FLOW_SPACES_MINI_APPS_DIR;
+  process.env.FLOW_SPACES_MINI_APPS_DIR = root;
+  t.after(() => {
+    if (prev === undefined) delete process.env.FLOW_SPACES_MINI_APPS_DIR;
+    else process.env.FLOW_SPACES_MINI_APPS_DIR = prev;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { installFromStore, store } = await import('../src/services/mini-apps.js');
+  const id = 'ai_image_video';
+  const baseUrl = 'https://store.example/app';
+  const manifest = { id, name: 'AI', type: 'react' as const, mainFile: 'index.jsx' };
+  const saved = store.upsertStoreProject({
+    ...manifest, storeUrl: baseUrl, enabledPlugins: ['workflow.local'], enabledWorkflows: ['old'],
+  });
+  const published = JSON.stringify({
+    ...manifest, enabledPlugins: ['@flow-spaces/builtin', 'workflow.other'], enabledWorkflows: ['new'],
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(published));
+  const files = [{ path: 'manifest.json', md5: createHash('md5').update(published).digest('hex') }];
+  for (const downloaded of [1, 0]) {
+    const result = await installFromStore({ id, baseUrl, manifest, files });
+    assert.equal(result.downloaded, downloaded);
+    assert.deepEqual(result.project.enabledPlugins, ['workflow.local', '@flow-spaces/builtin']);
+    assert.deepEqual(store.getProject(id)?.enabledWorkflows, ['new']);
+  }
+  const rebuilt = store.rebuildIndex().find(app => app.id === id)!;
+  assert.equal(rebuilt.createdAt, saved.createdAt);
+  assert.deepEqual(rebuilt.enabledPlugins, ['workflow.local', '@flow-spaces/builtin']);
+  assert.deepEqual(rebuilt.enabledWorkflows, ['new']);
+  assert.equal(readFileSync(join(root, id, 'manifest.json'), 'utf8'), published);
+});

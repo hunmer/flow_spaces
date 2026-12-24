@@ -176,6 +176,17 @@ function clearLaunchTime(projectId: string): void {
 
 // ---- CRUD ----
 
+// 商店更新只补齐清单声明的内置工具，不替用户启用新的第三方插件。
+function mergeDependencies(existing: MiniAppProject, manifest: Pick<MiniAppProject, 'enabledPlugins' | 'enabledWorkflows'>) {
+  const builtin = '@flow-spaces/builtin';
+  const plugins = existing.enabledPlugins ?? [];
+  return {
+    enabledPlugins: Array.isArray(manifest.enabledPlugins) && manifest.enabledPlugins.includes(builtin) && !plugins.includes(builtin)
+      ? [...plugins, builtin] : existing.enabledPlugins,
+    enabledWorkflows: manifest.enabledWorkflows ?? existing.enabledWorkflows,
+  };
+}
+
 export function listProjects(): MiniAppProject[] {
   // 旧数据兼容：index.json 中可能残留 updatedAt，读时剥离
   // 首次分离时从旧索引读取注册信息，后续只读运行时注册表。
@@ -205,6 +216,7 @@ export function rebuildIndex(): MiniAppProject[] {
       const saved = registered.get(entry.name);
       onDisk.push({
         ...stripLegacyTimestamps(manifest),
+        ...(saved?.storeUrl ? { ...mergeDependencies(saved, manifest), createdAt: saved.createdAt } : {}),
         storeUrl: saved?.storeUrl ?? manifest.storeUrl,
         storeChecksum: saved?.storeChecksum ?? manifest.storeChecksum,
         storeDevelopment: saved?.storeDevelopment ?? manifest.storeDevelopment,
@@ -607,8 +619,7 @@ export function resolveDataPath(projectId: string, filePath: string): string {
 
 /**
  * 商店增量安装的元数据 upsert：只合并元数据，不触碰 src/（文件由 service 层按 md5 清单增量写入）。
- * 合并规则与 importFromDir 一致：更新分支仅模板内容字段跟新，name/description/tags/enabledPlugins/
- * agentConfigId/agents/avatarUrl/backgroundUrl/version 等用户配置保留。
+ * 更新时同步内置工具和工作流声明，保留第三方插件选择等用户配置。
  */
 export function upsertStoreProject(input: {
   id: string;
@@ -635,6 +646,7 @@ export function upsertStoreProject(input: {
   if (existing) {
     const updated: MiniAppProject = {
       ...existing,
+      ...mergeDependencies(existing, input),
       pagedConfigs: input.pagedConfigs ?? existing.pagedConfigs,
       type: input.type ?? existing.type,
       mainFile: input.mainFile ?? existing.mainFile,
@@ -706,10 +718,9 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
 
   if (existing) {
     // ---- 更新模式：覆盖源码，保留用户配置字段，刷新模板版本标记 ----
-    // 仅模板内容相关字段（type/mainFile/icon/storeUrl/storeChecksum）跟随新版本；
-    // name/description/tags/enabledPlugins/agentConfigId/agents/avatarUrl/backgroundUrl/version 等用户配置保留。
     const updated: MiniAppProject = {
       ...existing,
+      ...mergeDependencies(existing, manifest),
       pagedConfigs: manifest.pagedConfigs,
       type: manifest.type ?? existing.type,
       mainFile: manifest.mainFile ?? existing.mainFile,

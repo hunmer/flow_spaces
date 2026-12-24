@@ -538,9 +538,9 @@ export async function installFromStore(input: {
     description: manifest.description ?? remoteManifest.description,
     version: manifest.version ?? remoteManifest.version,
     tags: manifest.tags ?? remoteManifest.tags,
-    enabledPlugins: manifest.enabledPlugins ?? remoteManifest.enabledPlugins,
+    enabledPlugins: existing ? undefined : manifest.enabledPlugins ?? remoteManifest.enabledPlugins,
     pagedConfigs: manifest.pagedConfigs ?? remoteManifest.pagedConfigs,
-    enabledWorkflows: manifest.enabledWorkflows ?? remoteManifest.enabledWorkflows,
+    enabledWorkflows: existing ? undefined : manifest.enabledWorkflows ?? remoteManifest.enabledWorkflows,
     mainFile,
     icon: manifest.icon ?? remoteManifest.icon,
     storeUrl: input.storeUrl ?? base,
@@ -590,8 +590,13 @@ export async function installFromStore(input: {
     reportProgress(file.path);
   });
 
+  // 增量更新时索引可能缺少依赖字段，以校验并落盘后的清单为准。
+  const downloadedManifest: Partial<MiniAppProject> = manifestEntry
+    ? JSON.parse(readFileSync(join(projectRoot, 'manifest.json'), 'utf8')) : {};
   const installed = store.upsertStoreProject({
     id: project.id, name: project.name,
+    enabledPlugins: downloadedManifest.enabledPlugins ?? manifest.enabledPlugins,
+    enabledWorkflows: downloadedManifest.enabledWorkflows ?? manifest.enabledWorkflows,
     storeUrl: input.storeUrl ?? base,
     storeChecksum: input.storeChecksum,
     storeDevelopment: installDevelopment,

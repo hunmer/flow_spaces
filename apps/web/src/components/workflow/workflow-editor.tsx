@@ -371,6 +371,8 @@ function collectReferencedPluginIds(workflow: WorkflowType | null, nodeTypePlugi
     const nodeTypePluginId = nodeTypePluginIds.get(node.type);
     if (nodeTypePluginId) ids.add(nodeTypePluginId);
   }
+  // 宿主内置工具不在可安装的工作流插件列表中。
+  ids.delete('@flow-spaces/builtin');
   return Array.from(ids);
 }
 
@@ -477,7 +479,6 @@ function WorkflowEditorInner({
   const [installedWorkflowPlugins, setInstalledWorkflowPlugins] = useState<Map<string, boolean>>(new Map());
   const [installedWorkflowNodeTypePluginIds, setInstalledWorkflowNodeTypePluginIds] = useState<Map<string, string>>(new Map());
   const [pluginListLoaded, setPluginListLoaded] = useState(false);
-  const autoOpenedMissingPluginsRef = useRef<string | null>(null);
   const workspaceId = useResolvedWorkspaceId();
   const clipboard = useClipboard();
 
@@ -896,14 +897,6 @@ function WorkflowEditorInner({
     void load();
     return () => { cancelled = true; };
   }, [enabledPlugins]);
-
-  useEffect(() => {
-    if (!state.workflow || missingPluginIds.length === 0) return;
-    const key = `${state.workflow.id}:${missingPluginIds.join(',')}`;
-    if (autoOpenedMissingPluginsRef.current === key) return;
-    autoOpenedMissingPluginsRef.current = key;
-    state.setPluginsDialogOpen(true);
-  }, [missingPluginIds, state.workflow, state.setPluginsDialogOpen]);
 
   useEffect(() => {
     if (!isWorkflowRunning || !canvas.nodeSelectOpen) return;
