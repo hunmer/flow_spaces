@@ -28,6 +28,8 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 
 ## 本机 Docker 部署
 
+首次安装、NAS 配置、备份和升级回退见 [Docker 部署指南](docs/docker-deployment.md)。
+
 在项目根目录执行，先生成前后端产物，再构建 Linux 镜像。
 
 ```bash
@@ -35,7 +37,7 @@ pnpm install --frozen-lockfile
 pnpm build
 pnpm --filter @flow-spaces/server build
 docker compose up --build -d --wait
-docker image save -o flow-spaces-0.1.1.tar flow-spaces:0.1.1
+docker image save -o flow-spaces-0.1.2.tar flow-spaces:0.1.2
 ```
 
 访问 http://127.0.0.1:3110 。默认空数据卷免登录，仅限本机使用。应用数据和上传文件保存在 Docker 卷中，镜像不含这些数据及本机 `.env`。
@@ -43,7 +45,7 @@ docker image save -o flow-spaces-0.1.1.tar flow-spaces:0.1.1
 离线部署时将镜像文件与 `compose.yaml` 放在同一目录，执行以下命令。
 
 ```bash
-docker image load -i flow-spaces-0.1.1.tar
+docker image load -i flow-spaces-0.1.2.tar
 docker compose up -d --no-build --pull never --wait
 ```
 

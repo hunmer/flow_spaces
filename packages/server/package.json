@@ -1,6 +1,6 @@
 {
   "name": "@flow-spaces/server",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "type": "module",
   "bin": {
     "flow-spaces-server": "./dist/app.js"

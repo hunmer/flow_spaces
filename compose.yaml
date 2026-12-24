@@ -1,12 +1,13 @@
 services:
   flow-spaces:
-    image: flow-spaces:0.1.1
+    image: flow-spaces:0.1.2
     build: .
     init: true
     restart: unless-stopped
     ports:
       - "127.0.0.1:3110:3110"
     environment:
+      HTTP_HOST: "127.0.0.1"
       CORS_ORIGIN: http://127.0.0.1:3110
     volumes:
       - data:/data
