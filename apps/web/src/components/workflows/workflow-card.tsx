@@ -84,9 +84,11 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
               <DropdownMenuItem onClick={() => onExport(workflow)}>
                 <Download className="h-3.5 w-3.5 mr-2" /> {t('card.export')}
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(workflow)}>
-                <Trash2 className="h-3.5 w-3.5 mr-2" /> {t('card.delete')}
-              </DropdownMenuItem>
+              {!workflow.isBuiltin && (
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onDelete(workflow)}>
+                  <Trash2 className="h-3.5 w-3.5 mr-2" /> {t('card.delete')}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -101,6 +103,7 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
             </span>
           )}
           <CardTitle className="text-sm truncate min-w-0 flex-1">{workflow.name}</CardTitle>
+          {workflow.isBuiltin && <Chip variant="caption" color="neutral" className="shrink-0">{t('card.builtin')}</Chip>}
           {workflow.published ? (
             <Chip variant="caption" color="lime" className="shrink-0 gap-1">
               <Globe className="h-3 w-3" />

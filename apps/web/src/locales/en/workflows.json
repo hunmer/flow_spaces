@@ -34,6 +34,7 @@
     "openInNewWindow": "Open in new window"
   },
   "card": {
+    "builtin": "Built-in",
     "edit": "Edit",
     "preview": "Preview",
     "duplicate": "Duplicate",

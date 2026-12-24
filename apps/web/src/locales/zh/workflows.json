@@ -34,6 +34,7 @@
     "openInNewWindow": "新窗口打开"
   },
   "card": {
+    "builtin": "内置",
     "edit": "编辑",
     "preview": "预览",
     "duplicate": "复制",

@@ -7,6 +7,7 @@ import { ensureDir, readJsonFile, writeJsonFile, deleteFile, getWorkflowsDir } f
 import { existsSync, readdirSync, rmSync, unlinkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { v4 as uuid } from 'uuid';
+import batchUpload from './builtin-workflows/batch-upload.json' with { type: 'json' };
 
 // ---- Path helpers ----
 
@@ -134,8 +135,25 @@ function migrateLegacyEdge(edge: any): any {
 
 // ---- CRUD ----
 
+const builtinWorkflows = [batchUpload];
+
+export function isBuiltinWorkflow(id: string): boolean {
+  return builtinWorkflows.some(workflow => workflow.id === id.toLowerCase());
+}
+
+export class BuiltinWorkflowError extends Error {}
+
+// 在旧格式迁移之后补齐缺失的工作流，保留同 ID 的本地修改和插件配置。
+function ensureBuiltinWorkflows() {
+  for (const workflow of builtinWorkflows) {
+    const file = workflowPath(workflow.id);
+    if (!existsSync(file)) writeJsonFile(file, workflow);
+  }
+}
+
 export function listWorkflows(folderId?: string | null): Workflow[] {
   migrateFromLegacyFormat();
+  ensureBuiltinWorkflows();
   const items = readAllWorkflowFiles();
   if (folderId !== undefined) return items.filter(w => w.folderId === folderId);
   return items;
@@ -143,6 +161,7 @@ export function listWorkflows(folderId?: string | null): Workflow[] {
 
 export function getWorkflow(workflowId: string): Workflow | null {
   migrateFromLegacyFormat();
+  if (isBuiltinWorkflow(workflowId)) ensureBuiltinWorkflows();
   return readWorkflowFile(workflowId);
 }
 
@@ -157,6 +176,10 @@ export function updateWorkflow(workflow: Workflow): void {
 }
 
 export function deleteWorkflow(workflowId: string): void {
+  if (!workflowId || workflowId === '.' || workflowId === '..' || /[\\/]/.test(workflowId)) {
+    throw new Error('Invalid workflow ID');
+  }
+  if (isBuiltinWorkflow(workflowId)) throw new BuiltinWorkflowError('内置工作流不可删除');
   const dir = workflowDir(workflowId);
   if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
   // Also clean up legacy flat file if it exists
@@ -194,7 +217,10 @@ export function deleteWorkflowFolder(id: string): void {
   writeJsonFile(workflowFoldersPath(), { folders: remaining });
   // Delete workflows in removed folders
   const workflows = readAllWorkflowFiles().filter(w => idsToDelete.has(w.folderId ?? ''));
-  for (const wf of workflows) deleteWorkflow(wf.id);
+  for (const wf of workflows) {
+    if (isBuiltinWorkflow(wf.id)) updateWorkflow({ ...wf, folderId: null });
+    else deleteWorkflow(wf.id);
+  }
 }
 
 // ---- Versions ----

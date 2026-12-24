@@ -234,14 +234,14 @@ export function WorkflowsPage() {
     URL.revokeObjectURL(url);
   }, [workflows, selectedIds, handleExport]);
 
-  const handleDeleteSelected = useCallback(async () => {
-    const ids = Array.from(selectedIds);
-    for (const id of ids) {
-      await deleteWorkflow(id);
+  const deletableSelection = workflows.filter(wf => selectedIds.has(wf.id) && !wf.isBuiltin);
+  const handleDeleteSelected = async () => {
+    for (const workflow of deletableSelection) {
+      await deleteWorkflow(workflow.id);
     }
     setSelectedIds(new Set());
     setSelectionMode(false);
-  }, [selectedIds, deleteWorkflow]);
+  };
 
   return (
     <div className="p-6 h-full">
@@ -460,7 +460,7 @@ export function WorkflowsPage() {
           <Button variant="outline" size="sm" onClick={handleExportSelected}>
             <Download className="h-4 w-4 mr-1" /> {t('page.exportSelected')}
           </Button>
-          <Button variant="destructive" size="sm" onClick={handleDeleteSelected}>
+          <Button variant="destructive" size="sm" disabled={!deletableSelection.length} onClick={handleDeleteSelected}>
             <Trash2 className="h-4 w-4 mr-1" /> {t('page.deleteSelected')}
           </Button>
         </div>

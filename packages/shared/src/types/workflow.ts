@@ -152,6 +152,8 @@ export type WorkflowTrigger =
 
 export interface Workflow {
   id: string
+  /** 由服务端按内置工作流 ID 判定。 */
+  isBuiltin?: boolean
   name: string
   type?: 'normal' | 'workspace'
   folderId: string | null

@@ -163,7 +163,7 @@ router.delete('/:workflowId', (req: Request<{ workflowId: string }>, res: Respon
     removeWorkflowTriggers(req.params.workflowId);
     res.status(204).send();
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    res.status(error instanceof ws.BuiltinWorkflowError ? 403 : 400).json({ error: error.message });
   }
 });
 

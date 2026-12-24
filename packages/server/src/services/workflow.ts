@@ -228,12 +228,19 @@ function sanitizeAgentRunNodes(nodes: WorkflowNode[]): WorkflowNode[] {
 
 // ---- Workflow CRUD ----
 
+export { BuiltinWorkflowError } from '../storage/workflow-store.js';
+
+function withBuiltinStatus(workflow: Workflow): Workflow {
+  return { ...workflow, isBuiltin: store.isBuiltinWorkflow(workflow.id) };
+}
+
 export function listWorkflows(folderId?: string | null): Workflow[] {
-  return store.listWorkflows(folderId);
+  return store.listWorkflows(folderId).map(withBuiltinStatus);
 }
 
 export function getWorkflow(workflowId: string): Workflow | null {
-  return store.getWorkflow(workflowId);
+  const workflow = store.getWorkflow(workflowId);
+  return workflow && withBuiltinStatus(workflow);
 }
 
 export function createWorkflow(
@@ -307,7 +314,7 @@ export function updateWorkflow(
   }
 
   store.updateWorkflow(updated);
-  return updated;
+  return withBuiltinStatus(updated);
 }
 
 /** 记录工作流被打开（进入编辑器）的时间，不影响其他字段。 */
@@ -316,7 +323,7 @@ export function recordWorkflowOpen(workflowId: string): Workflow {
   if (!existing) throw new Error('Workflow not found');
   const updated: Workflow = { ...existing, lastOpenedAt: Date.now() };
   store.updateWorkflow(updated);
-  return updated;
+  return withBuiltinStatus(updated);
 }
 
 export function deleteWorkflow(workflowId: string): void {
@@ -342,7 +349,7 @@ export function duplicateWorkflow(workflowId: string): Workflow {
   };
 
   store.createWorkflow(duplicated);
-  return duplicated;
+  return withBuiltinStatus(duplicated);
 }
 
 // ---- Folder CRUD ----
