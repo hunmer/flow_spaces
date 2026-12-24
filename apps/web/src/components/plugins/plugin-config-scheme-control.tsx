@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { RiCheckLine } from '@remixicon/react';
 import { ChevronDown, Plus, Settings, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -95,14 +96,21 @@ export function PluginConfigSchemeControl({
           <Command>
             <CommandList>
               <CommandGroup>
-                <CommandItem value="__default__" className="text-xs" onClick={() => void onSelect('')}>
-                  {defaultLabel || t('sidebar.defaultConfig')}
-                </CommandItem>
-                {schemes.map(name => (
-                  <CommandItem key={name} value={name} className="text-xs" onClick={() => void onSelect(name)}>
-                    {name}
-                  </CommandItem>
-                ))}
+                {['', ...schemes].map(name => {
+                  const active = name ? selectedScheme === name : !selectedScheme && !selectedLabel;
+                  return (
+                    <CommandItem
+                      key={name}
+                      value={name || '__default__'}
+                      aria-selected={active}
+                      className="gap-2 text-caption-1-medium aria-selected:bg-accent-50 aria-selected:text-accent-700"
+                      onClick={() => void onSelect(name)}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{name || defaultLabel || t('sidebar.defaultConfig')}</span>
+                      {active && <RiCheckLine className="size-4 shrink-0 text-accent-500" aria-hidden />}
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
               <CommandGroup>
                 <CommandItem
