@@ -420,12 +420,6 @@
     "showMinimap": "显示小地图",
     "zoomIn": "放大",
     "zoomOut": "缩小",
-    "nodeDisplayMode": "节点显示",
-    "nodeDisplayModeCycle": "点击切换",
-    "nodeDisplayModeOptions": {
-      "properties": "属性字段",
-      "icon": "纯图标"
-    },
     "expandLogs": "展开日志",
     "collapseLogs": "折叠日志",
     "openInNewWindow": "新窗口打开",
@@ -1332,17 +1326,6 @@
     "save": "保存"
   },
   "canvasStyle": {
-    "nodeDisplayMode": "节点显示模式",
-    "nodeDisplayModeOptions": {
-      "properties": { "label": "属性输入", "description": "将输入和输出字段展示为节点连接点" },
-      "icon": { "label": "图标", "description": "固定尺寸的纯图标节点卡片" }
-    },
-    "propertyModeBadgePosition": "属性连接点位置",
-    "propertyModeBadgePositionOptions": {
-      "top": { "label": "顶部显示" },
-      "center": { "label": "居中显示" },
-      "bottom": { "label": "底部显示" }
-    },
     "canvasTheme": "画布主题",
     "backgroundStyle": "背景样式",
     "snapToGrid": "网格吸附",

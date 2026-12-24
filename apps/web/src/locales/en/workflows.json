@@ -420,12 +420,6 @@
     "showMinimap": "Show Minimap",
     "zoomIn": "Zoom In",
     "zoomOut": "Zoom Out",
-    "nodeDisplayMode": "Node display",
-    "nodeDisplayModeCycle": "click to switch",
-    "nodeDisplayModeOptions": {
-      "properties": "Property fields",
-      "icon": "Icon only"
-    },
     "expandLogs": "Expand Logs",
     "collapseLogs": "Collapse Logs",
     "openInNewWindow": "Open in New Window",
@@ -1332,17 +1326,6 @@
     "save": "Save"
   },
   "canvasStyle": {
-    "nodeDisplayMode": "Node Display Mode",
-    "nodeDisplayModeOptions": {
-      "properties": { "label": "Property Input", "description": "Expose input and output fields as node handles" },
-      "icon": { "label": "Icon", "description": "Compact fixed-size icon cards" }
-    },
-    "propertyModeBadgePosition": "Property Handle Position",
-    "propertyModeBadgePositionOptions": {
-      "top": { "label": "Show at Top" },
-      "center": { "label": "Show Centered" },
-      "bottom": { "label": "Show at Bottom" }
-    },
     "canvasTheme": "Canvas Theme",
     "backgroundStyle": "Background Style",
     "snapToGrid": "Snap to Grid",

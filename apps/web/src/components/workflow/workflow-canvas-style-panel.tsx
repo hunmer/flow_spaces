@@ -41,8 +41,6 @@ export function WorkflowCanvasStylePanel({
   const customThemeCss = (canvasPrefs.canvasCustomThemeCss as string) || '';
   const edgeLineStyle = (canvasPrefs.edgeLineStyle as string) || 'solid';
   const logPanelLayout = (canvasPrefs.logPanelLayout as string) || 'vertical';
-  const nodeDisplayMode = (canvasPrefs.nodeDisplayMode as string) || 'icon';
-  const propertyModeBadgePosition = (canvasPrefs.propertyModeBadgePosition as string) || 'center';
 
   const update = useCallback((patch: Record<string, unknown>) => {
     onCanvasPreferencesChange({ ...canvasPrefs, ...patch });
@@ -106,31 +104,7 @@ export function WorkflowCanvasStylePanel({
       label: t(`canvasStyle.logPanel.${v}.label`),
     }));
 
-    const nodeDisplayModeOptions = (['properties', 'icon'] as const).map(v => ({
-      value: v,
-      label: t(`canvasStyle.nodeDisplayModeOptions.${v}.label`),
-    }));
-
-    const propertyModeBadgePositionOptions = (['top', 'center', 'bottom'] as const).map(v => ({
-      value: v,
-      label: t(`canvasStyle.propertyModeBadgePositionOptions.${v}.label`),
-    }));
-
     return [
-      {
-        id: 'nodeDisplayMode',
-        title: t('canvasStyle.nodeDisplayMode'),
-        value: nodeDisplayModeOptions.some(o => o.value === nodeDisplayMode) ? nodeDisplayMode : 'icon',
-        options: nodeDisplayModeOptions,
-        onChange: (v: string) => update({ nodeDisplayMode: v }),
-      },
-      {
-        id: 'propertyModeBadgePosition',
-        title: t('canvasStyle.propertyModeBadgePosition'),
-        value: propertyModeBadgePositionOptions.some(o => o.value === propertyModeBadgePosition) ? propertyModeBadgePosition : 'center',
-        options: propertyModeBadgePositionOptions,
-        onChange: (v: string) => update({ propertyModeBadgePosition: v }),
-      },
       {
         id: 'canvasTheme',
         title: t('canvasStyle.canvasTheme'),
@@ -188,7 +162,7 @@ export function WorkflowCanvasStylePanel({
         onChange: (v: string) => update({ logPanelLayout: v }),
       },
     ];
-  }, [t, nodeDisplayMode, propertyModeBadgePosition, themeKey, bgVariantKey, snapEnabled, layoutEngine, handlePosition, canvasPrefs.edgePathType, edgeLineStyle, logPanelLayout, update, handleLayoutEngineChange]);
+  }, [t, themeKey, bgVariantKey, snapEnabled, layoutEngine, handlePosition, canvasPrefs.edgePathType, edgeLineStyle, logPanelLayout, update, handleLayoutEngineChange]);
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">

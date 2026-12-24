@@ -136,7 +136,6 @@ export interface NodeBodyCornerControlsProps {
   isIconMode: boolean;
   hasCustomView: boolean;
   isLoopBody: boolean;
-  canShowPropertyNodeView: boolean;
   onCustomViewDragPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onResizePointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
 }
@@ -150,7 +149,6 @@ export function NodeBodyCornerControls(props: NodeBodyCornerControlsProps) {
     isIconMode,
     hasCustomView,
     isLoopBody,
-    canShowPropertyNodeView,
     onCustomViewDragPointerDown,
     onResizePointerDown,
   } = props;
@@ -172,7 +170,7 @@ export function NodeBodyCornerControls(props: NodeBodyCornerControlsProps) {
         ) : null}
       </div>
       <div className="absolute -bottom-1 -right-1 z-30 flex items-center gap-1">
-        {showFullNode && selected && !isCanvasLocked && !isNodeCollapsed && !canShowPropertyNodeView && !isIconMode ? (
+        {showFullNode && selected && !isCanvasLocked && !isNodeCollapsed && !isIconMode ? (
           <button
             type="button"
             className="nodrag nopan inline-flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded-full border border-border bg-background/95 text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground"
@@ -411,7 +409,6 @@ export function NodeBodySourceHandles(props: NodeBodySourceHandlesProps) {
 export interface NodeBodyTargetHandlesProps {
   showTargetHandle: boolean;
   isTargetConnectable: boolean;
-  canShowPropertyNodeView: boolean;
   isStartNode: boolean;
   inputFields: OutputField[];
   propertyFields: { key: string }[];
@@ -426,7 +423,6 @@ export function NodeBodyTargetHandles(props: NodeBodyTargetHandlesProps) {
   const {
     showTargetHandle,
     isTargetConnectable,
-    canShowPropertyNodeView,
     isStartNode,
     inputFields,
     propertyFields,
@@ -451,7 +447,7 @@ export function NodeBodyTargetHandles(props: NodeBodyTargetHandlesProps) {
           }}
         />
       )}
-      {!canShowPropertyNodeView && inputFields.map((field, index) => (
+      {inputFields.map((field, index) => (
         <CompatibilityHandle
           key={`input-${field.key}-${index}`}
           handleId={getWorkflowFieldHandleId(isStartNode ? 'output' : 'input', field.key, index)}
@@ -462,7 +458,7 @@ export function NodeBodyTargetHandles(props: NodeBodyTargetHandlesProps) {
           handleCtx={handleCtx}
         />
       ))}
-      {!canShowPropertyNodeView && propertyFields.map((field, index) => (
+      {propertyFields.map((field, index) => (
         <CompatibilityHandle
           key={`property-${field.key}-${index}`}
           handleId={getWorkflowFieldHandleId('property', field.key, index)}
@@ -473,7 +469,7 @@ export function NodeBodyTargetHandles(props: NodeBodyTargetHandlesProps) {
           handleCtx={handleCtx}
         />
       ))}
-      {!canShowPropertyNodeView && outputFields.map((field, index) => (
+      {outputFields.map((field, index) => (
         <CompatibilityHandle
           key={`output-${field.key}-${index}`}
           handleId={getWorkflowFieldHandleId('output', field.key, index)}

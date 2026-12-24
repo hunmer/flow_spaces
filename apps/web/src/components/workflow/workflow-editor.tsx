@@ -1124,13 +1124,6 @@ function WorkflowEditorInner({
                 isRunning={isWorkflowRunning}
                 onRunTest={handleRunWorkflowTest}
                 canRunTest={canRunWorkflowTest}
-                onCanvasPreferencesChange={(prefs) => {
-                  if (isWorkflowReadOnly) return;
-                  const updated = { ...workflow, layoutSnapshot: prefs };
-                  state.setWorkflow(updated);
-                  if (state.isPreview) markEditorDirty();
-                  else saveWorkflow(updated);
-                }}
                 executionLog={execution.executionLog}
                 selectedNodeId={state.selectedNodeId}
                 selectedNodeIds={state.selectedNodeIds}

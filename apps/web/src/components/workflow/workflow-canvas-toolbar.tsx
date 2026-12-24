@@ -16,9 +16,7 @@ import {
   PanelBottomClose, PanelBottomOpen,
   ExternalLink,
   MousePointerClick,
-  Grid2x2, TextCursorInput,
 } from 'lucide-react';
-import type { WorkflowNodeDisplayMode } from './workflow-node-types';
 
 export interface WorkflowClipboardRecord {
   id: string;
@@ -75,8 +73,6 @@ export function CanvasToolbar({
   embeddedMode = null,
   workspaceId,
   issueId,
-  nodeDisplayMode = 'properties',
-  onNodeDisplayModeChange,
 }: {
   workflow: Workflow;
   isPreview: boolean;
@@ -105,8 +101,6 @@ export function CanvasToolbar({
   embeddedMode?: 'issue' | null;
   workspaceId?: string;
   issueId?: string;
-  nodeDisplayMode?: WorkflowNodeDisplayMode;
-  onNodeDisplayModeChange?: (mode: WorkflowNodeDisplayMode) => void;
 }) {
   const t = useTranslations("workflows");
   const [clipboardOpen, setClipboardOpen] = useState(false);
@@ -256,18 +250,6 @@ export function CanvasToolbar({
       >
         <MapIcon className="h-3.5 w-3.5" />
       </CanvasToolbarButton>
-
-      {onNodeDisplayModeChange && (
-        <CanvasToolbarButton
-          tooltip={`${t('canvasToolbar.nodeDisplayMode')}: ${t(`canvasToolbar.nodeDisplayModeOptions.${nodeDisplayMode}`)} · ${t('canvasToolbar.nodeDisplayModeCycle')}`}
-          onClick={() => {
-            onNodeDisplayModeChange(nodeDisplayMode === 'icon' ? 'properties' : 'icon');
-          }}
-        >
-          {nodeDisplayMode === 'properties' ? <TextCursorInput className="h-3.5 w-3.5" /> : null}
-          {nodeDisplayMode === 'icon' ? <Grid2x2 className="h-3.5 w-3.5" /> : null}
-        </CanvasToolbarButton>
-      )}
 
       {onClickConnectEnabledChange && (
         <CanvasToolbarButton

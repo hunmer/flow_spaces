@@ -6,8 +6,6 @@ const DEFAULT_NODE_MIN_HEIGHT = 60;
 const HEADER_HEIGHT = 33;
 const HANDLE_ROW_HEIGHT = 24;
 const HANDLE_BOTTOM_PADDING = 16;
-const PROPERTY_NODE_MIN_WIDTH = 420;
-export const PROPERTY_NODE_MAX_HEIGHT = 300;
 const VARIABLE_BADGE_BLOCK_VERTICAL_PADDING = 9;
 const VARIABLE_BADGE_ROW_HEIGHT = 20;
 const WORKFLOW_VARIABLE_SCOPE_PREFIXES = [
@@ -92,23 +90,16 @@ export function getWorkflowNodeSize(
   data: Record<string, unknown>,
 ): WorkflowNodeSize {
   const sourceHandleCount = getWorkflowNodeSourceHandleCount(definition, data);
-  const isPropertyNodeView = data.nodeDisplayMode === 'properties'
-    && definition?.type !== LOOP_BODY_NODE_TYPE
-    && !definition?.customView;
-  const minWidth = isPropertyNodeView
-    ? Math.max(PROPERTY_NODE_MIN_WIDTH, definition?.customViewMinSize?.width || DEFAULT_NODE_MIN_WIDTH)
-    : definition?.customViewMinSize?.width || DEFAULT_NODE_MIN_WIDTH;
+  const minWidth = definition?.customViewMinSize?.width || DEFAULT_NODE_MIN_WIDTH;
   const baseMinHeight = definition?.customViewMinSize?.height || DEFAULT_NODE_MIN_HEIGHT;
   const isLoopBody = definition?.type === LOOP_BODY_NODE_TYPE;
   const handleMinHeight = isLoopBody || sourceHandleCount <= 1
     ? baseMinHeight
     : Math.max(baseMinHeight, HEADER_HEIGHT + sourceHandleCount * HANDLE_ROW_HEIGHT + HANDLE_BOTTOM_PADDING);
-  const minHeight = isPropertyNodeView
-    ? Math.min(PROPERTY_NODE_MAX_HEIGHT, handleMinHeight)
-    : handleMinHeight + getWorkflowNodeVariableBadgeHeight(definition, data);
+  const minHeight = handleMinHeight + getWorkflowNodeVariableBadgeHeight(definition, data);
   const requestedHeight = typeof data.nodeHeight === 'number'
     ? data.nodeHeight
-    : typeof data.height === 'number' ? data.height : isPropertyNodeView ? PROPERTY_NODE_MAX_HEIGHT : minHeight;
+    : typeof data.height === 'number' ? data.height : minHeight;
 
   return {
     minWidth,
@@ -119,7 +110,7 @@ export function getWorkflowNodeSize(
         ? data.nodeWidth
         : typeof data.width === 'number' ? data.width : DEFAULT_NODE_WIDTH,
     ),
-    height: Math.max(minHeight, isPropertyNodeView ? Math.min(PROPERTY_NODE_MAX_HEIGHT, requestedHeight) : requestedHeight),
+    height: Math.max(minHeight, requestedHeight),
     sourceHandleCount,
   };
 }

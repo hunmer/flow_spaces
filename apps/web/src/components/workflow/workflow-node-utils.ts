@@ -15,9 +15,6 @@ export const COLLAPSED_NODE_SIZE = 56;
 /** 图标模式下节点的固定尺寸（纯图标卡片，不可调节大小） */
 export const ICON_MODE_NODE_SIZE = 112;
 
-// 持久化折叠状态到 nodeData 的 key：记录被折叠的 output object 复合 key
-export const COLLAPSED_OUTPUT_HANDLES_KEY = '__collapsedOutputHandles';
-
 // ---- React Flow store selectors ----
 export const showFullNodeSelector = (state: ReactFlowState) =>
   state.transform[2] >= COMPACT_NODE_ZOOM_THRESHOLD;
@@ -26,20 +23,6 @@ export const workflowNodesSelector = (state: ReactFlowState) => state.nodes;
 
 // ---- Types ----
 export type NodePreviewDragPhase = 'start' | 'move' | 'end' | 'cancel';
-
-export type PropertyModeHandle = {
-  id: string;
-  label: string;
-  side: 'left' | 'right';
-  type: 'target' | 'source';
-  color: string;
-  valueType?: string;
-  tooltip?: string;
-  depth?: number;
-  collapsible?: boolean;
-  collapsedKey?: string;
-  parentCollapsedKey?: string;
-};
 
 // ---- Pure helpers ----
 export function getWorkflowFields(value: unknown): OutputField[] {

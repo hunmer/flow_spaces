@@ -16,7 +16,7 @@ import {
 } from '@flow-spaces/shared';
 import { getNodeDefinition } from '@/lib/workflow-nodes';
 import { getWorkflowNodeSize } from './workflow-node-size';
-import { NODE_COLOR_MAP, type HandlePositionMode, type WorkflowLogPanelLayout, type WorkflowNodeDisplayMode, type WorkflowPropertyModeBadgePosition } from './workflow-node-types';
+import { NODE_COLOR_MAP, type HandlePositionMode, type WorkflowLogPanelLayout } from './workflow-node-types';
 import { WORKFLOW_NODE_DRAG_HANDLE_CLASS } from './workflow-node-handles';
 import { parseWorkflowFieldHandleId } from './workflow-field-handles';
 import { isGeneratedRuntimeReferenceEdge } from './workflow-edge-capacity';
@@ -123,46 +123,16 @@ function getSourceHandleColor(nodeData: Record<string, unknown>, sourceHandle: s
   return typeof colorKey === 'string' ? NODE_COLOR_MAP[colorKey] : undefined;
 }
 
-function canShowPropertyNodeView(node: WorkflowNode, nodeDisplayMode: WorkflowNodeDisplayMode): boolean {
-  if (nodeDisplayMode !== 'properties') return false;
-  if (node.type === LOOP_BODY_NODE_TYPE) return false;
-  return true;
+
+function getNormalizedTargetHandle(node: WorkflowNode | undefined, handle: string | null | undefined) {
+  if (!node) return handle || undefined;
+  const kind = parseWorkflowFieldHandleId(handle)?.kind;
+  return kind === 'input' || kind === 'property' ? 'target' : handle || 'target';
 }
 
-function getNormalizedTargetHandle(
-  node: WorkflowNode | undefined,
-  targetHandle: string | null | undefined,
-  nodeDisplayMode: WorkflowNodeDisplayMode,
-): string | undefined {
-  if (!node) return targetHandle || undefined;
-  if (!canShowPropertyNodeView(node, nodeDisplayMode)) {
-    const parsed = parseWorkflowFieldHandleId(targetHandle);
-    if (parsed?.kind === 'input' || parsed?.kind === 'property') return 'target';
-    return targetHandle || 'target';
-  }
-
-  const parsed = parseWorkflowFieldHandleId(targetHandle);
-  if (parsed?.kind === 'input' || parsed?.kind === 'property') return targetHandle || undefined;
-  if (targetHandle) return targetHandle;
-  return 'target';
-}
-
-function getNormalizedSourceHandle(
-  node: WorkflowNode | undefined,
-  sourceHandle: string | null | undefined,
-  nodeDisplayMode: WorkflowNodeDisplayMode,
-): string | undefined {
-  if (!node) return sourceHandle || undefined;
-  if (!canShowPropertyNodeView(node, nodeDisplayMode)) {
-    const parsed = parseWorkflowFieldHandleId(sourceHandle);
-    if (parsed?.kind === 'output') return 'source';
-    return sourceHandle || 'source';
-  }
-
-  const parsed = parseWorkflowFieldHandleId(sourceHandle);
-  if (parsed?.kind === 'output') return sourceHandle || undefined;
-  if (sourceHandle) return sourceHandle;
-  return 'source';
+function getNormalizedSourceHandle(node: WorkflowNode | undefined, handle: string | null | undefined) {
+  if (!node) return handle || undefined;
+  return parseWorkflowFieldHandleId(handle)?.kind === 'output' ? 'source' : handle || 'source';
 }
 
 function getNormalDisplayEdgeKey(edge: Pick<Edge, 'source' | 'target'>): string {
@@ -216,8 +186,6 @@ interface UseCanvasDataParams {
   handlePosition?: HandlePositionMode;
   floatingHandles?: boolean;
   logPanelLayout?: WorkflowLogPanelLayout;
-  nodeDisplayMode?: WorkflowNodeDisplayMode;
-  propertyModeBadgePosition?: WorkflowPropertyModeBadgePosition;
   edgePathType?: string;
   edgeLineStyle?: string;
   embeddedMode?: 'issue' | null;
@@ -243,8 +211,6 @@ export function useCanvasData({
   handlePosition = 'left-right',
   floatingHandles = false,
   logPanelLayout = 'vertical',
-  nodeDisplayMode = 'properties',
-  propertyModeBadgePosition = 'center',
   edgePathType = 'bezier',
   edgeLineStyle = 'solid',
   embeddedMode = null,
@@ -350,8 +316,8 @@ export function useCanvasData({
       const lockedNodeIds = collectLockedWorkflowGroupNodeIds(workflow.groups || []);
       return workflow.nodes.filter(n => !isHiddenWorkflowNode(n)).map(n => {
       const definition = getNodeDefinition(n.type);
-      const isIconNode = nodeDisplayMode === 'icon' && n.type !== LOOP_BODY_NODE_TYPE;
-      const size = getWorkflowNodeSize(definition, { ...n.data, nodeDisplayMode });
+      const isIconNode = n.type !== LOOP_BODY_NODE_TYPE;
+      const size = getWorkflowNodeSize(definition, n.data);
       const minWidth = isIconNode ? ICON_MODE_NODE_SIZE : size.minWidth;
       const minHeight = isIconNode ? ICON_MODE_NODE_SIZE : size.minHeight;
       const width = isIconNode ? ICON_MODE_NODE_SIZE : size.width;
@@ -362,7 +328,6 @@ export function useCanvasData({
       const isLoopBody = n.type === LOOP_BODY_NODE_TYPE;
       const isScopedChild = !!parentId && !isScopeBoundaryWorkflowNode(n);
       const hasCustomView = !!definition?.customView;
-      const hasPropertyNodeView = nodeDisplayMode === 'properties' && !isLoopBody && !hasCustomView;
       const isSelected = selectedNodeIdSet.has(n.id);
       const baseZIndex = isLoopBody
         ? LOOP_BODY_NODE_Z_INDEX
@@ -372,7 +337,7 @@ export function useCanvasData({
         id: n.id,
         type: 'custom',
         position: n.position,
-        dragHandle: hasCustomView || hasPropertyNodeView ? `.${WORKFLOW_NODE_DRAG_HANDLE_CLASS}` : undefined,
+        dragHandle: hasCustomView ? `.${WORKFLOW_NODE_DRAG_HANDLE_CLASS}` : undefined,
         draggable: !isCanvasLocked && !lockedNodeIds.has(n.id),
         selected: isSelected,
         zIndex,
@@ -408,8 +373,6 @@ export function useCanvasData({
           handlePosition,
           floatingHandles,
           logPanelLayout,
-          nodeDisplayMode,
-          propertyModeBadgePosition,
           loopExecutionScopeId: getLoopExecutionScopeId(n, nodeById),
           isFirstConnectedNode: hasOutgoing && !hasIncoming,
           executionStep: executionStepByNodeId.get(n.id),
@@ -421,7 +384,7 @@ export function useCanvasData({
       };
     });
     },
-    [workflowVariableContext, connectedNodeIds, workflow.nodes, workflow.edges, workflow.groups, selectedNodeIdSet, selectedNodeIds, isPreview, isCanvasLocked, executionNodeIdsWithScope, execStatus, debugNodeId, debugStatus, pausedNodeId, pausedReason, partialExecutionStartNodeId, handlePosition, floatingHandles, logPanelLayout, nodeDisplayMode, propertyModeBadgePosition, executionStepByNodeId, executionStepsByNodeId, embeddedMode, onAutoLayout, onFieldKeyRename, layoutEngine],
+    [workflowVariableContext, connectedNodeIds, workflow.nodes, workflow.edges, workflow.groups, selectedNodeIdSet, selectedNodeIds, isPreview, isCanvasLocked, executionNodeIdsWithScope, execStatus, debugNodeId, debugStatus, pausedNodeId, pausedReason, partialExecutionStartNodeId, handlePosition, floatingHandles, logPanelLayout, executionStepByNodeId, executionStepsByNodeId, embeddedMode, onAutoLayout, onFieldKeyRename, layoutEngine],
   );
 
   const runningEdgeIds = useMemo(() => {
@@ -436,9 +399,7 @@ export function useCanvasData({
 
   const rfEdges: Edge[] = useMemo(() => {
     const nodeById = new Map(workflow.nodes.map(node => [node.id, node]));
-    const normalReachableNodePairKeys = nodeDisplayMode !== 'properties'
-      ? createNormalReachableNodePairKeys(createNormalNodeLevelAdjacency(workflow.edges))
-      : null;
+    const normalReachableNodePairKeys = createNormalReachableNodePairKeys(createNormalNodeLevelAdjacency(workflow.edges));
     const mappedEdges: Edge[] = [];
     workflow.edges.filter(edge => (
       !isHiddenWorkflowEdge(edge)
@@ -446,16 +407,13 @@ export function useCanvasData({
     )).forEach((e) => {
       const sourceNode = nodeById.get(e.source);
       const targetNode = nodeById.get(e.target);
-      const displaySourceHandle = getNormalizedSourceHandle(sourceNode, e.sourceHandle, nodeDisplayMode);
-      const displayTargetHandle = getNormalizedTargetHandle(targetNode, e.targetHandle, nodeDisplayMode);
+      const displaySourceHandle = getNormalizedSourceHandle(sourceNode, e.sourceHandle);
+      const displayTargetHandle = getNormalizedTargetHandle(targetNode, e.targetHandle);
       const parsedSourceHandle = parseWorkflowFieldHandleId(e.sourceHandle);
       const parsedTargetHandle = parseWorkflowFieldHandleId(e.targetHandle);
       const isFieldHandleEdge = parsedSourceHandle?.kind !== undefined || parsedTargetHandle?.kind !== undefined;
-      const shouldPreferDashedLine = nodeDisplayMode === 'properties'
-        && isFieldHandleEdge;
       if (
-        normalReachableNodePairKeys
-        && (e.edgeKind === 'reference' || isFieldHandleEdge)
+        (e.edgeKind === 'reference' || isFieldHandleEdge)
         && normalReachableNodePairKeys.has(getNormalDisplayEdgeKey(e))
       ) {
         return;
@@ -480,13 +438,11 @@ export function useCanvasData({
           canDeleteEdge: !isCanvasLocked,
           edgePathType,
           edgeOwnLineStyle: e.edgeLineStyle,
-          edgeLineStyle: e.edgeLineStyle || (shouldPreferDashedLine ? 'dashed' : edgeLineStyle),
-          preferDashedLine: shouldPreferDashedLine,
+          edgeLineStyle: e.edgeLineStyle || edgeLineStyle,
           isFieldHandleEdge,
         } as Record<string, unknown>,
       });
     });
-    if (nodeDisplayMode === 'properties') return mappedEdges;
 
     const edgeByNormalKey = new Map<string, Edge>();
     for (const edge of mappedEdges) {
@@ -503,7 +459,7 @@ export function useCanvasData({
       }
     }
     return Array.from(edgeByNormalKey.values());
-  }, [workflow.edges, workflow.nodes, runningEdgeIds, selectedEdgeId, isCanvasLocked, edgePathType, edgeLineStyle, nodeDisplayMode]);
+  }, [workflow.edges, workflow.nodes, runningEdgeIds, selectedEdgeId, isCanvasLocked, edgePathType, edgeLineStyle]);
 
   return { rfNodes, rfEdges, selectedNodeIdSet, executionNodeIds, executionStepByNodeId, executionStepsByNodeId, runningEdgeIds };
 }

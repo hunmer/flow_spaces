@@ -26,7 +26,6 @@ import type { ExecutionLog, Workflow, StagedNode } from '@flow-spaces/shared';
 import { WORKFLOW_NODE_DRAG_MIME, WORKFLOW_STAGED_NODE_DRAG_MIME } from './workflow-drag-types';
 import { WorkflowNode as WorkflowNodeComponent } from './workflow-node';
 import { WorkflowLogsCollapsedContext } from './workflow-logs-collapsed-context';
-import { isUnselectedPropertyDash } from './workflow-edge-display';
 import { WorkflowEdge as WorkflowEdgeComponent } from './workflow-edge';
 import { WorkflowGroupOverlay } from './workflow-group-node';
 import { WorkflowHelperLines } from './workflow-helper-lines';
@@ -38,7 +37,6 @@ import {
 import { CanvasToolbar, type WorkflowClipboardRecord } from './workflow-canvas-toolbar';
 import { useCanvasData } from './use-workflow-canvas-data';
 import { WorkflowNodeContentVisibilityContext } from './use-workflow-node-content-visible';
-import { applyRuntimeNodeSizes, createWorkflowFrameBatch } from './workflow-canvas-update-batch';
 import { useCanvasDomEvents } from './use-workflow-canvas-dom-events';
 import { useCanvasExport } from './use-workflow-canvas-export';
 import { getNodeDefinition } from '@/lib/workflow-nodes';
@@ -82,7 +80,6 @@ import {
   type DrawArea,
   type LocalRect,
   type NodePreviewDragEventDetail,
-  type WorkflowNodeRuntimeSizeEventDetail,
   type WorkflowNodeResizePreviewEventDetail,
 } from './workflow-canvas-types';
 import {
@@ -229,7 +226,6 @@ interface WorkflowCanvasProps {
   isRunning?: boolean;
   onRunTest?: () => void;
   canRunTest?: boolean;
-  onCanvasPreferencesChange?: (prefs: Record<string, unknown>) => void;
   executionLog?: ExecutionLog | null;
   selectedNodeId?: string | null;
   selectedNodeIds?: string[];
@@ -322,7 +318,7 @@ function WorkflowCanvasZoomControls() {
 
 export function WorkflowCanvas({
   workflow, isPreview, execStatus = 'idle', isRunning = false, executionLog, selectedNodeId,
-  onRunTest, canRunTest = true, onCanvasPreferencesChange,
+  onRunTest, canRunTest = true,
   selectedNodeIds = EMPTY_STRING_ARRAY, onNodeAdd, onNodeDelete, onNodeSelect, onNodesSelect,
   onImageFilesDrop, onImageUrlsDrop, onStagedNodeDrop, onNodeDataUpdate, onEdgeDataUpdate, onNodesChange, onEdgesChange, onConnect,
   onEdgeSelect,
@@ -432,21 +428,6 @@ export function WorkflowCanvas({
     ? savedAttributionPosition as HandlePositionMode
     : 'left-right';
   const floatingHandles = canvasPrefs.floatingHandles === true;
-  const nodeDisplayMode = canvasPrefs.nodeDisplayMode === 'properties' ? 'properties' : 'icon';
-  const modeSwitchStartedAtRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!import.meta.env.DEV || modeSwitchStartedAtRef.current === null) return;
-    const startedAt = modeSwitchStartedAtRef.current;
-    modeSwitchStartedAtRef.current = null;
-    console.debug('[workflow:display-mode]', {
-      mode: nodeDisplayMode,
-      nodeCount: workflow.nodes.length,
-      commitMs: Math.round(performance.now() - startedAt),
-    });
-  }, [nodeDisplayMode, workflow.nodes.length]);
-  const propertyModeBadgePosition = canvasPrefs.propertyModeBadgePosition === 'top' || canvasPrefs.propertyModeBadgePosition === 'bottom'
-    ? canvasPrefs.propertyModeBadgePosition
-    : 'center';
   const scopeBoundaryNodeIds = useMemo(
     () => new Set(workflow.nodes.filter(isScopeBoundaryWorkflowNode).map(item => item.id)),
     [workflow.nodes],
@@ -552,7 +533,6 @@ export function WorkflowCanvas({
     return true;
   }, [workflow.edges, workflow.nodes]);
 
-  const runtimeNodeSizesRef = useRef<WorkflowNodeSizeOverrides>(new Map());
   const getRuntimeNodeSizeOverrides = useCallback((nodeIds: string[]): WorkflowNodeSizeOverrides => {
     const overrides: WorkflowNodeSizeOverrides = new Map();
     const flowRoot = reactFlowWrapper.current;
@@ -586,11 +566,7 @@ export function WorkflowCanvas({
           width: visualBounds.width,
           height: visualBounds.height,
         });
-        continue;
       }
-
-      const size = runtimeNodeSizesRef.current.get(nodeId);
-      if (size) overrides.set(nodeId, size);
     }
     return overrides;
   }, [getViewport, reactFlowWrapper, workflow.nodes]);
@@ -626,7 +602,7 @@ export function WorkflowCanvas({
     onStopExecution,
   });
 
-  const { rfNodes, rfEdges, selectedNodeIdSet } = useCanvasData({
+  const { rfNodes, rfEdges } = useCanvasData({
     workflow,
     selectedNodeId,
     selectedNodeIds,
@@ -643,8 +619,6 @@ export function WorkflowCanvas({
     partialExecutionStartNodeId,
     handlePosition,
     floatingHandles,
-    nodeDisplayMode,
-    propertyModeBadgePosition,
     logPanelLayout: canvasPrefs.logPanelLayout === 'tabs' ? 'tabs' : 'vertical',
     edgePathType: (canvasPrefs.edgePathType as string) || 'bezier',
     edgeLineStyle: (canvasPrefs.edgeLineStyle as string) || 'solid',
@@ -680,13 +654,12 @@ export function WorkflowCanvas({
       ...edge,
       hidden: edge.hidden
         || collapsedContent.nodeIds.has(edge.source)
-        || collapsedContent.nodeIds.has(edge.target)
-        || isUnselectedPropertyDash(edge, nodeDisplayMode, selectedNodeIdSet),
+        || collapsedContent.nodeIds.has(edge.target),
       ...(edge.id === dropTargetEdgeId
         ? { data: { ...(edge.data as Record<string, unknown>), isNodeDropTarget: true } }
         : {}),
     }
-  )), [collapsedContent.nodeIds, dropTargetEdgeId, rfEdges, nodeDisplayMode, selectedNodeIdSet]);
+  )), [collapsedContent.nodeIds, dropTargetEdgeId, rfEdges]);
   const visibleNodeIds = useMemo(
     () => isPreview ? new Set(rfNodes.map(node => node.id)) : null,
     [isPreview, rfNodes],
@@ -721,47 +694,9 @@ export function WorkflowCanvas({
 
   useEffect(() => {
     if (isNodeDraggingRef.current) return;
-    const nextNodes = applyRuntimeNodeSizes(rfNodes, runtimeNodeSizesRef.current);
-    setCanvasNodes(nextNodes);
-    canvasNodesRef.current = nextNodes;
+    setCanvasNodes(rfNodes);
+    canvasNodesRef.current = rfNodes;
   }, [rfNodes]);
-
-  useEffect(() => {
-    const sizeBatch = createWorkflowFrameBatch<undefined>(() => {
-      if (isNodeDraggingRef.current) return;
-      setCanvasNodes((nodes) => {
-        const nextNodes = applyRuntimeNodeSizes(nodes, runtimeNodeSizesRef.current);
-        canvasNodesRef.current = nextNodes;
-        return nextNodes;
-      });
-    });
-    const handleNodeRuntimeSize = (event: Event) => {
-      const detail = (event as CustomEvent<WorkflowNodeRuntimeSizeEventDetail>).detail;
-      if (
-        !detail?.nodeId
-        || !Number.isFinite(detail.width)
-        || !Number.isFinite(detail.height)
-        || detail.width <= 0
-        || detail.height <= 0
-      ) {
-        return;
-      }
-
-      const size = { width: Math.ceil(detail.width), height: Math.ceil(detail.height) };
-      const previous = runtimeNodeSizesRef.current.get(detail.nodeId);
-      if (previous?.width === size.width && previous.height === size.height) return;
-      runtimeNodeSizesRef.current.set(detail.nodeId, size);
-
-      if (isNodeDraggingRef.current) return;
-      sizeBatch.enqueue(detail.nodeId, undefined);
-    };
-
-    window.addEventListener('workflow:update-node-runtime-size', handleNodeRuntimeSize);
-    return () => {
-      window.removeEventListener('workflow:update-node-runtime-size', handleNodeRuntimeSize);
-      sizeBatch.cancel();
-    };
-  }, []);
 
   useEffect(() => {
     const handleNodePreviewDrag = (event: Event) => {
@@ -1642,13 +1577,6 @@ export function WorkflowCanvas({
               }
         }
         onToggleMinimap={toggleMinimap}
-        nodeDisplayMode={nodeDisplayMode}
-        onNodeDisplayModeChange={onCanvasPreferencesChange
-          ? (mode) => {
-              if (import.meta.env.DEV) modeSwitchStartedAtRef.current = performance.now();
-              onCanvasPreferencesChange({ ...canvasPrefs, nodeDisplayMode: mode });
-            }
-          : undefined}
         clickConnectEnabled={clickConnectEnabled}
         onClickConnectEnabledChange={isMobile && !isCanvasLocked ? setClickConnectEnabled : undefined}
         logsCollapsed={logsCollapsed}

@@ -16,7 +16,6 @@ import {
 import { createWorkflowEdgeId } from '@/lib/workflow-edge-id';
 import { getNodeDefinition } from '@/lib/workflow-nodes';
 import { getWorkflowNodeSize } from './workflow-node-size';
-import { getPropertyModeBadgeLayoutOverflow } from './workflow-node-property-mode';
 import { makeDataReference, makeInputReference } from './workflow-canvas-references';
 import { parseWorkflowFieldHandleId } from './workflow-field-handles';
 import {
@@ -65,13 +64,6 @@ type AutoLayoutDebugBounds = {
   badgeBottom: number;
   measuredWidth?: number;
   measuredHeight?: number;
-};
-
-type AutoLayoutNodeDisplayMode = 'normal' | 'properties';
-type AutoLayoutPropertyModeBadgePosition = 'top' | 'center' | 'bottom';
-type AutoLayoutDisplayPrefs = {
-  nodeDisplayMode: AutoLayoutNodeDisplayMode;
-  propertyModeBadgePosition: AutoLayoutPropertyModeBadgePosition;
 };
 
 type RenderedWorkflowNodeVisualMetrics = {
@@ -158,40 +150,25 @@ function getRenderedWorkflowNodeVisualMetrics(nodeId: string): RenderedWorkflowN
   };
 }
 
-function getAutoLayoutNodeData(
-  node: Workflow['nodes'][number],
-  displayPrefs: AutoLayoutDisplayPrefs,
-): Workflow['nodes'][number]['data'] {
-  return displayPrefs.nodeDisplayMode === 'properties'
-    ? {
-        ...node.data,
-        nodeDisplayMode: displayPrefs.nodeDisplayMode,
-        propertyModeBadgePosition: displayPrefs.propertyModeBadgePosition,
-      }
-    : node.data;
-}
-
 function getAutoLayoutNodeMetrics(
   node: Workflow['nodes'][number],
-  displayPrefs: AutoLayoutDisplayPrefs,
 ): AutoLayoutNodeMetrics {
   const definition = getNodeDefinition(node.type);
-  const data = getAutoLayoutNodeData(node, displayPrefs);
+  const data = node.data;
   const nodeSize = getWorkflowNodeSize(definition, data);
   const renderedMetrics = getRenderedWorkflowNodeVisualMetrics(node.id);
   const staticBodyWidth = typeof data?.width === 'number' ? nodeSize.width : Math.max(nodeSize.width, 220);
   const staticBodyHeight = typeof data?.height === 'number' ? nodeSize.height : Math.max(nodeSize.height, 120);
   const bodyWidth = renderedMetrics ? Math.max(staticBodyWidth, renderedMetrics.bodyWidth) : staticBodyWidth;
   const bodyHeight = renderedMetrics ? Math.max(staticBodyHeight, renderedMetrics.bodyHeight) : staticBodyHeight;
-  const badgeOverflow = getPropertyModeBadgeLayoutOverflow(definition, data, bodyHeight);
 
   return {
     bodyWidth,
     bodyHeight,
-    overflowLeft: Math.max(badgeOverflow.left, renderedMetrics?.overflowLeft ?? 0),
-    overflowRight: Math.max(badgeOverflow.right, renderedMetrics?.overflowRight ?? 0),
-    overflowTop: Math.max(badgeOverflow.top, renderedMetrics?.overflowTop ?? 0),
-    overflowBottom: Math.max(badgeOverflow.bottom, renderedMetrics?.overflowBottom ?? 0),
+    overflowLeft: renderedMetrics?.overflowLeft ?? 0,
+    overflowRight: renderedMetrics?.overflowRight ?? 0,
+    overflowTop: renderedMetrics?.overflowTop ?? 0,
+    overflowBottom: renderedMetrics?.overflowBottom ?? 0,
     ...(renderedMetrics ? {
       measuredWidth: renderedMetrics.bodyWidth,
       measuredHeight: renderedMetrics.bodyHeight,
@@ -201,9 +178,8 @@ function getAutoLayoutNodeMetrics(
 
 function getAutoLayoutDebugBounds(
   node: Workflow['nodes'][number],
-  displayPrefs: AutoLayoutDisplayPrefs,
 ): AutoLayoutDebugBounds {
-  const metrics = getAutoLayoutNodeMetrics(node, displayPrefs);
+  const metrics = getAutoLayoutNodeMetrics(node);
 
   return {
     id: node.id,
@@ -233,14 +209,13 @@ function doAutoLayoutBoundsOverlap(a: AutoLayoutDebugBounds, b: AutoLayoutDebugB
 function logAutoLayoutOverlapDebug(params: {
   direction: 'LR' | 'TB';
   layoutEngine: string;
-  displayPrefs: AutoLayoutDisplayPrefs;
   layouts: Array<{ parentId?: string; nodeIds: string[] }>;
   nodes: Workflow['nodes'];
 }) {
   const debugNodeIds = new Set(params.layouts.flatMap(layout => layout.nodeIds));
   const bounds = params.nodes
     .filter(node => debugNodeIds.has(node.id) && !isHiddenWorkflowNode(node))
-    .map(node => getAutoLayoutDebugBounds(node, params.displayPrefs));
+    .map(node => getAutoLayoutDebugBounds(node));
   const overlaps: Array<{ a: AutoLayoutDebugBounds; b: AutoLayoutDebugBounds }> = [];
 
   for (let i = 0; i < bounds.length; i += 1) {
@@ -254,8 +229,6 @@ function logAutoLayoutOverlapDebug(params: {
   const payload = {
     direction: params.direction,
     layoutEngine: params.layoutEngine,
-    nodeDisplayMode: params.displayPrefs.nodeDisplayMode,
-    propertyModeBadgePosition: params.displayPrefs.propertyModeBadgePosition,
     scopeCount: params.layouts.length,
     nodeCount: bounds.length,
     overlapCount: overlaps.length,
@@ -856,12 +829,6 @@ export function useEdgeOperations({
     const explicitNodeIds = optionNodeIds && optionNodeIds.length > 0 ? new Set(optionNodeIds) : null;
 
     const layoutEngine = options?.layoutEngine || (workflow.layoutSnapshot?.layoutEngine as string) || 'dagre';
-    const displayPrefs: AutoLayoutDisplayPrefs = {
-      nodeDisplayMode: workflow.layoutSnapshot?.nodeDisplayMode === 'properties' ? 'properties' : 'normal',
-      propertyModeBadgePosition: workflow.layoutSnapshot?.propertyModeBadgePosition === 'top' || workflow.layoutSnapshot?.propertyModeBadgePosition === 'bottom'
-        ? workflow.layoutSnapshot.propertyModeBadgePosition
-        : 'center',
-    };
     const computeLayout = async (scopeParentId?: string) => {
       const layoutNodes = workflow.nodes.filter(node =>
         !isHiddenWorkflowNode(node)
@@ -875,7 +842,7 @@ export function useEdgeOperations({
       const nodeSizes = new Map<string, { width: number; height: number; badgeLeft: number; badgeTop: number }>();
 
       for (const node of layoutNodes) {
-        const metrics = getAutoLayoutNodeMetrics(node, displayPrefs);
+        const metrics = getAutoLayoutNodeMetrics(node);
         const size = {
           width: metrics.bodyWidth + metrics.overflowLeft + metrics.overflowRight,
           height: metrics.bodyHeight + metrics.overflowTop + metrics.overflowBottom,
@@ -1056,7 +1023,6 @@ export function useEdgeOperations({
       logAutoLayoutOverlapDebug({
         direction,
         layoutEngine,
-        displayPrefs,
         layouts,
         nodes: nextNodes,
       });

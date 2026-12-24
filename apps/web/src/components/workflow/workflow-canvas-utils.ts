@@ -24,7 +24,6 @@ export {
 import { createWorkflowEdgeId } from '@/lib/workflow-edge-id';
 import { getAllNodeDefinitions, getNodeDefinition } from '@/lib/workflow-nodes';
 import { getWorkflowNodeSize } from './workflow-node-size';
-import { getPropertyModeBadgeLayoutOverflow } from './workflow-node-property-mode';
 
 // ---- Type guards & helpers ----
 
@@ -210,19 +209,13 @@ export function getWorkflowNodeVisualBounds(
   const position = body?.position ?? node.position;
   const bodyWidth = body?.width ?? layoutSize.width;
   const bodyHeight = body?.height ?? layoutSize.height;
-  const definition = getNodeDefinition(node.type);
-  const overflow = getPropertyModeBadgeLayoutOverflow(definition, node.data, bodyHeight);
-
   return {
-    position: {
-      x: position.x - overflow.left,
-      y: position.y - overflow.top,
-    },
-    width: bodyWidth + overflow.left + overflow.right,
-    height: bodyHeight + overflow.top + overflow.bottom,
+    position,
+    width: bodyWidth,
+    height: bodyHeight,
     bodyWidth,
     bodyHeight,
-    overflow,
+    overflow: { left: 0, right: 0, top: 0, bottom: 0 },
   };
 }
 

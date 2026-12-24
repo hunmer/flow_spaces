@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Node } from '@xyflow/react';
-import { applyRuntimeNodeSizes, createWorkflowFrameBatch } from './workflow-canvas-update-batch';
+import { createWorkflowFrameBatch } from './workflow-canvas-update-batch';
 
 function createFrames() {
   let nextId = 0;
@@ -22,7 +21,7 @@ function createFrames() {
   };
 }
 
-test('mode switch batches 200 node internals requests into one update per frame', () => {
+test('canvas batches 200 node internals requests into one update per frame', () => {
   const frames = createFrames();
   const calls: string[][] = [];
   const batch = createWorkflowFrameBatch<undefined>(
@@ -107,50 +106,4 @@ test('independent canvas batches do not mix nodes with the same id', () => {
   b.enqueue('node', 2);
   frames.flush();
   assert.deepEqual(calls, [1, 2]);
-});
-
-function makeNode(id: string, mode: 'icon' | 'properties'): Node {
-  return {
-    id, position: { x: 10, y: 20 },
-    data: { nodeDisplayMode: mode, label: id },
-    style: { zIndex: 1 },
-  };
-}
-
-test('200 runtime sizes are applied in one pass, preserving unrelated nodes', () => {
-  const frames = createFrames();
-  let nodes = Array.from({ length: 200 }, (_, index) => makeNode(`node-${index}`, 'properties'));
-  const untouched = makeNode('untouched', 'properties');
-  nodes.push(untouched);
-  const original = nodes;
-  let applications = 0;
-  const batch = createWorkflowFrameBatch<{ width: number; height: number }>((updates) => {
-    applications++;
-    nodes = applyRuntimeNodeSizes(nodes, updates);
-  }, frames.request, frames.cancel);
-  for (let i = 0; i < 200; i++) batch.enqueue(`node-${i}`, { width: 420, height: 600 + i });
-  frames.flush();
-  assert.equal(applications, 1);
-  assert.equal(nodes[200], untouched);
-  assert.equal(original[0].width, undefined);
-  assert.equal(nodes[0].width, 420);
-  assert.equal(nodes[199].height, 799);
-  assert.deepEqual(nodes[0].measured, { width: 420, height: 600 });
-  assert.equal(nodes[0].initialHeight, 600);
-  assert.equal(nodes[0].data.height, 600);
-  assert.deepEqual(nodes[0].style, { zIndex: 1, width: 420, height: 600 });
-  assert.equal(nodes[0].position, original[0].position);
-});
-
-test('pending property measurements do not overwrite nodes switched back to icon mode', () => {
-  const nodes = [makeNode('a', 'icon')];
-  assert.equal(applyRuntimeNodeSizes(nodes, new Map([['a', { width: 420, height: 600 }]])), nodes);
-});
-
-test('unchanged runtime sizes preserve the array and node references', () => {
-  const nodes = [makeNode('a', 'properties')];
-  const sizes = new Map([['a', { width: 420, height: 600 }]]);
-  const sized = applyRuntimeNodeSizes(nodes, sizes);
-  assert.equal(applyRuntimeNodeSizes(sized, sizes), sized);
-  assert.equal(applyRuntimeNodeSizes(nodes, new Map()), nodes);
 });

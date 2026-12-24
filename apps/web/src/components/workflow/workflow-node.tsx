@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore, useDeferredValue } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { Position, useConnection, useNodeConnections, useStore } from '@xyflow/react';
+import { Position, useNodeConnections, useStore } from '@xyflow/react';
 import type { NodeProps } from '@xyflow/react';
 import {
   ChevronDown,
@@ -18,7 +18,7 @@ import {
 import { BorderGlide } from '@/components/ui/border-glide';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { cn } from '@/lib/utils';
-import { getWorkflowNodeSize, getWorkflowNodeVariableReferences, PROPERTY_NODE_MAX_HEIGHT } from './workflow-node-size';
+import { getWorkflowNodeSize, getWorkflowNodeVariableReferences } from './workflow-node-size';
 import {
   isPluginWorkflowCustomViewDefinition,
   PluginWorkflowCustomView,
@@ -49,8 +49,7 @@ import { VariableBadgeInput } from './workflow-variable-input';
 import { WorkflowPropertiesPanel } from './workflow-properties-panel';
 import { useWorkflowNodeActions } from './use-workflow-node-actions';
 import { areWorkflowNodePropsEqual } from './workflow-node-memo';
-import { CompatibilityHandle, useWorkflowNodeHandles } from './workflow-node-handles-render';
-import { useWorkflowNodePropertyMode } from './workflow-node-property-mode';
+import { useWorkflowNodeHandles } from './workflow-node-handles-render';
 import { WorkflowNodeToolbar } from './workflow-node-toolbar';
 import {
   NodeBodyBadges,
@@ -64,7 +63,6 @@ import { WorkflowNodeDefinitionIcon } from './workflow-node-icon';
 import {
   COLLAPSED_NODE_SIZE,
   ICON_MODE_NODE_SIZE,
-  COLLAPSED_OUTPUT_HANDLES_KEY,
   showFullNodeSelector,
   canvasZoomSelector,
   workflowNodesSelector,
@@ -75,10 +73,7 @@ import {
   type NodePreviewDragPhase,
 } from './workflow-node-utils';
 import { useWorkflowNodeInternals } from './use-workflow-node-internals';
-import { useWorkflowNodeContentVisible, WorkflowNodeContentVisibilityContext } from './use-workflow-node-content-visible';
-import type { WorkflowNodeRuntimeSizeEventDetail } from './workflow-canvas-types';
-
-const NODE_VERTICAL_BORDER = 2; // 1px on each side
+import { useWorkflowNodeContentVisible } from './use-workflow-node-content-visible';
 const EMPTY_WORKFLOW_NODES: ReturnType<typeof workflowNodesSelector> = [];
 
 function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
@@ -94,7 +89,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     [sharedVariableContext],
   ));
   const sourceData = getRecordValue(nodeData.executionLogData) ?? nodeData;
-  const fromHandle = useConnection(connection => connection.fromHandle);
   const workflowNodeType = typeof nodeData.nodeType === 'string' ? nodeData.nodeType : type;
   const scheduleNodeInternals = useWorkflowNodeInternals();
   useSyncExternalStore(
@@ -123,18 +117,8 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
   }, [logsCollapsed]);
   const [isEditing, setIsEditing] = useState(false);
   const [editLabel, setEditLabel] = useState('');
-  const collapsedOutputKeysValue = nodeData[COLLAPSED_OUTPUT_HANDLES_KEY];
-  // 折叠状态从 nodeData 读取（持久化）；写入逻辑见 actions 之后
-  const collapsedOutputKeys = useMemo(() => {
-    const raw = collapsedOutputKeysValue;
-    return raw && typeof raw === 'object' && !Array.isArray(raw)
-      ? raw as Record<string, boolean>
-      : {};
-  }, [collapsedOutputKeysValue]);
   const inputRef = useRef<HTMLInputElement>(null);
   const nodeBodyRef = useRef<HTMLDivElement>(null);
-  const propertyContentRef = useRef<HTMLDivElement | null>(null);
-  const [measuredPropertyHeight, setMeasuredPropertyHeight] = useState<number>(0);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   const displayLabel = useMemo(
@@ -175,13 +159,9 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
   const handlePositionMode = nodeData.handlePosition || 'left-right';
   const handlePositions = HANDLE_POSITION_MAP[handlePositionMode] || HANDLE_POSITION_MAP['left-right'];
   const logPanelLayout = nodeData.logPanelLayout === 'tabs' ? 'tabs' : 'vertical';
-  const nodeDisplayMode = nodeData.nodeDisplayMode === 'icon' ? 'icon' : 'properties';
   // 图标模式：纯图标卡片（固定尺寸，不可调节），循环节点体不参与
-  const isIconMode = nodeDisplayMode === 'icon' && !isLoopBody;
-  const propertyModeBadgePosition = nodeData.propertyModeBadgePosition === 'top' || nodeData.propertyModeBadgePosition === 'bottom'
-    ? nodeData.propertyModeBadgePosition
-    : 'center';
-  const floatingHandles = !isNodeCollapsed && (nodeData.floatingHandles === true || nodeDisplayMode === 'properties');
+  const isIconMode = !isLoopBody;
+  const floatingHandles = !isNodeCollapsed && nodeData.floatingHandles === true;
   const floatingHandleClassName = floatingHandles ? 'workflow-node-floating-handle' : '';
   const floatingLabelClassName = floatingHandles ? 'workflow-node-floating-handle-label' : '';
   const inputFields = useMemo(() => getWorkflowFields(nodeData.inputFields), [nodeData.inputFields]);
@@ -204,19 +184,9 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     }).join('|'),
     [nodeData, propertyFields],
   );
-  const collapsedOutputKeysSignature = useMemo(
-    () => Object.entries(collapsedOutputKeys)
-      .filter(([, collapsed]) => collapsed)
-      .map(([key]) => key)
-      .sort()
-      .join('|'),
-    [collapsedOutputKeys],
-  );
-  const canShowPropertyBadgeHandles = nodeDisplayMode === 'properties' && !isLoopBody && !isNodeCollapsed;
-  const canShowPropertyNodeView = canShowPropertyBadgeHandles && !hasCustomView;
   const variableReferences = useMemo(
-    () => canShowPropertyNodeView ? [] : Array.from(new Set(getWorkflowNodeVariableReferences(sourceData))),
-    [canShowPropertyNodeView, sourceData],
+    () => Array.from(new Set(getWorkflowNodeVariableReferences(sourceData))),
+    [sourceData],
   );
   const embeddedMode = nodeData.embeddedMode === 'issue' ? 'issue' : null;
   const variableContext = useMemo(() => sharedVariableContext ?? ({
@@ -267,22 +237,9 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     : isIconMode ? ICON_MODE_NODE_SIZE : nodeWidth;
   const displayNodeHeight = isNodeCollapsed
     ? COLLAPSED_NODE_SIZE
-    : isIconMode ? ICON_MODE_NODE_SIZE
-      : (canShowPropertyNodeView && measuredPropertyHeight > 0 ? measuredPropertyHeight : nodeHeight);
+    : isIconMode ? ICON_MODE_NODE_SIZE : nodeHeight;
   const isContentVisible = useWorkflowNodeContentVisible(nodeBodyRef, !hasCustomView && !isLoopBody);
-  const shouldShowNodeContent = showFullNode && !isNodeCollapsed && !isIconMode && isContentVisible;
-  // 连接点和外壳立即切换；复杂编辑器的首次渲染允许 React 分片并让出主线程。
-  const deferredNodeContent = useDeferredValue(shouldShowNodeContent, false);
-  const forceNodeContent = React.useContext(WorkflowNodeContentVisibilityContext);
-  const canShowNodeContent = canShowPropertyNodeView ? forceNodeContent || deferredNodeContent : shouldShowNodeContent;
-  const [keepPropertyContentMounted, setKeepPropertyContentMounted] = useState(false);
-  useEffect(() => {
-    if (!isContentVisible || isNodeCollapsed || hasCustomView || isLoopBody) {
-      setKeepPropertyContentMounted(false);
-    } else if (canShowPropertyNodeView && canShowNodeContent) {
-      setKeepPropertyContentMounted(true);
-    }
-  }, [isContentVisible, isNodeCollapsed, hasCustomView, isLoopBody, canShowPropertyNodeView, canShowNodeContent]);
+  const canShowNodeContent = showFullNode && !isNodeCollapsed && !isIconMode && isContentVisible;
   const keepCustomViewMounted = hasCustomView && !isNodeCollapsed;
   const canShowVariableReferences = !isLoopBody && !hasCustomView && variableReferences.length > 0;
   const selectedJsonPresetId = typeof nodeData[SELECTED_JSON_PRESET_KEY] === 'string'
@@ -295,37 +252,9 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
   React.useEffect(() => scheduleNodeInternals(id), [
     id, scheduleNodeInternals, sourceHandleCount, showTargetHandle, showSourceHandle,
     displayNodeWidth, displayNodeHeight, handlePositions.target, handlePositions.source,
-    workflowNodeType, nodeDisplayMode, propertyModeBadgePosition,
-    inputFieldsSignature, outputFieldsSignature, propertyFieldsSignature, collapsedOutputKeysSignature,
+    workflowNodeType,
+    inputFieldsSignature, outputFieldsSignature, propertyFieldsSignature,
   ]);
-
-  React.useEffect(() => {
-    if (!canShowPropertyNodeView || measuredPropertyHeight <= 0) return;
-    window.dispatchEvent(new CustomEvent<WorkflowNodeRuntimeSizeEventDetail>('workflow:update-node-runtime-size', {
-      detail: {
-        nodeId: id,
-        width: displayNodeWidth,
-        height: displayNodeHeight,
-      },
-    }));
-  }, [canShowPropertyNodeView, displayNodeHeight, displayNodeWidth, id, measuredPropertyHeight]);
-
-  // 属性模式：测量面板实际内容高度，动态撑开节点
-  // 属性正文重新显示时，恢复测量和内容变化监听。
-  React.useEffect(() => {
-    if (!canShowPropertyNodeView || !canShowNodeContent || typeof ResizeObserver === 'undefined') return;
-    const wrapper = propertyContentRef.current;
-    if (!wrapper) return;
-    // 面板已限高，仅在外层实际尺寸变化时同步，内部滚动和字段更新无需重新测量。
-    const observer = new ResizeObserver(([entry]) => {
-      const height = entry.contentRect.height;
-      if (height > 0) {
-        setMeasuredPropertyHeight(Math.min(PROPERTY_NODE_MAX_HEIGHT, Math.ceil(height) + NODE_VERTICAL_BORDER));
-      }
-    });
-    observer.observe(wrapper);
-    return () => observer.disconnect();
-  }, [canShowPropertyNodeView, canShowNodeContent]);
 
   const handleCtx: HandleContext = useMemo(
     () => ({ isLoopBody, nodeHeight: displayNodeHeight, handlePositions }),
@@ -429,13 +358,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     nodeMinWidth,
     nodeMinHeight,
   });
-
-  // 折叠状态持久化到 nodeData
-  const toggleOutputHandleCollapsed = useCallback((collapsedKey: string) => {
-    actions.dispatchNodeUpdate({
-      [COLLAPSED_OUTPUT_HANDLES_KEY]: { ...collapsedOutputKeys, [collapsedKey]: !collapsedOutputKeys[collapsedKey] },
-    });
-  }, [actions, collapsedOutputKeys]);
 
   const {
     getSourceHandleStyle,
@@ -580,24 +502,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     }));
   }, [id]);
 
-  const handlePropertyPanelDataChange = useCallback((nodeId: string, nextData: Record<string, unknown>) => {
-    window.dispatchEvent(new CustomEvent('workflow:update-node-data', {
-      detail: { nodeId, data: nextData },
-    }));
-  }, []);
-
-  const handlePropertyPanelDebug = useCallback((nodeId: string) => {
-    if (isCanvasLocked || isBoundaryNode) return;
-    window.dispatchEvent(new CustomEvent('workflow:debug-node', { detail: { nodeId } }));
-  }, [isBoundaryNode, isCanvasLocked]);
-
-  const handlePropertyPanelCancelDebug = useCallback(() => {
-    window.dispatchEvent(new CustomEvent('workflow:cancel-debug-node', { detail: { nodeId: id } }));
-  }, [id]);
-
-  const handlePropertyPanelFieldKeyRename = useCallback<NonNullable<WorkflowNodeData['onFieldKeyRename']>>((params) => {
-    nodeData.onFieldKeyRename?.(params);
-  }, [nodeData.onFieldKeyRename]);
   const propertiesPanelNode = useMemo(() => ({
     id,
     type: workflowNodeType || 'unknown',
@@ -609,30 +513,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
     nodeColor: typeof nodeData.nodeColor === 'string' ? nodeData.nodeColor : undefined,
   }), [currentBreakpoint, currentNodeState, displayLabel, id, sourceData, nodeData.nodeColor, workflowNodeType]);
 
-  const {
-    propertyModeLeftHandles,
-    propertyModeRightHandles,
-    propertyModeHiddenHandles,
-    renderBadgeHandle: renderPropertyModeBadgeHandle,
-  } = useWorkflowNodePropertyMode({
-    id,
-    canShowPropertyNodeView: canShowPropertyBadgeHandles,
-    inputFields,
-    outputFields,
-    propertyFields,
-    workflowNodeType,
-    collapsedOutputKeys,
-    workflowNodes: variableContext.nodes,
-    fromHandle,
-    nodeData: sourceData,
-    propertyModeBadgePosition,
-    handleCtx,
-    floatingHandleClassName,
-    toggleOutputHandleCollapsed,
-    openHandleColorMenu,
-    renderHandleColorPopover,
-  });
-
   const nodeBody = (
     <div
       ref={nodeBodyRef}
@@ -641,7 +521,7 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
         hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_12px_24px_-6px_rgba(20,21,23,0.08)]
         ${statusColor} ${selected ? 'outline-2 outline-offset-[3px] outline-foreground' : ''}
         ${floatingHandles ? 'workflow-node-has-floating-handles' : ''}
-        ${selected || canShowPropertyBadgeHandles ? 'workflow-node-floating-handles-visible' : ''}
+        ${selected ? 'workflow-node-floating-handles-visible' : ''}
         ${!showFullNode ? WORKFLOW_NODE_DRAG_HANDLE_CLASS : ''}
         ${nodeData.isRunning ? 'workflow-node-running-pulse' : ''}
         ${stateBackgroundClass}`}
@@ -685,7 +565,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
       <NodeBodyTargetHandles
         showTargetHandle={showTargetHandle}
         isTargetConnectable={isTargetConnectable}
-        canShowPropertyNodeView={canShowPropertyBadgeHandles}
         isStartNode={isStartNode}
         inputFields={inputFields}
         propertyFields={propertyFields}
@@ -704,7 +583,6 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
         isIconMode={isIconMode}
         hasCustomView={hasCustomView}
         isLoopBody={isLoopBody}
-        canShowPropertyNodeView={canShowPropertyNodeView}
         onCustomViewDragPointerDown={handleCustomViewDragPointerDown}
         onResizePointerDown={handleResizePointerDown}
       />
@@ -737,7 +615,7 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
       ) : null}
 
       {/* Header */}
-      {canShowNodeContent && !isLoopBody && !hasCustomView && !canShowPropertyNodeView && (
+      {canShowNodeContent && !isLoopBody && !hasCustomView && (
         <NodeBodyHeader
           iconDefinition={iconDefinition}
           isEditing={isEditing}
@@ -758,62 +636,7 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
         />
       )}
 
-      {canShowPropertyBadgeHandles ? (
-        <>
-          {propertyModeHiddenHandles.map((handle, index) => (
-            <CompatibilityHandle
-              key={`property-mode-hidden-${handle.id}`}
-              handleId={handle.id}
-              handleType={handle.type}
-              position={handle.side === 'left' ? Position.Left : Position.Right}
-              index={index}
-              total={Math.max(1, propertyModeHiddenHandles.length)}
-              handleCtx={handleCtx}
-            />
-          ))}
-          {propertyModeLeftHandles.map((handle, index) => renderPropertyModeBadgeHandle(handle, index, propertyModeLeftHandles.length))}
-          {propertyModeRightHandles.map((handle, index) => renderPropertyModeBadgeHandle(handle, index, propertyModeRightHandles.length))}
-        </>
-      ) : null}
-
-      {canShowPropertyNodeView || keepPropertyContentMounted ? (
-        <div className={cn(
-          'relative min-h-0 flex-1 overflow-hidden rounded-[1.75rem]',
-          (!canShowPropertyNodeView || !canShowNodeContent) && 'hidden',
-        )}>
-          {canShowNodeContent || keepPropertyContentMounted ? (
-            <div
-              ref={propertyContentRef}
-              className="w-full min-w-0 overflow-x-hidden bg-background"
-              data-workflow-property-content="true"
-              onWheelCapture={(event) => {
-                if (event.ctrlKey || event.metaKey) return;
-                event.stopPropagation();
-              }}
-            >
-              <WorkflowPropertiesPanel
-                node={propertiesPanelNode}
-                nodes={variableContext.nodes}
-                edges={variableContext.edges}
-                variableContextWorkflow={variableContext}
-                isPreview={nodeData.isPreview === true}
-                onUpdateData={handlePropertyPanelDataChange}
-                onPreviewUpdateData={handlePropertyPanelDataChange}
-                onFieldKeyRename={handlePropertyPanelFieldKeyRename}
-                debugNodeId={typeof nodeData.debugNodeId === 'string' ? nodeData.debugNodeId : null}
-                debugStatus={nodeData.debugStatus}
-                onDebugNode={handlePropertyPanelDebug}
-                onCancelDebug={handlePropertyPanelCancelDebug}
-                dragHandleClassName={WORKFLOW_NODE_DRAG_HANDLE_CLASS}
-                maxHeight={PROPERTY_NODE_MAX_HEIGHT - NODE_VERTICAL_BORDER}
-                usePopoverSelect
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {canShowNodeContent && canShowVariableReferences && !canShowPropertyNodeView ? (
+      {canShowNodeContent && canShowVariableReferences ? (
         <div className="flex w-full min-w-0 flex-wrap gap-1 overflow-hidden px-3 py-1.5">
           {variableReferences.map(reference => (
             <VariableBadgeInput
@@ -915,12 +738,12 @@ function WorkflowNodeComponent({ id, data, type, selected }: NodeProps) {
         isBoundaryNode={isBoundaryNode}
         isExecutionBusy={isExecutionBusy}
         isCurrentNodeDebugging={isCurrentNodeDebugging}
-        showPartialTest={canShowPropertyNodeView && !!nodeData.isFirstConnectedNode && !isBoundaryNode && nodeData.isPreview !== true}
+        showPartialTest={false}
         isPartialTesting={isPartialTesting}
         canDeleteNode={canDeleteNode}
         isDeleteDisabled={isDeleteDisabled}
         canContinueFromPreview={canContinueFromPreview}
-        anchorMode={canShowPropertyNodeView || isIconMode ? 'node-width' : 'center'}
+        anchorMode={isIconMode ? 'node-width' : 'center'}
         nodeWidth={displayNodeWidth}
         canvasZoom={canvasZoom || 1}
         onExecuteWorkflow={actions.handleExecuteWorkflow}

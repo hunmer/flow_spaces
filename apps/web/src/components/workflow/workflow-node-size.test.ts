@@ -20,17 +20,8 @@ test('nested business expressions and duplicate references retain badge sizing',
   assert.equal(getWorkflowNodeSize(undefined, source).minHeight, 60 + 9 + 2 * 20);
 });
 
-test('explicit property mode uses its own initial size without scanning runtime objects', () => {
-  const data = { nodeDisplayMode: 'properties', get workflowEdges(): never { throw new Error('must not scan graph'); } };
-  const size = getWorkflowNodeSize(undefined, data);
-  assert.equal(size.width, 420);
-  assert.equal(size.height, 300);
-});
-
-test('property nodes cap saved heights without stretching short nodes or limiting other modes', () => {
-  const data = { nodeDisplayMode: 'properties' };
-  assert.equal(getWorkflowNodeSize(undefined, { ...data, nodeHeight: 560 }).height, 300);
-  assert.equal(getWorkflowNodeSize(undefined, { ...data, height: 480 }).height, 300);
-  assert.equal(getWorkflowNodeSize(undefined, { ...data, nodeHeight: 180 }).height, 180);
-  assert.equal(getWorkflowNodeSize(undefined, { nodeHeight: 560 }).height, 560);
+test('legacy property display preferences no longer change node sizing', () => {
+  for (const data of [{}, { nodeHeight: 560 }, { height: 180 }]) {
+    assert.deepEqual(getWorkflowNodeSize(undefined, { ...data, nodeDisplayMode: 'properties' }), getWorkflowNodeSize(undefined, data));
+  }
 });
