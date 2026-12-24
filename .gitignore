@@ -27,3 +27,4 @@ apps/web/electron-build/
 apps/web/electron/updater.cjs
 
 
+.procm-mcp/
