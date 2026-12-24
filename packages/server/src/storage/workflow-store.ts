@@ -166,9 +166,20 @@ export function getWorkflow(workflowId: string): Workflow | null {
 }
 
 export function createWorkflow(workflow: Workflow): void {
-  ensureDir(workflowDir(workflow.id));
+  migrateFromLegacyFormat();
+  ensureDir(workflowsDir());
+  // 独占创建，避免重复安装覆盖已有工作流或接管已有配置目录。
+  if (isBuiltinWorkflow(workflow.id)) throw new WorkflowIdConflictError('Workflow ID already exists');
+  try {
+    mkdirSync(workflowDir(workflow.id));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw new WorkflowIdConflictError('Workflow ID already exists');
+    throw err;
+  }
   writeJsonFile(workflowPath(workflow.id), workflow);
 }
+
+export class WorkflowIdConflictError extends Error {}
 
 export function updateWorkflow(workflow: Workflow): void {
   ensureDir(workflowDir(workflow.id));

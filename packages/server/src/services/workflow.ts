@@ -244,8 +244,13 @@ export function getWorkflow(workflowId: string): Workflow | null {
 }
 
 export function createWorkflow(
-  input: { name: string; type?: 'normal' | 'workspace'; description?: string; folderId?: string | null; icon?: string; tags?: string[]; nodes?: WorkflowNode[]; edges?: WorkflowEdge[]; triggers?: WorkflowTrigger[]; groups?: any[]; published?: boolean }
+  input: { id?: string; name: string; type?: 'normal' | 'workspace'; description?: string; folderId?: string | null; icon?: string; tags?: string[]; nodes?: WorkflowNode[]; edges?: WorkflowEdge[]; triggers?: WorkflowTrigger[]; groups?: any[]; published?: boolean }
 ): Workflow {
+  if (input.id !== undefined && (typeof input.id !== 'string' ||
+      !/^[\p{L}\p{N}_-]{1,128}$/u.test(input.id) ||
+      /^(folders|active-executions|con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(input.id))) {
+    throw new Error('Invalid workflow ID');
+  }
   const now = Date.now();
   const nodes = input.nodes ?? [];
   const edges = input.edges ?? [];
@@ -257,7 +262,7 @@ export function createWorkflow(
   const resolvedNodes = sanitizeAgentRunNodes(staleRoleResolvedNodes);
 
   const workflow: Workflow = {
-    id: uuid(),
+    id: input.id ?? uuid(),
     name: input.name,
     type: input.type ?? 'normal',
     folderId: input.folderId ?? null,

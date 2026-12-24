@@ -3,8 +3,8 @@ import test, { type TestContext } from 'node:test';
 import type { WorkflowNode } from '@flow-spaces/shared';
 import { installWorkflowTemplateFromStore } from './workflow-template-install';
 
-const parent = { id: 'video-generator', name: 'video_generator', filename: 'video-generator.json' };
-const child = { id: '批量上传文件', name: '批量上传文件', filename: '批量上传文件.json' };
+const parent = { id: 'video-generator', workflowId: 'original-parent', name: 'video_generator', filename: 'video-generator.json' };
+const child = { id: '批量上传文件', workflowId: 'publisher-child-id', name: '批量上传文件', filename: '批量上传文件.json' };
 const node: WorkflowNode = {
   id: 'upload',
   type: 'sub_workflow',
@@ -29,14 +29,14 @@ function mockStore(t: TestContext, workflows: SavedWorkflow[] = []) {
       const item = [parent, child].find(entry => entry.filename === filename);
       assert.ok(item);
       downloads.push(item.id);
-      return Response.json({ ...item, data: { name: item.name, nodes: item === parent ? [node] : [], edges: [] } });
+      return Response.json({ ...item, data: { id: item.workflowId, name: item.name, nodes: item === parent ? [node] : [], edges: [] } });
     }
     if (path === '/api/agents/presets') return Response.json([]);
     if (path === '/api/workflows' && init?.method === 'GET') return Response.json([...saved.values()]);
     assert.ok(path.startsWith('/api/workflows'));
     assert.ok(init?.method === 'POST' || init?.method === 'PUT');
-    const data = JSON.parse(String(init.body)) as Omit<SavedWorkflow, 'id'>;
-    const id = init.method === 'PUT' ? path.split('/').pop()! : `local-${saved.size + 1}`;
+    const data = JSON.parse(String(init.body)) as SavedWorkflow;
+    const id = init.method === 'PUT' ? path.split('/').pop()! : data.id;
     const workflow = { ...data, id };
     saved.set(id, workflow);
     return Response.json(workflow);
@@ -44,42 +44,40 @@ function mockStore(t: TestContext, workflows: SavedWorkflow[] = []) {
   return { saved, downloads };
 }
 
-test('installs a missing store sub-workflow and binds its local ID', async (t) => {
-  const { saved, downloads } = mockStore(t);
+test('preserves both IDs, keeps same-name workflows separate and skips repeat installs', async (t) => {
+  const existing = { id: 'local-copy', name: child.name, nodes: [] };
+  const { saved, downloads } = mockStore(t, [existing]);
   await installWorkflowTemplateFromStore(parent, [parent, child]);
-
   assert.deepEqual(downloads, [parent.id, child.id]);
-  assert.equal(saved.get('local-1')?.name, child.name);
-  assert.deepEqual(saved.get('local-2')?.nodes[0].data, { ...node.data, workflowId: 'local-1' });
+  assert.equal(saved.get(child.workflowId)?.name, child.name);
+  assert.deepEqual(saved.get(parent.workflowId)?.nodes[0], node);
+  assert.equal(saved.get(existing.id), existing);
+  const first = saved.get(parent.workflowId);
+  await installWorkflowTemplateFromStore(parent, [parent, child]);
+  assert.equal(saved.get(parent.workflowId), first);
+  assert.equal(saved.size, 3);
 });
 
-test('reuses an installed sub-workflow when updating the parent', async (t) => {
+test('updates only the original ID and reuses an installed child even if renamed', async (t) => {
   const { saved, downloads } = mockStore(t, [
-    { id: 'existing-parent', name: parent.name, nodes: [] },
-    { id: 'existing-child', name: child.name, nodes: [] },
+    { id: parent.workflowId, name: 'local-parent', nodes: [] },
+    { id: child.workflowId, name: 'renamed-child', nodes: [] },
   ]);
-  await installWorkflowTemplateFromStore(parent, [parent, child], 'existing-parent');
-
+  await installWorkflowTemplateFromStore(parent, [parent, child], parent.workflowId);
   assert.deepEqual(downloads, [parent.id]);
   assert.equal(saved.size, 2);
-  assert.deepEqual(saved.get('existing-parent')?.nodes[0].data, { ...node.data, workflowId: 'existing-child' });
+  assert.deepEqual(saved.get(parent.workflowId)?.nodes[0], node);
+  await assert.rejects(installWorkflowTemplateFromStore(parent, [parent, child], 'wrong-id'), /ID mismatch/);
 });
 
-test('keeps the published reference when the sub-workflow cannot be resolved', async (t) => {
-  const { saved, downloads } = mockStore(t);
+test('keeps the published reference when a dependency is unavailable', async (t) => {
+  const { saved } = mockStore(t);
   await installWorkflowTemplateFromStore(parent, [parent]);
-
-  assert.deepEqual(downloads, [parent.id]);
-  assert.deepEqual(saved.get('local-1')?.nodes[0].data, node.data);
+  assert.deepEqual(saved.get(parent.workflowId)?.nodes[0], node);
 });
 
-test('prefers an exact local ID over another workflow with the published name', async (t) => {
-  const { saved, downloads } = mockStore(t, [
-    { id: 'publisher-child-id', name: 'renamed-child', nodes: [] },
-    { id: 'same-name-child', name: child.name, nodes: [] },
-  ]);
-  await installWorkflowTemplateFromStore(parent, [parent, child]);
-
-  assert.deepEqual(downloads, [parent.id]);
-  assert.deepEqual(saved.get('local-3')?.nodes[0].data, node.data);
+test('rejects a stale index instead of installing the template under another ID', async (t) => {
+  const { saved } = mockStore(t);
+  await assert.rejects(installWorkflowTemplateFromStore({ ...parent, workflowId: 'stale' }, [parent]), /ID mismatch/);
+  assert.equal(saved.size, 0);
 });

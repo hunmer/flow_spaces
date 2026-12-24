@@ -22,6 +22,7 @@ import { buildWorkflowPrompt } from '@/lib/workflow-prompt';
 import { pluginApi } from '@/lib/workflow-plugin-api';
 import { nativeNavigate } from '@/lib/navigate';
 import type { AgentConfig } from '@flow-spaces/shared';
+import { toast } from 'sonner';
 import JSZip from 'jszip';
 
 export function WorkflowsPage() {
@@ -90,7 +91,8 @@ export function WorkflowsPage() {
       try {
         const text = await file.text();
         const data = JSON.parse(text);
-        const { name, description, nodes, edges, agents } = data as {
+        const { id, name, description, nodes, edges, agents } = data as {
+          id?: string;
           name?: string;
           description?: string;
           nodes?: { id: string; type: string; position: { x: number; y: number }; data: { agentConfigId: string; [k: string]: unknown } }[];
@@ -119,41 +121,32 @@ export function WorkflowsPage() {
           },
         }));
 
-        await sdk.workflow.create({ name: name ?? 'Imported Workflow', description, nodes: remappedNodes, edges } as any);
+        await sdk.workflow.create({ id, name: name ?? 'Imported Workflow', description, nodes: remappedNodes, edges } as any);
         loadWorkflows();
-      } catch {
-        // invalid JSON or structure
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('page.import'));
       }
     };
     input.click();
-  }, [loadWorkflows]);
+  }, [loadWorkflows, t]);
 
-  // 已安装模板探测：按模板名匹配本地工作流（导入时工作流名 = 模板 data.name），
-  // 同名多条时取 updatedAt 最新的；命中则卡片显示「更新」
-  const installedWorkflowIds = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const tpl of templates) {
-      const match = workflows
-        .filter((wf) => wf.name === tpl.name)
-        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      if (match) map.set(tpl.id, match.id);
-    }
-    return map;
-  }, [templates, workflows]);
+  const installedWorkflowIds = useMemo(() => new Set(workflows.map(wf => wf.id)), [workflows]);
 
-  // 从商店导入/更新模板：拉取模板 JSON 后落库（已安装走更新分支），完成后退出商店模式
   const handleImportStoreTemplate = useCallback(
     async (item: WorkflowIndexItem) => {
       setImportingTemplateId(item.id);
       try {
-        await installWorkflowTemplateFromStore(item, templates, installedWorkflowIds.get(item.id));
+        const id = item.workflowId ?? item.id;
+        await installWorkflowTemplateFromStore(item, templates, installedWorkflowIds.has(id) ? id : undefined);
         void loadWorkflows();
         setStoreMode(false);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('page.import'));
       } finally {
         setImportingTemplateId(null);
       }
     },
-    [installedWorkflowIds, loadWorkflows, templates],
+    [installedWorkflowIds, loadWorkflows, templates, t],
   );
 
   const templateCategories = useMemo(
@@ -355,7 +348,7 @@ export function WorkflowsPage() {
               <WorkflowTemplateCard
                 key={item.id}
                 template={item}
-                installed={installedWorkflowIds.has(item.id)}
+                installed={installedWorkflowIds.has(item.workflowId ?? item.id)}
                 importing={importingTemplateId === item.id}
                 disabled={importingTemplateId !== null}
                 onImport={handleImportStoreTemplate}

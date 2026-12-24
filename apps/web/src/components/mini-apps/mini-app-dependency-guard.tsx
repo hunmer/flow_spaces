@@ -93,11 +93,7 @@ export function MiniAppDependencyGuard({ project, onPass }: {
       }
       const storeWorkflows = await fetchStoreIndex<WorkflowIndexItem>('workflows/index.json');
       const pluginById = new Map(storePlugins.map((p) => [p.id, p]));
-      const workflowByKey = new Map<string, WorkflowIndexItem>();
-      for (const item of storeWorkflows) {
-        workflowByKey.set(item.id, item);
-        workflowByKey.set(item.name, item);
-      }
+      const workflowById = new Map(storeWorkflows.map(item => [item.workflowId ?? item.id, item]));
 
       // 插件逐个安装（串行，避免并发写冲突；依赖数量通常个位数）
       for (const pluginId of missingPlugins) {
@@ -117,17 +113,15 @@ export function MiniAppDependencyGuard({ project, onPass }: {
 
       // 逐次读取已安装列表，上一个工作流可能已自动安装本轮的子工作流。
       for (const dep of missingWorkflows) {
-        const item = workflowByKey.get(dep);
+        const item = workflowById.get(dep) ?? storeWorkflows.find(entry => entry.id === dep)
+          ?? storeWorkflows.find(entry => entry.name === dep);
         if (!item) {
           failures.push(dep);
           bump();
           continue;
         }
         try {
-          const installed = (await sdk.workflow.list())
-            .filter((wf) => normalizeWorkflowKey(wf.name) === normalizeWorkflowKey(item.name))
-            .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-          await installWorkflowTemplateFromStore(item, storeWorkflows, installed?.id);
+          await installWorkflowTemplateFromStore(item, storeWorkflows);
         } catch {
           failures.push(dep);
         }

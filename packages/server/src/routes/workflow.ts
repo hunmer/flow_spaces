@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import * as ws from '../services/workflow.js';
+import { WorkflowIdConflictError } from '../storage/workflow-store.js';
 import type { WorkflowTriggerService } from '../services/workflow-trigger-service.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
 import * as takeover from '../services/workflow-takeover.js';
@@ -143,7 +144,7 @@ router.post('/', (req: Request, res: Response) => {
     reloadWorkflowTriggers(workflow.id);
     res.status(201).json(workflow);
   } catch (error: any) {
-    res.status(400).json({ error: error.message });
+    res.status(error instanceof WorkflowIdConflictError ? 409 : 400).json({ error: error.message });
   }
 });
 

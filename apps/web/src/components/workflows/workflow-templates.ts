@@ -6,6 +6,7 @@ export interface WorkflowTemplatePreset {
   description: string;
   category?: string;
   data: {
+    id?: string;
     name: string;
     description: string;
     nodes: {

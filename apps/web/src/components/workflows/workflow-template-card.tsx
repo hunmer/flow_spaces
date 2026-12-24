@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 /** 工作流商店索引条目（workflows/index.json） */
 export interface WorkflowIndexItem {
   id: string;
+  workflowId?: string;
   name: string;
   description: string;
   filename: string;
@@ -17,7 +18,7 @@ export interface WorkflowIndexItem {
 
 interface WorkflowTemplateCardProps {
   template: WorkflowIndexItem;
-  /** 该模板已导入过（本地存在同名工作流）：按钮显示「更新」 */
+  /** 本地存在相同工作流 ID 时显示「更新」。 */
   installed?: boolean;
   /** 该卡片正在导入（显示 spinner） */
   importing?: boolean;
