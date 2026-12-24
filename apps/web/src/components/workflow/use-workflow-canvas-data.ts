@@ -18,7 +18,7 @@ import { getNodeDefinition } from '@/lib/workflow-nodes';
 import { getWorkflowNodeSize } from './workflow-node-size';
 import { NODE_COLOR_MAP, type HandlePositionMode, type WorkflowLogPanelLayout } from './workflow-node-types';
 import { WORKFLOW_NODE_DRAG_HANDLE_CLASS } from './workflow-node-handles';
-import { parseWorkflowFieldHandleId } from './workflow-field-handles';
+import { getSwitchBranchIndex, parseWorkflowFieldHandleId } from './workflow-field-handles';
 import { isGeneratedRuntimeReferenceEdge } from './workflow-edge-capacity';
 import type { WorkflowFieldKeyRenameParams } from './workflow-properties-io-sections';
 import { collectLockedWorkflowGroupNodeIds } from './workflow-canvas-helpers';
@@ -418,6 +418,10 @@ export function useCanvasData({
       ) {
         return;
       }
+      const branch = getSwitchBranchIndex(sourceNode?.type, e.sourceHandle);
+      const branchLabel = branch === 'default'
+        ? t('nodeUi.conditionDefault')
+        : branch !== undefined ? t('conditions.branch', { index: branch }) : undefined;
       mappedEdges.push({
         id: e.id,
         source: e.source,
@@ -429,6 +433,7 @@ export function useCanvasData({
         data: {
           composite: e.composite,
           sourceHandle: e.sourceHandle,
+          branchLabel,
           startLabel: e.startLabel,
           middleLabel: e.middleLabel,
           endLabel: e.endLabel,
@@ -456,10 +461,13 @@ export function useCanvasData({
       const nextIsFieldHandleEdge = (edge.data as Record<string, unknown>)?.isFieldHandleEdge === true;
       if (existingIsFieldHandleEdge && !nextIsFieldHandleEdge) {
         edgeByNormalKey.set(key, edge);
+      } else if (existing.data?.branchLabel && edge.data?.branchLabel) {
+        // 同一选择器的多个分支指向相同节点时，画布只绘制一条线。
+        existing.data.branchLabel = `${existing.data.branchLabel} / ${edge.data.branchLabel}`;
       }
     }
     return Array.from(edgeByNormalKey.values());
-  }, [workflow.edges, workflow.nodes, runningEdgeIds, selectedEdgeId, isCanvasLocked, edgePathType, edgeLineStyle]);
+  }, [workflow.edges, workflow.nodes, runningEdgeIds, selectedEdgeId, isCanvasLocked, edgePathType, edgeLineStyle, t]);
 
   return { rfNodes, rfEdges, selectedNodeIdSet, executionNodeIds, executionStepByNodeId, executionStepsByNodeId, runningEdgeIds };
 }

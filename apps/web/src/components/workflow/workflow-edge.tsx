@@ -62,6 +62,8 @@ function WorkflowEdgeComponent({
   const edgeColor = (data as Record<string, unknown>)?.edgeColor as string | undefined;
   const startLabel = resolveText((data as Record<string, unknown>)?.startLabel);
   const middleLabel = resolveText((data as Record<string, unknown>)?.middleLabel);
+  const branchLabel = resolveText(data?.branchLabel);
+  const displayMiddleLabel = branchLabel && middleLabel ? `${branchLabel} · ${middleLabel}` : branchLabel || middleLabel;
   const endLabel = resolveText((data as Record<string, unknown>)?.endLabel);
   const [menuPosition, setMenuPosition] = React.useState<{ x: number; y: number } | null>(null);
   const [labelDialogOpen, setLabelDialogOpen] = React.useState(false);
@@ -188,7 +190,7 @@ function WorkflowEdgeComponent({
           <animateMotion dur="1.4s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}
-      {(startLabel || middleLabel || endLabel) && (
+      {(startLabel || displayMiddleLabel || endLabel) && (
         <EdgeLabelRenderer>
           <EdgeLabel
             transform={`translate(-50%, -50%) translate(${sourceX}px,${sourceY}px)`}
@@ -196,7 +198,7 @@ function WorkflowEdgeComponent({
           />
           <EdgeLabel
             transform={`translate(-50%, -50%) translate(${labelX}px,${labelY}px)`}
-            label={middleLabel}
+            label={displayMiddleLabel}
           />
           <EdgeLabel
             transform={`translate(-50%, -50%) translate(${targetX}px,${targetY}px)`}
@@ -282,7 +284,7 @@ function WorkflowEdgeComponent({
           <div
             style={{
               position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY + (middleLabel ? 28 : 0)}px)`,
+              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY + (displayMiddleLabel ? 28 : 0)}px)`,
               pointerEvents: 'all',
             }}
             className="nodrag nopan"

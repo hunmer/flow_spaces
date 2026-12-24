@@ -4,6 +4,13 @@ import type { OutputField } from '@flow-spaces/shared';
 
 export type WorkflowFieldHandleKind = 'input' | 'property' | 'output';
 
+export function getSwitchBranchIndex(nodeType?: string, handle?: string | null) {
+  if (nodeType !== 'switch') return undefined;
+  if (handle === 'default') return 'default';
+  const match = handle?.match(/^case-(\d+)$/);
+  return match ? Number(match[1]) + 1 : undefined;
+}
+
 export const WORKFLOW_FIELD_HANDLE_PREFIXES: Record<WorkflowFieldHandleKind, string> = {
   input: 'input',
   property: 'property',
