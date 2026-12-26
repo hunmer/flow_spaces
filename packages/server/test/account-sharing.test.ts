@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
 import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
 import auth from '../src/routes/auth.js';
 import shares from '../src/routes/shares.js';
@@ -51,6 +52,16 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   const credentials = { username: 'Alice', password: 'test-password', role: 'root' };
   const { token, user } = await call('auth/register', '', 'POST', credentials);
   assert.deepEqual(user, { username: 'alice', role: 'user' });
+  // A fresh process has no in-memory state. Advance its clock beyond the old TTL.
+  const checkSession = () => JSON.parse(execFileSync(process.execPath, [
+    '--import', 'tsx', '--input-type=module', '-e', `
+      import { currentUser } from '${new URL('../src/services/accounts.ts', import.meta.url).href}';
+      const future = Date.now() + 365 * 86400000;
+      Date.now = () => future;
+      console.log(JSON.stringify(currentUser(process.env.TEST_SESSION)));
+    `,
+  ], { encoding: 'utf8', env: { ...process.env, TEST_SESSION: token } }));
+  assert.deepEqual(checkSession(), user);
   assert.equal(readFileSync(join(dir, 'accounts.json'), 'utf8').includes(credentials.password), false);
   await call('auth/register', '', 'POST', credentials, 409);
   await call('auth/register', '', 'POST', { ...credentials, username: 'ROOT' }, 400);
@@ -104,6 +115,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   assert.equal(closed, true);
   assert.equal(verifyToken(token), false);
   await call('auth/logout', token, 'POST', {}, 204);
+  assert.deepEqual(checkSession(), { username: null, role: 'guest' });
   assert.equal((await call('auth/me', token)).role, 'guest');
   assert.equal((await call('auth/login', '', 'POST', credentials)).user.role, 'user');
 });

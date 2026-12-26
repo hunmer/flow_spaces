@@ -1,7 +1,7 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
-import { getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
+import { deleteFile, getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
 import { getAccessToken, getPassword } from './auth-store.js';
 
 export const roles = ['guest', 'user', 'admin', 'root'] as const;
@@ -12,8 +12,9 @@ const root = { username: 'root', role: 'root' } as const;
 const guest = { username: null, role: 'guest' } as const;
 const accountsPath = () => join(getDataDir(), 'accounts.json');
 const accounts = () => readJsonFile<Account[]>(accountsPath()) ?? [];
-type Session = { username: string; timer: NodeJS.Timeout; disconnect: Set<() => void> };
-const sessions = new Map<string, Session>();
+// Only the browser holds the bearer token. Active sockets are process-local.
+const sessionPath = (token: string) => join(getDataDir(), 'sessions', createHash('sha256').update(token).digest('hex') + '.json');
+const sockets = new Map<string, { username: string; disconnect: Set<() => void> }>();
 const derive = promisify(scrypt);
 const identity = ({ username, role }: Identity): Identity => ({ username, role });
 
@@ -28,8 +29,8 @@ export function changeRole(username: string, role: Account['role']) {
   row.role = role;
   writeJsonFile(accountsPath(), rows);
   if (role !== 'root') {
-    for (const session of sessions.values()) {
-      if (session.username === username) disconnect(session);
+    for (const [path, session] of sockets) {
+      if (session.username === username) disconnect(path);
     }
   }
   return true;
@@ -55,33 +56,38 @@ export async function authenticate(username: string, password: string) {
 
 export function startSession(username: string) {
   const token = randomBytes(32).toString('hex');
-  const timer = setTimeout(() => logout(token), 86400000).unref();
-  sessions.set(token, { username, timer, disconnect: new Set() });
+  writeJsonFile(sessionPath(token), { username });
   return token;
 }
 
 export function onSessionRevoked(token: string, close: () => void) {
-  const session = sessions.get(token);
-  session?.disconnect.add(close);
-  return () => session?.disconnect.delete(close);
+  const path = sessionPath(token);
+  const { username } = currentUser(token);
+  if (!username) return () => {};
+  const session = sockets.get(path) ?? { username, disconnect: new Set<() => void>() };
+  sockets.set(path, session);
+  session.disconnect.add(close);
+  return () => {
+    session.disconnect.delete(close);
+    if (!session.disconnect.size && sockets.get(path) === session) sockets.delete(path);
+  };
 }
 
-function disconnect(session: Session) {
-  for (const close of session.disconnect) close();
-  session.disconnect.clear();
+function disconnect(path: string) {
+  const session = sockets.get(path);
+  sockets.delete(path);
+  if (session) for (const close of session.disconnect) close();
 }
 
 export function logout(token: string) {
-  const session = sessions.get(token);
-  if (!session) return;
-  clearTimeout(session.timer);
-  sessions.delete(token);
-  disconnect(session);
+  const path = sessionPath(token);
+  deleteFile(path);
+  disconnect(path);
 }
 
 export function currentUser(token?: string | null): Identity {
   if (!token) return guest;
-  const session = sessions.get(token);
+  const session = readJsonFile<{ username: string }>(sessionPath(token));
   if (!session) return token === getAccessToken() ? root : guest;
   if (session.username === 'root') return root;
   const row = accounts().find(a => a.username === session.username);

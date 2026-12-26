@@ -11,7 +11,7 @@ import {
   Field,
   FieldGroup,
 } from "@/components/ui/field"
-import { setToken } from "@/lib/auth"
+import { getToken, setToken } from "@/lib/auth"
 import { loginRedirectUrl } from "@/lib/routes"
 import { ApiError } from "@flow-spaces/sdk"
 import { sdk } from "@/lib/sdk"
@@ -47,6 +47,8 @@ export function LoginForm({
     setError("")
     try {
       const data = signup ? await sdk.auth.register(username, password) : await sdk.auth.login(password, username)
+      const previous = getToken()
+      if (previous && previous !== data.token) await sdk.auth.logout()
       setToken(data.token)
       const target = loginRedirectUrl(searchParams.toString())
       nativeNavigate(router, data.user.role === "root" || target.startsWith("/share/") ? target : "/account", true)
