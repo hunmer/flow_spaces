@@ -3,23 +3,34 @@ import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { deleteFile, getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
 import { getAccessToken, getPassword } from './auth-store.js';
+import { getProfile, updateName } from './user-profile-store.js';
 
 export const roles = ['guest', 'user', 'admin', 'root'] as const;
 export type Role = typeof roles[number];
-export type Identity = { username: string | null; role: Role };
-type Account = { username: string; role: Exclude<Role, 'guest'>; salt: string; hash: string };
-const root = { username: 'root', role: 'root' } as const;
-const guest = { username: null, role: 'guest' } as const;
+export type Identity = { id: string | null; username: string | null; displayName: string | null; role: Role };
+type Account = { username: string; displayName?: string | null; role: Exclude<Role, 'guest'>; salt: string; hash: string };
+const root = (): Identity => ({ id: 'root', username: 'root', displayName: getProfile().name || null, role: 'root' });
+const guest: Identity = { id: null, username: null, displayName: null, role: 'guest' };
 const accountsPath = () => join(getDataDir(), 'accounts.json');
 const accounts = () => readJsonFile<Account[]>(accountsPath()) ?? [];
 // Only the browser holds the bearer token. Active sockets are process-local.
 const sessionPath = (token: string) => join(getDataDir(), 'sessions', createHash('sha256').update(token).digest('hex') + '.json');
 const sockets = new Map<string, { username: string; disconnect: Set<() => void> }>();
 const derive = promisify(scrypt);
-const identity = ({ username, role }: Identity): Identity => ({ username, role });
+// The normalized login is immutable and is also the ID for existing accounts.
+const identity = ({ username, displayName, role }: Account): Identity => ({ id: username, username, displayName: displayName ?? null, role });
 
 export function listAccounts() {
-  return [root, ...accounts().map(identity)];
+  return [root(), ...accounts().map(identity)];
+}
+
+export function setDisplayName(username: string, name: string) {
+  if (username === 'root') return updateName(name);
+  const rows = accounts();
+  const row = rows.find(a => a.username === username);
+  if (!row) throw new Error('Account not found');
+  row.displayName = name || null;
+  writeJsonFile(accountsPath(), rows);
 }
 
 export function changeRole(username: string, role: Account['role']) {
@@ -36,13 +47,13 @@ export function changeRole(username: string, role: Account['role']) {
   return true;
 }
 
-export async function register(username: string, password: string) {
+export async function register(username: string, password: string, displayName: string) {
   const salt = randomBytes(16).toString('hex');
   const hash = (await derive(password, salt, 64) as Buffer).toString('hex');
   // Re-read after the asynchronous hash to serialize competing registrations.
   const rows = accounts();
   if (rows.some(a => a.username === username)) return false;
-  rows.push({ username, role: 'user', salt, hash });
+  rows.push({ username, displayName: displayName || null, role: 'user', salt, hash });
   writeJsonFile(accountsPath(), rows);
   return true;
 }
@@ -88,8 +99,8 @@ export function logout(token: string) {
 export function currentUser(token?: string | null): Identity {
   if (!token) return guest;
   const session = readJsonFile<{ username: string }>(sessionPath(token));
-  if (!session) return token === getAccessToken() ? root : guest;
-  if (session.username === 'root') return root;
+  if (!session) return token === getAccessToken() ? root() : guest;
+  if (session.username === 'root') return root();
   const row = accounts().find(a => a.username === session.username);
   return row ? identity(row) : guest;
 }

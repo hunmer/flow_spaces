@@ -21,7 +21,9 @@ router.post(['/login', '/register'], async (req, res) => {
     if (!/^[\p{L}\p{N}_.-]{2,32}$/u.test(username) || ['root', 'guest', 'admin'].includes(username) || password.length < 8) {
       return void res.status(400).json({ error: '用户名需为 2–32 位非保留名称，密码至少 8 位' });
     }
-    if (!await register(username, password)) return void res.status(409).json({ error: '用户名已存在' });
+    const name = req.body.displayName ?? '';
+    if (typeof name !== 'string' || name.trim().length > 32) return void res.status(400).json({ error: '显示名称最多 32 位' });
+    if (!await register(username, password, name.trim())) return void res.status(409).json({ error: '用户名已存在' });
   } else if (!await authenticate(username, password)) {
     return void res.status(403).json({ error: '用户名或密码错误' });
   }

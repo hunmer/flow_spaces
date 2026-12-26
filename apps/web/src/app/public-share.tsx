@@ -20,7 +20,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
   useEffect(() => {
     const controller = new AbortController();
     sdk.auth.me().then(user => {
-      if (!controller.signal.aborted) setUsername(user.username);
+      if (!controller.signal.aborted) setUsername(user.displayName || user.username);
     }).catch(() => {});
     fetch(resolveServerAssetUrl('/api/shares/' + encodeURIComponent(shareKey)), {
       headers: authHeaders(), signal: controller.signal,

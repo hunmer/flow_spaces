@@ -15,6 +15,7 @@ import { getToken, setToken } from "@/lib/auth"
 import { loginRedirectUrl } from "@/lib/routes"
 import { ApiError } from "@flow-spaces/sdk"
 import { sdk } from "@/lib/sdk"
+import { useAccountStore } from "@/stores/account"
 import { nativeNavigate } from "@/lib/navigate"
 import {
   type ServerConfig,
@@ -34,6 +35,7 @@ export function LoginForm({
   const searchParams = useSearchParams()
   const t = useTranslations("login")
   const [username, setUsername] = useState("")
+  const [displayName, setDisplayName] = useState("")
   const [signup, setSignup] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -46,10 +48,11 @@ export function LoginForm({
     setLoading(true)
     setError("")
     try {
-      const data = signup ? await sdk.auth.register(username, password) : await sdk.auth.login(password, username)
+      const data = signup ? await sdk.auth.register(username, password, displayName.trim()) : await sdk.auth.login(password, username)
       const previous = getToken()
       if (previous && previous !== data.token) await sdk.auth.logout()
       setToken(data.token)
+      useAccountStore.setState({ loaded: false, name: data.user.displayName || data.user.username || '', avatarUrl: null })
       const target = loginRedirectUrl(searchParams.toString())
       nativeNavigate(router, data.user.role === "root" || target.startsWith("/share/") ? target : "/account", true)
     } catch (err) {
@@ -75,6 +78,7 @@ export function LoginForm({
             </p>
           </div>
           <Input label={t("username")} value={username} autoComplete="username" onChange={setUsername} autoFocus isRequired />
+          {signup && <Input label={t("displayName")} value={displayName} maxLength={32} autoComplete="nickname" onChange={setDisplayName} />}
           <Input label={t("secretKey")} type="password" value={password} onChange={setPassword}
             autoComplete={signup ? "new-password" : "current-password"} isRequired />
           {error && <p className="text-sm text-destructive">{error}</p>}

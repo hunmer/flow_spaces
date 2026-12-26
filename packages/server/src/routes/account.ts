@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import multer from 'multer';
-import { getProfile, updateName, setAvatarFromBuffer, removeAvatar, readAvatarFile } from '../services/user-profile-store.js';
+import { getProfile, setAvatarFromBuffer, removeAvatar, readAvatarFile } from '../services/user-profile-store.js';
+import { setDisplayName, type Identity } from '../services/accounts.js';
 
 const router = Router();
 
@@ -30,18 +31,27 @@ function withAvatarUpload(req: Request, res: Response, next: NextFunction) {
   });
 }
 
+function profile(user: Identity) {
+  return {
+    name: user.displayName || user.username,
+    displayName: user.displayName,
+    avatarUrl: user.username === 'root' ? getProfile().avatarUrl : null,
+  };
+}
+
 router.get('/profile', (_req, res) => {
-  res.json(getProfile());
+  res.json(profile(res.locals.user));
 });
 
 router.put('/profile', (req, res) => {
-  const { name } = req.body as { name?: string };
-  const trimmed = typeof name === 'string' ? name.trim() : '';
-  if (trimmed === '' || trimmed.length > 32) {
-    res.status(400).json({ error: 'name must be 1-32 characters (trimmed)' });
+  const name = req.body?.displayName ?? req.body?.name;
+  if (typeof name !== 'string' || name.trim().length > 32) {
+    res.status(400).json({ error: '显示名称最多 32 位' });
     return;
   }
-  res.json(updateName(trimmed));
+  const displayName = name.trim();
+  setDisplayName(res.locals.user.username, displayName);
+  res.json(profile({ ...res.locals.user, displayName: displayName || null }));
 });
 
 router.post('/avatar', withAvatarUpload, (req, res) => {

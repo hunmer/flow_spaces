@@ -31,7 +31,7 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 - 内置账号 `root` 使用 `FLOW_SPACES_PASSWORD`，其次使用数据目录中 `auth.json` 的 `secret`。都未设置时，首次启动生成 `root-password.txt`，请妥善保管。空密码不再放行。已配置的 API token 保留 root 权限。MCP 需要配置 token 或旧版 secret。
 - 在 `/login` 注册成为 user。root 在侧栏头像菜单的「账号与权限」或 `/account` 调整角色。登录会话默认不过期，服务重启后仍有效。退出或切换账号会撤销当前会话。升级前的内存会话需重新登录一次。
 - 查看等级从低到高为 guest（匿名）、user、admin、root。仅 root 可进入工作区、管理账号及分享。卡片菜单可创建、调整或撤销 `/share/:key` 链接。工作流须先发布，公开页只展示流程图。原 `/workflows/share` 执行页仅限 root。
-- MiniApp 公开页运行受信任的前端代码，访问者可读取分发的源码和资源，请勿在其中包含密钥。分享不授予插件、数据库或工作区 API 权限。用 `await window.AgentSpacesAPI.getCurrentUser()` 读取 `{ username, role }`，匿名时为 `{ username: null, role: 'guest' }`，对应 `GET /api/auth/me`。
+- MiniApp 公开页运行受信任的前端代码，访问者可读取分发的源码和资源，请勿在其中包含密钥。分享不授予插件、数据库或工作区 API 权限。用 `await window.AgentSpacesAPI.getCurrentUser()` 读取 `{ id, username, displayName, role }`，对应 `GET /api/auth/me`。账号 ID 为不可变的规范化登录名。显示名称可在注册或账号页设置，留空返回 null。匿名时仅 role 为 guest，其余字段为 null。
 
 ## 本机 Docker 部署
 

@@ -9,6 +9,7 @@ import {
 } from "motion/react";
 import { GalleryVerticalEnd } from "lucide-react";
 import { LoginForm } from "@/components/home/login-form";
+import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import styles from "./login-rings.module.css";
 
 /** 同心圆环：外圈间距 60，每第 3 圈为主环（稍亮），营造纵深。 */
@@ -53,14 +54,15 @@ function useDrift(reduce: boolean) {
   };
 }
 
-/** 密码登录单页：同心圆环背景 + 居中卡片（表单复用 LoginForm，仅密码渠道）。 */
+/** 登录和注册共用表单，短屏下允许滚动到提交按钮。 */
 export default function LoginPage() {
   const reduce = !!useReducedMotion();
   const drift = useDrift(reduce);
+  const fade = useScrollFade();
 
   return (
     <section
-      className="relative flex min-h-svh flex-col overflow-hidden bg-background text-foreground"
+      className="relative flex h-full flex-col overflow-hidden bg-background text-foreground"
       onPointerMove={drift.onPointerMove}
       onPointerLeave={drift.onPointerLeave}
     >
@@ -99,19 +101,22 @@ export default function LoginPage() {
         </a>
       </header>
 
-      <main className="relative z-10 grid flex-1 place-items-center px-4 pb-10">
-        <motion.div
-          className="w-full max-w-sm rounded-2xl border bg-card/70 p-8 shadow-xl backdrop-blur-sm"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={
-            reduce
-              ? { duration: 0.2 }
-              : { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-          }
-        >
-          <LoginForm />
-        </motion.div>
+      <main className="relative z-10 min-h-0 flex-1">
+        <div className="grid h-full place-items-center overflow-y-auto px-4 pb-10" onScroll={fade.onScroll}>
+          <motion.div
+            className="w-full max-w-sm rounded-2xl border bg-card/70 p-8 shadow-xl backdrop-blur-sm"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={
+              reduce
+                ? { duration: 0.2 }
+                : { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
+            }
+          >
+            <LoginForm />
+          </motion.div>
+        </div>
+        <ScrollFade progress={fade.progress} />
       </main>
     </section>
   );

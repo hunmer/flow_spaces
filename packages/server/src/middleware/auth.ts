@@ -12,6 +12,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
   res.locals.token = token;
   if (req.path.startsWith('/auth/') || req.path.startsWith('/shares/')) res.set('Cache-Control', 'no-store');
   if (open.has(req.path) || user.role === 'root') return next();
+  if (user.username && req.path === '/account/profile' && ['GET', 'PUT'].includes(req.method)) return next();
   if (req.method === 'GET') {
     if (/^\/shares\/assets\/[a-f0-9]{48}\//.test(req.path)) return next();
     if (/^\/shares\/[a-f0-9]{48}$/.test(req.path)) return next();

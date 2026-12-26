@@ -19,12 +19,10 @@ const CONTENT_TYPES: Record<string, string> = {
   gif: 'image/gif',
 };
 
-const DEFAULT_NAME = 'Flow Spaces';
-
 export function getProfile(): UserProfile {
   const data = readJsonFile<Partial<UserProfile>>(PROFILE_FILE());
   return {
-    name: typeof data?.name === 'string' && data.name.trim() !== '' ? data.name : DEFAULT_NAME,
+    name: typeof data?.name === 'string' ? data.name.trim() : '',
     avatarUrl: typeof data?.avatarUrl === 'string' ? data.avatarUrl : null,
   };
 }

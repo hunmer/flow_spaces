@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
 import auth from '../src/routes/auth.js';
+import account from '../src/routes/account.js';
 import shares from '../src/routes/shares.js';
 import { createProject } from '../src/storage/mini-app-store.js';
 import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
@@ -23,6 +24,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   app.use(express.json());
   app.use('/api', authMiddleware);
   app.use('/api/auth', auth);
+  app.use('/api/account', account);
   app.use('/api/shares', shares);
   const server = app.listen(0, '127.0.0.1');
   t.after(() => {
@@ -43,15 +45,17 @@ test('anonymous, registered, promoted and root sharing access', async t => {
     return res.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text;
   }
   assert.equal(verifyToken(null), false);
-  assert.deepEqual(await call('auth/me'), { username: null, role: 'guest' });
+  const guest = { id: null, username: null, displayName: null, role: 'guest' };
+  assert.deepEqual(await call('auth/me'), guest);
+  await call('account/profile', '', 'PUT', { name: '访客' }, 401);
   await call('auth/login', '', 'POST', { password: '' }, 400);
   const password = getPassword();
   assert.ok(password);
   const root = (await call('auth/login', '', 'POST', { password })).token;
   assert.equal(verifyToken(root), true);
-  const credentials = { username: 'Alice', password: 'test-password', role: 'root' };
+  const credentials = { username: 'Alice', password: 'test-password', role: 'root', displayName: '  爱丽丝  ' };
   const { token, user } = await call('auth/register', '', 'POST', credentials);
-  assert.deepEqual(user, { username: 'alice', role: 'user' });
+  assert.deepEqual(user, { id: 'alice', username: 'alice', displayName: '爱丽丝', role: 'user' });
   // A fresh process has no in-memory state. Advance its clock beyond the old TTL.
   const checkSession = () => JSON.parse(execFileSync(process.execPath, [
     '--import', 'tsx', '--input-type=module', '-e', `
@@ -62,6 +66,15 @@ test('anonymous, registered, promoted and root sharing access', async t => {
     `,
   ], { encoding: 'utf8', env: { ...process.env, TEST_SESSION: token } }));
   assert.deepEqual(checkSession(), user);
+  await call('account/profile', root, 'PUT', { name: '管理员' });
+  await call('account/profile', token, 'PUT', { username: 'root', displayName: '新名字' });
+  assert.deepEqual(checkSession(), { ...user, displayName: '新名字' });
+  assert.equal((await call('auth/me', root)).displayName, '管理员');
+  assert.equal((await call('auth/users', root))[1].displayName, '新名字');
+  await call('account/profile', token, 'PUT', { name: 'a'.repeat(33) }, 400);
+  await call('account/profile', token, 'PUT', { name: ' ' });
+  assert.equal((await call('account/profile', token)).name, 'alice');
+  assert.deepEqual(await call('auth/me', token), { ...user, displayName: null });
   assert.equal(readFileSync(join(dir, 'accounts.json'), 'utf8').includes(credentials.password), false);
   await call('auth/register', '', 'POST', credentials, 409);
   await call('auth/register', '', 'POST', { ...credentials, username: 'ROOT' }, 400);
@@ -69,7 +82,8 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   await call('auth/users/alice', token, 'PUT', { role: 'root' }, 403);
   await call('mini-apps/test/src/file/index.js', '', 'GET', undefined, 401);
   await call('workflows', token, 'GET', undefined, 403);
-  const bob = (await call('auth/register', '', 'POST', { ...credentials, username: 'bob' })).token;
+  const bob = (await call('auth/register', '', 'POST', { username: 'bob', password: credentials.password })).token;
+  assert.equal((await call('auth/me', bob)).displayName, null);
   await call('auth/users/bob', root, 'PUT', { role: 'admin' });
   assert.equal(verifyToken(bob), false);
   await call('auth/users/alice', bob, 'PUT', { role: 'admin' }, 403);
@@ -115,7 +129,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   assert.equal(closed, true);
   assert.equal(verifyToken(token), false);
   await call('auth/logout', token, 'POST', {}, 204);
-  assert.deepEqual(checkSession(), { username: null, role: 'guest' });
+  assert.deepEqual(checkSession(), guest);
   assert.equal((await call('auth/me', token)).role, 'guest');
   assert.equal((await call('auth/login', '', 'POST', credentials)).user.role, 'user');
 });
