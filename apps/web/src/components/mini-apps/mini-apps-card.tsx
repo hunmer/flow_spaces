@@ -57,7 +57,6 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const shareUrl = typeof window !== 'undefined' ? miniAppPreviewUrl(project.id) : '';
 
   const handleExportZip = async () => {
     const blob = await sdk.miniApp.exportZip(project.id);
@@ -230,7 +229,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
       </FeatureCard>
 
       {/* Dialogs */}
-      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} url={shareUrl} />
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} />
       <MiniAppEditDialog project={project} open={editOpen} onOpenChange={setEditOpen} onUpdated={onUpdated} />
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

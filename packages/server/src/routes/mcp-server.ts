@@ -14,9 +14,7 @@ const router = Router();
 
 function hasValidToken(req: Request): boolean {
   const accessToken = getAccessToken();
-  // 免鉴权模式（未配置 FLOW_SPACES_TOKEN 且 auth.json 无 secret）：
-  // 与 /api authMiddleware 的空 accessToken 放行语义保持一致
-  if (accessToken === '') return true;
+  if (!accessToken) return false;
   const auth = req.headers.authorization;
   const bearer = auth?.startsWith('Bearer ') ? auth.slice(7) : '';
   const queryToken = typeof req.query.token === 'string' ? req.query.token : '';

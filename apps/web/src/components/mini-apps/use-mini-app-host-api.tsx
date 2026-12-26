@@ -1157,6 +1157,7 @@ export function useMiniAppHostApi(
     (window as any).AgentSpacesUI = hostUi;
     (window as any).AgentSpaces = {
       ...pluginApi,
+      getCurrentUser: sdk.auth.me,
       db: dbApi,
       ...fileApi,
       ...notificationApi,
@@ -1184,6 +1185,7 @@ export function useMiniAppHostApi(
     };
     (window as any).AgentSpacesAPI = {
       ...pluginApi,
+      getCurrentUser: sdk.auth.me,
       db: dbApi,
       ...fileApi,
       ...notificationApi,

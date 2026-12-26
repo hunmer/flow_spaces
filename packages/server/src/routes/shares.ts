@@ -1,0 +1,108 @@
+import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
+import { join, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
+import * as apps from '../storage/mini-app-store.js';
+import { getWorkflow } from '../storage/workflow-store.js';
+import { currentUser, roles, type Role } from '../services/accounts.js';
+
+const router = Router();
+type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role };
+const path = () => join(getDataDir(), 'shares.json');
+const shares = () => readJsonFile<Share[]>(path()) ?? [];
+const key = () => randomBytes(24).toString('hex');
+const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
+
+// Bind links to the original resource, even if a deleted ID is later reused.
+router.all('/manage/:kind/:id', (req, res) => {
+  const { kind, id } = req.params;
+  if (!['miniapp', 'workflow'].includes(kind) || /[\\/:]/.test(id) || /^\.+$/.test(id)) return void res.sendStatus(400);
+  const items = shares();
+  const other = items.filter(s => s.kind !== kind || s.id !== id);
+  if (req.method === 'DELETE') {
+    writeJsonFile(path(), other);
+    return void res.json({ ok: true });
+  }
+  const workflow = kind === 'workflow' ? getWorkflow(id) : null;
+  const resource = kind === 'miniapp' ? apps.getProject(id) : workflow;
+  if (!resource) return void res.sendStatus(404);
+  const createdAt = resource.createdAt;
+  const existing = items.find(s => s.kind === kind && s.id === id && s.createdAt === createdAt);
+  if (req.method === 'GET') return void res.json(existing ?? null);
+  if (req.method !== 'PUT' || !roles.includes(req.body?.role)) return void res.sendStatus(400);
+  if (workflow && !workflow.published) return void res.status(409).json({ error: '请先在工作流信息中开启发布' });
+  const share = { kind, id, createdAt, key: existing?.key ?? key(), role: req.body.role };
+  writeJsonFile(path(), [...other, share]);
+  res.json(share);
+});
+
+// Module imports cannot attach Bearer headers. Issue a short-lived, project-only
+// URL and recheck the session and link on every asset request.
+const tickets = new Map<string, { id: string; token: string; link?: string; expires: number }>();
+function issueTicket(id: string, token: string, link?: string) {
+  const now = Date.now();
+  // Expiry order follows insertion order.
+  for (const [k, t] of tickets) {
+    if (t.expires > now && tickets.size < 4096) break;
+    tickets.delete(k);
+  }
+  const ticket = key();
+  tickets.set(ticket, { id, token, link, expires: now + 3600000 });
+  return ticket;
+}
+router.post('/preview/:id', (req, res) => {
+  if (!apps.getProject(req.params.id)) return void res.sendStatus(404);
+  res.json({ ticket: issueTicket(req.params.id, res.locals.token) });
+});
+function source(id: string, file: string) {
+  const dir = realpathSync(join(apps.getProjectDir(id), 'src'));
+  const target = realpathSync(apps.resolveSrcPath(id, file));
+  if (!target.startsWith(dir + sep)) throw new Error('Invalid source path');
+  return target;
+}
+router.get('/assets/:ticket/*file', (req, res) => {
+  const ticket = tickets.get(req.params.ticket);
+  if (!ticket || ticket.expires <= Date.now()) return void res.sendStatus(404);
+  const role = currentUser(ticket.token).role;
+  const project = apps.getProject(ticket.id);
+  if (!project) return void res.sendStatus(404);
+  if (ticket.link) {
+    const share = shares().find(s => s.key === ticket.link && s.createdAt === project.createdAt);
+    if (!share || !allowed(role, share.role)) return void res.sendStatus(403);
+  } else if (role !== 'root') return void res.sendStatus(403);
+  try {
+    res.set('Content-Security-Policy', 'sandbox');
+    res.sendFile(source(ticket.id, req.params.file.join('/')), { cacheControl: false });
+  } catch { res.sendStatus(404); }
+});
+
+router.get('/:key', (req, res) => {
+  const share = shares().find(s => s.key === req.params.key);
+  if (!share) return void res.sendStatus(404);
+  const role = res.locals.user.role;
+  if (!allowed(role, share.role)) return void res.status(role === 'guest' ? 401 : 403).json({ minimum: share.role });
+  const { kind, id, createdAt } = share;
+  if (kind === 'workflow') {
+    const wf = getWorkflow(id);
+    if (!wf?.published || wf.createdAt !== createdAt) return void res.sendStatus(404);
+    res.json({ kind, name: wf.name,
+      nodes: wf.nodes.map(({ id, label, position }) => ({ id, data: { label }, position })),
+      edges: wf.edges.map(({ id, source, target }) => ({ id, source, target })) });
+    return;
+  }
+  const app = apps.getProject(id);
+  if (!app || app.createdAt !== createdAt) return void res.sendStatus(404);
+  const { name, type, mainFile } = app;
+  const dist = app.storeDist && apps.readDistBundle(id);
+  if (dist) return void res.json({ kind, name, type, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
+  const files: Record<string, string> = Object.create(null);
+  for (const file of type === 'html' ? [mainFile] : apps.getFileTree(id)) {
+    if (file !== mainFile && !/\.(?:[cm]?[jt]sx?|css|json|svg|html|txt|md)$/i.test(file)) continue;
+    source(id, file);
+    files[file] = apps.readFile(id, file) ?? '';
+  }
+  res.json({ kind, name, type, mainFile, files, sourceCode: files[mainFile],
+    ticket: type === 'html' ? issueTicket(id, role === 'guest' ? '' : res.locals.token, share.key) : undefined });
+});
+export default router;

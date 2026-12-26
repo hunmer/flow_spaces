@@ -26,7 +26,7 @@ export function setToken(token: string) {
 }
 
 export function removeToken() {
-  localStorage.removeItem(getTokenKey());
+  localStorage.setItem(getTokenKey(), '');
   localStorage.removeItem(VERIFIED_KEY);
 }
 

@@ -6,14 +6,14 @@ import { useTranslations } from "next-intl"
 import { Settings2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/base/input/input"
 import {
   Field,
   FieldGroup,
-  FieldLabel,
 } from "@/components/ui/field"
 import { setToken } from "@/lib/auth"
 import { loginRedirectUrl } from "@/lib/routes"
+import { ApiError } from "@flow-spaces/sdk"
 import { sdk } from "@/lib/sdk"
 import { nativeNavigate } from "@/lib/navigate"
 import {
@@ -33,6 +33,8 @@ export function LoginForm({
   const router = useRouter()
   const searchParams = useSearchParams()
   const t = useTranslations("login")
+  const [username, setUsername] = useState("")
+  const [signup, setSignup] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
@@ -44,12 +46,17 @@ export function LoginForm({
     setLoading(true)
     setError("")
     try {
-      const data = await sdk.auth.login(password)
+      const data = signup ? await sdk.auth.register(username, password) : await sdk.auth.login(password, username)
       setToken(data.token)
-      nativeNavigate(router, loginRedirectUrl(searchParams.toString()))
+      const target = loginRedirectUrl(searchParams.toString())
+      nativeNavigate(router, data.user.role === "root" || target.startsWith("/share/") ? target : "/account", true)
     } catch (err) {
-      console.error("[login] network error", err)
-      setError(err instanceof Error ? err.message : t("networkError"))
+      let message = t("networkError")
+      if (err instanceof ApiError) {
+        try { message = JSON.parse(err.body).error || t("loginFailed") }
+        catch { message = t("loginFailed") }
+      }
+      setError(message)
     } finally {
       setLoading(false)
     }
@@ -57,32 +64,26 @@ export function LoginForm({
 
   return (
     <>
-      <form className={cn("flex flex-col gap-6", className)} {...props}>
+      <form className={cn("flex flex-col gap-6", className)} {...props} onSubmit={e => { e.preventDefault(); if (!loading) void handleLogin() }}>
         <FieldGroup>
           <div className="flex flex-col items-center gap-1 text-center">
-            <h1 className="text-2xl font-bold">{t("title")}</h1>
+            <h1 className="text-2xl font-bold">{signup ? t("register") : t("title")}</h1>
             <p className="text-sm text-balance text-muted-foreground">
-              {t("subtitle")}
+              {signup ? t("signupHint") : t("subtitle")}
             </p>
           </div>
-          <Field>
-            <FieldLabel htmlFor="password">{t("secretKey")}</FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              placeholder={t("secretPlaceholder")}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              autoFocus
-            />
-          </Field>
+          <Input label={t("username")} value={username} autoComplete="username" onChange={setUsername} autoFocus isRequired />
+          <Input label={t("secretKey")} type="password" value={password} onChange={setPassword}
+            autoComplete={signup ? "new-password" : "current-password"} isRequired />
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Field>
-            <Button type="button" onClick={handleLogin} disabled={loading}>
-              {loading ? t("verifying") : t("login")}
+            <Button type="submit" disabled={loading}>
+              {loading ? t("verifying") : signup ? t("register") : t("login")}
             </Button>
           </Field>
+          <Button type="button" variant="ghost" disabled={loading} onClick={() => { setSignup(!signup); setError(""); setPassword("") }}>
+            {signup ? t("login") : t("register")}
+          </Button>
           <Field>
             <Button
               variant="outline"

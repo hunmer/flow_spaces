@@ -63,6 +63,9 @@ import { startServerLoadPluginScripts } from './services/plugin.js';
 import agentRouter from './routes/agent.js';
 import llmRouter from './routes/llm.js';
 import modelCatalogRouter from './routes/model-catalog.js';
+import sharesRouter from './routes/shares.js';
+import { onSessionRevoked } from './services/accounts.js';
+import { getPassword } from './services/auth-store.js';
 import authRouter from './routes/auth.js';
 import accountRouter from './routes/account.js';
 import appInfoRouter from './routes/app-info.js';
@@ -170,6 +173,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/shares', sharesRouter);
 app.use('/api/account', accountRouter);
 app.use('/api/app-info', appInfoRouter);
 
@@ -482,11 +486,13 @@ wss.on('connection', (ws, req) => {
   }
 
   const token = url.searchParams.get('token');
-  if (!verifyToken(token)) {
+  if (!token || !verifyToken(token)) {
     ws.close(4003, 'Unauthorized');
     return;
   }
 
+  const unsubscribe = onSessionRevoked(token, () => ws.terminate());
+  ws.once('close', unsubscribe);
   handleConnection(ws, workspaceId);
 });
 
@@ -510,6 +516,7 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   console.error(`[server] failed to listen on ${HOST}:${PORT}: ${err.code ?? ''} ${err.message}`);
   process.exit(1);
 });
+getPassword();
 server.listen(PORT, HOST, () => {
   // 桌面端可立即发起页面请求，无需轮询或重复下载首页。
   if (process.env.ELECTRON_RUN_AS_NODE === '1' && process.connected) {

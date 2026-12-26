@@ -1,8 +1,11 @@
 {
   "title": "Login to your account",
-  "subtitle": "Enter your password to continue",
+  "subtitle": "Sign in with your username and password. The initial administrator is root.",
+  "username": "Username",
+  "register": "Create account",
+  "signupHint": "Register as user with a 2–32 character username and at least 8 password characters.",
   "secretKey": "Password",
-  "secretPlaceholder": "Password (leave empty if not set)",
+  "secretPlaceholder": "Password",
   "verifying": "Verifying...",
   "login": "Login",
   "loginFailed": "Login failed",

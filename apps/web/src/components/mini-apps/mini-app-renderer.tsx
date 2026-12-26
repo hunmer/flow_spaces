@@ -3,6 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as FlowSpacesUI from '@/lib/ui-exports';
+import { sdk } from '@/lib/sdk';
+import { fetchWithAuth } from '@/lib/auth';
+import { resolveServerAssetUrl } from '@/lib/server';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/components/layout/theme-provider';
 import { useMiniAppReactRenderer } from './react-renderer';
@@ -27,6 +30,7 @@ interface MiniAppRendererProps {
   allowScroll?: boolean;
   /** 显式传入 miniapp projectId（同进程渲染时 URL 不含 ?id=，无法从 location 解析） */
   projectId?: string;
+  ticket?: string;
 }
 
 export interface MiniAppTaskEvent {
@@ -90,18 +94,8 @@ function rewriteRelativePathsToSrcFile(html: string, srcFileBase: string): strin
  */
 const MINI_APP_CONSOLE_BRIDGE_SOURCE = 'flow-spaces:mini-app-console';
 
-function renderHtmlInSandboxIframe(container: HTMLDivElement, html: string, projectId?: string): () => void {
+function renderHtmlInSandboxIframe(container: HTMLDivElement, html: string, srcFileBase: string): () => void {
   container.innerHTML = '';
-  const resolvedProjectId = projectId || getMiniAppProjectIdFromLocation();
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  // path 段 base：GET /api/mini-apps/:id/src/file/<relPath>
-  // 用 path 段而非 query 形式，因为 Excalidraw 用 new URL(rel, base) 拼接资源 URL，
-  // base 中的 query string 会被 new URL 丢弃。base 末尾带 / 以便相对路径正确拼接。
-  // path 段路由在 auth 中间件直接放行（只读静态资源，路径已防穿越）。
-  const srcFileBase = resolvedProjectId
-    ? `${origin}/api/mini-apps/${encodeURIComponent(resolvedProjectId)}/src/file/`
-    : '';
-
   let finalHtml = html;
   if (srcFileBase) {
     finalHtml = rewriteRelativePathsToSrcFile(html, srcFileBase);
@@ -113,6 +107,7 @@ function renderHtmlInSandboxIframe(container: HTMLDivElement, html: string, proj
   // srcdoc runs in a separate Window, so the host logger cannot observe its console.
   // Forward a formatted copy to the parent while retaining the iframe's native output.
   const consoleBridge = `<script>(function(){
+    window.AgentSpaces = window.AgentSpacesAPI = {getCurrentUser: () => parent.AgentSpacesAPI.getCurrentUser()};
     var levels = ['debug','info','log','warn','error'];
     function format(value) {
       if (value instanceof Error) return value.stack || value.message;
@@ -198,6 +193,7 @@ export function MiniAppRenderer({
   compiledCss,
   allowScroll = false,
   projectId,
+  ticket,
 }: MiniAppRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sandboxCleanupRef = useRef<(() => void) | null>(null);
@@ -242,6 +238,7 @@ export function MiniAppRenderer({
     const taskEventListeners = taskEventListenersRef.current;
     const api = {
       ...(previousAgentSpaces && typeof previousAgentSpaces === 'object' ? previousAgentSpaces : {}),
+      getCurrentUser: sdk.auth.me,
       onTaskEvent: (listener: (event: string, data: unknown) => void) => {
         taskEventListeners.add(listener);
         return () => taskEventListeners.delete(listener);
@@ -287,11 +284,25 @@ export function MiniAppRenderer({
     // Excalidraw 等需要原生 ESM 的 HTML 项目走此路径；普通 HTML 项目走下方旧逻辑。
     const needsSandbox = /<script[^>]*\btype\s*=\s*["'](?:module|importmap)["'][^>]*>/i.test(html);
     if (needsSandbox) {
-      sandboxCleanupRef.current = renderHtmlInSandboxIframe(container, html, projectId);
-      onError(null);
+      let cancelled = false;
+      sandboxCleanupRef.current = () => { cancelled = true; };
+      async function mount() {
+        let assetKey = ticket;
+        if (!assetKey && sourceProjectId) {
+          const response = await fetchWithAuth('/api/shares/preview/' + encodeURIComponent(sourceProjectId), { method: 'POST' });
+          if (!response.ok) throw Error('资源授权失败');
+          assetKey = (await response.json()).ticket;
+        }
+        if (cancelled) return;
+        const base = assetKey ? resolveServerAssetUrl('/api/shares/assets/' + assetKey + '/') : '';
+        sandboxCleanupRef.current = renderHtmlInSandboxIframe(container, html, base);
+        onError(null);
+      }
+      void mount().catch(error => { if (!cancelled) onError(error.message); });
       return;
     }
 
+    if (ticket) html = rewriteRelativePathsToSrcFile(html, resolveServerAssetUrl('/api/shares/assets/' + ticket + '/'));
     const scriptRegex = /<script[^>]*>([\s\S]*?)<\/script>/gi;
     const scripts: string[] = [];
     const cleanHtml = html.replace(scriptRegex, (_match, content) => {
@@ -319,7 +330,7 @@ export function MiniAppRenderer({
       }
     }
     onError(null);
-  }, [clearReactRenderer, onError, resolvedComponentProps, projectId, mainFile]);
+  }, [clearReactRenderer, onError, resolvedComponentProps, projectId, mainFile, ticket]);
 
   useEffect(() => () => {
     sandboxCleanupRef.current?.();

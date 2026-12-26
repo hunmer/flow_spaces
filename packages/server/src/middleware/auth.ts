@@ -1,62 +1,25 @@
 import type { Request, Response, NextFunction } from 'express';
-import { getAccessToken } from '../services/auth-store.js';
+import { currentUser } from '../services/accounts.js';
 
+const open = new Set(['/health', '/auth/login', '/auth/register', '/auth/check', '/auth/me', '/auth/logout']);
 export function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  const accessToken = getAccessToken();
-
-  // 本中间件挂载于 app.use('/api', ...)，挂载点内 req.path 不含 '/api' 前缀
-  // （req.path='/health'、req.baseUrl='/api'）；openPaths 与下方各正则均按完整
-  // 路径书写，故先拼回完整路径再匹配。
-  const fullPath = req.baseUrl + req.path;
-
-  const openPaths = ['/api/health', '/api/auth/login', '/api/auth/check', '/api/account/avatar'];
-  if (openPaths.includes(fullPath)) return next();
-
-  // Allow public access to mini-app avatar images
-  if (/^\/api\/mini-apps\/[^/]+\/avatar$/.test(fullPath)) return next();
-
-  // mini-app 本地文件代理（如 Eagle 资源库图片）：<img src> 无法带 Authorization
-  // header，这里支持 query token 鉴权。路径校验在路由层完成。
-  if (/^\/api\/mini-apps\/[^/]+\/local-file$/.test(fullPath)) {
-    const queryToken = req.query.token;
-    if (typeof queryToken === 'string' && queryToken === accessToken) return next();
-  }
-
-  // mini-app data 目录文件（原图/缩略图等本地产物）：<img src> 同样需要 query token。
-  if (/^\/api\/mini-apps\/[^/]+\/data\/file$/.test(fullPath)) {
-    const queryToken = req.query.token;
-    if (typeof queryToken === 'string' && queryToken === accessToken) return next();
-  }
-
-  // mini-app 外链图片代理（解决跨域防盗链/CORS）：<img src> 无法带 Authorization header，
-  // 由后端 fetch 外链图片字节流透传，这里支持 query token 鉴权。URL 校验在路由层完成。
-  if (/^\/api\/mini-apps\/[^/]+\/proxy-image$/.test(fullPath)) {
-    const queryToken = req.query.token;
-    if (typeof queryToken === 'string' && queryToken === accessToken) return next();
-  }
-
-  // mini-app src 目录静态资源（js/css/字体等，供沙箱 iframe 加载 ESM 项目如 Excalidraw）：
-  // path 段形式（src/file/<rel>）直接放行：与 Excalidraw 的 new URL(rel, base) 拼接兼容，
-  // base 不能带 token query（会被 new URL 丢弃），且 src 为只读前端资源、路径已防穿越，风险可控。
-  if (/^\/api\/mini-apps\/[^/]+\/src\/file\//.test(fullPath)) return next();
-
-  // query 形式（src/file?path=）支持 query token，用于 <script src>/<link> 直接引用。
-  if (/^\/api\/mini-apps\/[^/]+\/src\/file$/.test(fullPath)) {
-    const queryToken = req.query.token;
-    if (typeof queryToken === 'string' && queryToken === accessToken) return next();
-  }
-
   const auth = req.headers.authorization;
-  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (token !== accessToken) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
+  const asset = /^\/mini-apps\/[^/]+\/(local-file|data\/file|proxy-image|src\/file)$/.test(req.path);
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7)
+    : asset && req.method === 'GET' && typeof req.query.token === 'string' ? req.query.token : '';
+  const user = currentUser(token);
+  res.locals.user = user;
+  res.locals.token = token;
+  if (req.path.startsWith('/auth/') || req.path.startsWith('/shares/')) res.set('Cache-Control', 'no-store');
+  if (open.has(req.path) || user.role === 'root') return next();
+  if (req.method === 'GET') {
+    if (/^\/shares\/assets\/[a-f0-9]{48}\//.test(req.path)) return next();
+    if (/^\/shares\/[a-f0-9]{48}$/.test(req.path)) return next();
+    if (/^\/(account|mini-apps\/[^/]+)\/avatar$/.test(req.path)) return next();
   }
-
-  next();
+  res.status(user.role === 'guest' ? 401 : 403).json({ error: '需要 root 权限' });
 }
 
 export function verifyToken(token: string | null): boolean {
-  const accessToken = getAccessToken();
-  return (token ?? '') === accessToken;
+  return currentUser(token).role === 'root';
 }

@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useSearchCommands } from "@/stores/search-commands/store";
 import { useAccountStore } from "@/stores/account";
+import { sdk } from "@/lib/sdk";
 import { removeToken } from "@/lib/auth";
 import { loginHrefWithRef } from "@/lib/routes";
 import {
@@ -448,6 +449,7 @@ function Profile({ collapsed, reduce }: { collapsed: boolean; reduce: boolean })
 
   // 客户端路由跳登录页（带 ref）：Vite SPA 无静态导出产物，
   const handleSignOut = () => {
+    void sdk.auth.logout().catch(() => {});
     removeToken();
     navigate(loginHrefWithRef(), { replace: true });
   };
@@ -481,6 +483,7 @@ function Profile({ collapsed, reduce }: { collapsed: boolean; reduce: boolean })
             side="top"
             className="w-auto min-w-36"
           >
+            <DropdownMenuItem onClick={() => navigate("/account")}>账号与权限</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
               <LogOut aria-hidden="true" />
               {t("profile.signOut")}

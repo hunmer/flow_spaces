@@ -1,53 +1,60 @@
 import { Router } from 'express';
 import { getSecret, setSecret, getPassword, getAccessToken } from '../services/auth-store.js';
+import { authenticate, changeRole, currentUser, listAccounts, logout, register, startSession } from '../services/accounts.js';
 
 const router = Router();
-
-router.post('/login', (req, res) => {
-  // 新前端发 { password }；旧字段 { secret } 保留兼容
-  const { password, secret } = req.body as { password?: string; secret?: string };
-  const submitted = password ?? secret ?? '';
-  const currentPassword = getPassword();
-
-  // 免鉴权模式（未设密码且无 auth.json secret）：登录永远过不去会造成死锁
-  //（前端进不去也设不了密码），与中间件空 accessToken 放行语义对齐，任意输入均放行。
-  if (currentPassword === '') {
-    res.json({ ok: true, token: getAccessToken() });
-    return;
+const attempts = new Map<string, number>();
+setInterval(() => attempts.clear(), 60_000).unref();
+router.post(['/login', '/register'], async (req, res) => {
+  const ip = req.ip ?? 'unknown';
+  const count = (attempts.get(ip) ?? 0) + 1;
+  if (count > 30) return void res.status(429).json({ error: '请求过于频繁，请稍后重试' });
+  attempts.set(ip, count);
+  const signup = req.path.toLowerCase().startsWith('/register');
+  const name = req.body?.username ?? (signup ? '' : 'root');
+  const username = typeof name === 'string' ? name.trim().toLowerCase() : '';
+  const password = req.body?.password ?? req.body?.secret;
+  if (!username || typeof password !== 'string' || !password || password.length > 1024) {
+    return void res.status(400).json({ error: '请输入用户名和密码' });
   }
-
-  if (submitted === '' || submitted !== currentPassword) {
-    res.status(403).json({ error: 'Invalid password' });
-    return;
+  if (signup) {
+    if (!/^[\p{L}\p{N}_.-]{2,32}$/u.test(username) || ['root', 'guest', 'admin'].includes(username) || password.length < 8) {
+      return void res.status(400).json({ error: '用户名需为 2–32 位非保留名称，密码至少 8 位' });
+    }
+    if (!await register(username, password)) return void res.status(409).json({ error: '用户名已存在' });
+  } else if (!await authenticate(username, password)) {
+    return void res.status(403).json({ error: '用户名或密码错误' });
   }
-
-  res.json({ ok: true, token: getAccessToken() });
+  const token = startSession(username);
+  res.json({ ok: true, token, user: currentUser(token) });
 });
 
 router.get('/check', (_req, res) => {
-  const accessToken = getAccessToken();
-  const auth = _req.headers.authorization;
-  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : '';
-
-  res.json({
-    authenticated: token !== '' && token === accessToken,
-    secretSet: getSecret() !== '',
-    passwordSet: getPassword() !== '',
-    tokenSet: accessToken !== '',
-  });
+  const user = res.locals.user;
+  res.json({ authenticated: user.role !== 'guest', user, secretSet: !!getSecret(), passwordSet: !!getPassword(), tokenSet: !!getAccessToken() });
+});
+router.get('/me', (_req, res) => res.json(res.locals.user));
+router.post('/logout', (_req, res) => {
+  logout(res.locals.token);
+  res.sendStatus(204);
 });
 
-router.post('/change-secret', (req, res) => {
-  const { newSecret, currentToken } = req.body as { newSecret?: string; currentToken?: string };
-  const currentSecret = getSecret();
-
-  if ((currentToken ?? '') !== currentSecret) {
-    res.status(403).json({ error: 'Unauthorized' });
-    return;
+// All remaining routes are root-only under authMiddleware.
+router.get('/users', (_req, res) => res.json(listAccounts()));
+router.put('/users/:username', (req, res) => {
+  const role = req.body?.role;
+  if (!['user', 'admin', 'root'].includes(role) || !changeRole(req.params.username, role)) {
+    return void res.status(400).json({ error: '无效账号或角色' });
   }
-
-  setSecret(newSecret ?? '');
   res.json({ ok: true });
 });
 
+router.post('/change-secret', (req, res) => {
+  const { newSecret, currentToken } = req.body ?? {};
+  if ((currentToken ?? '') !== getSecret() || typeof newSecret !== 'string' || !newSecret) {
+    return void res.status(403).json({ error: 'Unauthorized' });
+  }
+  setSecret(newSecret);
+  res.json({ ok: true });
+});
 export default router;

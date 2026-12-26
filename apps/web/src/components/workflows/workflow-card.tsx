@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { ShareDialog } from '@/components/common/share-dialog';
+import { useMemo, useState } from 'react';
 import type { WorkflowTemplate } from '@flow-spaces/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -30,6 +31,7 @@ interface WorkflowCardProps {
 }
 
 export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport, selectionMode, selected, onToggleSelect, onOpen, allPlugins }: WorkflowCardProps) {
+  const [sharing, setSharing] = useState(false);
   const router = useRouter();
   const t = useTranslations('workflows');
 
@@ -53,6 +55,8 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
   const enabledCronTriggerCount = workflow.triggers?.filter(trigger => trigger.type === 'cron' && trigger.enabled).length || 0;
 
   return (
+    <>
+    <ShareDialog open={sharing} onOpenChange={setSharing} kind="workflow" id={workflow.id} title={workflow.name} />
     <Card
       className={`group overflow-hidden hover:shadow-md transition-shadow relative ${selectionMode ? 'cursor-pointer' : 'cursor-pointer'} ${selectionMode && selected ? 'ring-2 ring-primary' : ''}`}
       onClick={() => {
@@ -75,6 +79,7 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
               <MoreVertical className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setSharing(true)}>分享链接</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onEdit(workflow)}>
                 <Pencil className="h-3.5 w-3.5 mr-2" /> {t('card.edit')}
               </DropdownMenuItem>
@@ -181,5 +186,6 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
         </div>
       </CardContent>
     </Card>
+    </>
   );
 }

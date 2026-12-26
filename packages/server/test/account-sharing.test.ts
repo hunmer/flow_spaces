@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
+import auth from '../src/routes/auth.js';
+import shares from '../src/routes/shares.js';
+import { createProject } from '../src/storage/mini-app-store.js';
+import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
+import { onSessionRevoked } from '../src/services/accounts.js';
+import { getPassword } from '../src/services/auth-store.js';
+
+test('anonymous, registered, promoted and root sharing access', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'flow-accounts-'));
+  const original = process.env;
+  process.env = { ...original, FLOW_SPACES_DATA_DIR: dir, FLOW_SPACES_MINI_APPS_DIR: join(dir, 'apps'),
+    FLOW_SPACES_WORKFLOWS_DIR: join(dir, 'flows'), FLOW_SPACES_PASSWORD: '', FLOW_SPACES_TOKEN: '' };
+  const app = express();
+  app.use(express.json());
+  app.use('/api', authMiddleware);
+  app.use('/api/auth', auth);
+  app.use('/api/shares', shares);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => {
+    server.close();
+    process.env = original;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await once(server, 'listening');
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  async function call(path: string, token = '', method = 'GET', body?: object, expected = 200) {
+    const res = await fetch('http://127.0.0.1:' + addr.port + '/api/' + path, {
+      method, body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    });
+    const text = await res.text();
+    assert.equal(res.status, expected, method + ' ' + path + ' ' + text.slice(0, 80));
+    return res.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text;
+  }
+  assert.equal(verifyToken(null), false);
+  assert.deepEqual(await call('auth/me'), { username: null, role: 'guest' });
+  await call('auth/login', '', 'POST', { password: '' }, 400);
+  const password = getPassword();
+  assert.ok(password);
+  const root = (await call('auth/login', '', 'POST', { password })).token;
+  assert.equal(verifyToken(root), true);
+  const credentials = { username: 'Alice', password: 'test-password', role: 'root' };
+  const { token, user } = await call('auth/register', '', 'POST', credentials);
+  assert.deepEqual(user, { username: 'alice', role: 'user' });
+  assert.equal(readFileSync(join(dir, 'accounts.json'), 'utf8').includes(credentials.password), false);
+  await call('auth/register', '', 'POST', credentials, 409);
+  await call('auth/register', '', 'POST', { ...credentials, username: 'ROOT' }, 400);
+  await call('auth/login', '', 'POST', { ...credentials, password: 'wrong' }, 403);
+  await call('auth/users/alice', token, 'PUT', { role: 'root' }, 403);
+  await call('mini-apps/test/src/file/index.js', '', 'GET', undefined, 401);
+  await call('workflows', token, 'GET', undefined, 403);
+  const bob = (await call('auth/register', '', 'POST', { ...credentials, username: 'bob' })).token;
+  await call('auth/users/bob', root, 'PUT', { role: 'admin' });
+  assert.equal(verifyToken(bob), false);
+  await call('auth/users/alice', bob, 'PUT', { role: 'admin' }, 403);
+  const wf = { id: 'wf', name: 'test', nodes: [{ id: 'one', type: 'test', label: 'start',
+    position: { x: 0, y: 0 }, data: { secret: 'hidden' } }], edges: [], folderId: null,
+    createdAt: 1, updatedAt: 1, published: false };
+  createWorkflow(wf);
+  await call('shares/manage/workflow/wf', root, 'PUT', { role: 'guest' }, 409);
+  updateWorkflow({ ...wf, published: true });
+  createProject({ name: 'app', mainFile: 'index.html', type: 'html', files: { 'index.html': 'test', 'sub/a.js': 'hello' } });
+  for (const resource of ['workflow/wf', 'miniapp/app']) {
+    const manage = 'shares/manage/' + resource;
+    await call(manage, token, 'PUT', { role: 'guest' }, 403);
+    await call(manage, root, 'PUT', { role: 'invalid' }, 400);
+    let path = '';
+    let asset = '';
+    for (const [level, role] of ['guest', 'user', 'admin', 'root'].entries()) {
+      const link = await call(manage, root, 'PUT', { role });
+      path ||= 'shares/' + link.key;
+      assert.equal(path, 'shares/' + link.key);
+      for (const [rank, session] of ['', token, bob, root].entries()) {
+        const view = await call(path, session, 'GET', undefined, rank >= level ? 200 : rank ? 403 : 401);
+        assert.equal(JSON.stringify(view).includes('hidden'), false);
+        if (view.ticket && rank === 0) {
+          asset = 'shares/assets/' + view.ticket + '/sub/a.js';
+          assert.equal(await call(asset), 'hello');
+        }
+      }
+      if (asset && level > 0) await call(asset, '', 'GET', undefined, 403);
+    }
+    if (resource === 'workflow/wf') {
+      updateWorkflow(wf);
+      await call(path, root, 'GET', undefined, 404);
+    }
+    await call(manage, root, 'DELETE');
+    await call(path, root, 'GET', undefined, 404);
+  }
+  await call('auth/users/alice', root, 'PUT', { role: 'root' });
+  assert.equal(verifyToken(token), true);
+  let closed = false;
+  onSessionRevoked(token, () => { closed = true; });
+  await call('auth/users/alice', root, 'PUT', { role: 'user' });
+  assert.equal(closed, true);
+  assert.equal(verifyToken(token), false);
+  await call('auth/logout', token, 'POST', {}, 204);
+  assert.equal((await call('auth/me', token)).role, 'guest');
+  assert.equal((await call('auth/login', '', 'POST', credentials)).user.role, 'user');
+});

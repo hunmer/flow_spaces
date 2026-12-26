@@ -10,11 +10,13 @@
  *   app/mini-apps/[id]/page.tsx     → <MiniAppEditorPageClient />
  *   app/mini-apps-preview/page.tsx  → <MiniAppPreviewPageClient />（query: ?id=xxx）
  *   app/mini-apps-preview/[id]/page.tsx → 同上（path 参数版本）
- *   app/login/page.tsx              → 密码登录单页（同心圆环背景 + 居中卡片，仅密码渠道）
+ *   app/login/page.tsx              → 账号登录与注册
  */
+import { sdk } from "@/lib/sdk";
+import { loginHrefWithRef } from "@/lib/routes";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
-import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
 import { NotFoundPage, MiniAppPreviewEmptyState } from "@/app/placeholders";
 import { SidebarRail } from "@/components/sidebar-rail/SidebarRail";
 import { MarketingHome } from "@/components/home/marketing-home";
@@ -26,6 +28,27 @@ const WorkflowEditorPageClient = lazy(() => import("@/app/workflows/[id]/workflo
 const MiniAppEditorPageClient = lazy(() => import("@/app/mini-apps/[id]/mini-app-editor-page-client"));
 const MiniAppPreviewPageClient = lazy(() => import("@/app/mini-apps-preview/[id]/preview-page-client"));
 const WorkflowSharePage = lazy(() => import("@/app/workflows/share/page"));
+const AccountPage = lazy(() => import('./account-page'));
+const PublicShare = lazy(() => import('./public-share'));
+
+function ShareRoute() {
+  const { key = '' } = useParams();
+  return <PublicShare key={key} shareKey={key} />;
+}
+
+function WorkspaceGuard() {
+  const [role, setRole] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    sdk.auth.me().then(user => { if (active) setRole(user.role); })
+      .catch(() => { if (active) setRole('guest'); });
+    return () => { active = false; };
+  }, []);
+  if (!role) return <Skeleton className="size-full" />;
+  if (role === 'root') return <Outlet />;
+  return <Navigate to={role === 'guest' ? loginHrefWithRef() : '/account'} replace />;
+}
+
 const LoginPage = lazy(() => import("@/app/login/page"));
 
 /**
@@ -49,19 +72,22 @@ export function AppRoutes() {
         <Route path="/" element={<Navigate to="/home" replace />} />
         {/* 全局侧边栏布局：首页/列表页与 404 进侧边栏壳；
             编辑器/share/preview/login 为全屏页，不套侧边栏 */}
-        <Route element={<SidebarRail />}>
-          <Route path="/home" element={<MarketingHome />} />
-          <Route path="/workflows" element={<WorkflowsPage />} />
-          <Route path="/plugins" element={<WorkflowPluginsPage />} />
-          <Route path="/mini-apps" element={<MiniAppPage />} />
-          <Route path="*" element={<NotFoundPage />} />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/share/:key" element={<ShareRoute />} />
+        <Route element={<WorkspaceGuard />}>
+          <Route element={<SidebarRail />}>
+            <Route path="/home" element={<MarketingHome />} />
+            <Route path="/workflows" element={<WorkflowsPage />} />
+            <Route path="/plugins" element={<WorkflowPluginsPage />} />
+            <Route path="/mini-apps" element={<MiniAppPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route path="/workflows/share" element={<WorkflowSharePage />} />
+          <Route path="/workflows/:id" element={<WorkflowEditorPageClient />} />
+          <Route path="/mini-apps/:id" element={<MiniAppEditorPageClient />} />
+          <Route path="/mini-apps-preview" element={<MiniAppPreviewRoute />} />
+          <Route path="/mini-apps-preview/:id" element={<MiniAppPreviewRoute />} />
         </Route>
-        <Route path="/workflows/share" element={<WorkflowSharePage />} />
-        <Route path="/workflows/:id" element={<WorkflowEditorPageClient />} />
-        <Route path="/mini-apps/:id" element={<MiniAppEditorPageClient />} />
-        <Route path="/mini-apps-preview" element={<MiniAppPreviewRoute />} />
-        <Route path="/mini-apps-preview/:id" element={<MiniAppPreviewRoute />} />
-        {/* 原登录页已接入（server 免鉴权时不影响；直链 401/登出场景可用） */}
         <Route path="/login" element={<LoginPage />} />
       </Routes>
     </Suspense>
