@@ -8,7 +8,7 @@ export interface SDKConfig {
   baseUrl: string;
   /** Token 获取函数（延迟求值，每次请求时调用） */
   getToken: () => string | null;
-  /** 401/403 时的回调（通常跳转登录页） */
+  /** 401 时的回调，403 由调用方处理 */
   onUnauthorized?: () => void;
   /** 是否启用调试日志，默认 false */
   debug?: boolean;

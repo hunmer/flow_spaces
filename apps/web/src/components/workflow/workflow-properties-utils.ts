@@ -1,4 +1,4 @@
-import type { ExecutionLogEntry, OutputField, NodeProperty, DataType } from '@flow-spaces/shared';
+import { OUTPUT_FIELD_TYPES, type ExecutionLogEntry, type OutputField, type NodeProperty, type DataType } from '@flow-spaces/shared';
 import { getTranslator } from 'next-intl';
 
 export type DebugResult = {
@@ -21,26 +21,7 @@ export const JSON_PRESETS_KEY = '__jsonPresets';
 export const SELECTED_JSON_PRESET_KEY = '__selectedJsonPresetId';
 export const TEMP_DEBUG_PRESET_ID = 'debug';
 
-export const FIELD_TYPES: OutputField['type'][] = [
-  'string',
-  'number',
-  'boolean',
-  'object',
-  'array',
-  'file',
-  'image',
-  'audio',
-  'video',
-  'select',
-  'any',
-  'string[]',
-  'number[]',
-  'file[]',
-  'image[]',
-  'audio[]',
-  'video[]',
-  'any[]',
-];
+export const FIELD_TYPES = OUTPUT_FIELD_TYPES;
 
 export function inferDataType(type: string): DataType {
   switch (type) {
@@ -59,7 +40,7 @@ export function getEffectiveDataType(prop: { type: string; dataType?: DataType }
 }
 
 export function isArrayOutputFieldType(type: OutputField['type'] | undefined) {
-  return type === 'array' || type === 'string[]' || type === 'number[]' || type === 'file[]' || type === 'image[]' || type === 'any[]';
+  return type === 'array' || (typeof type === 'string' && type.endsWith('[]'));
 }
 
 export function isStructuredOutputFieldType(type: OutputField['type'] | undefined) {

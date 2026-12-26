@@ -55,6 +55,6 @@ ${capabilityRule}
 当前 workflow_id: ${workflow.id}
 
 \`\`\`json
-${JSON.stringify(summary, null, 2)}
+${JSON.stringify(summary)}
 \`\`\``;
 }

@@ -1,0 +1,12 @@
+{
+  "id": "workflow.text-example",
+  "type": "server",
+  "name": "Text example",
+  "version": "1.0.0",
+  "author": { "name": "Flow Spaces" },
+  "description": "Join text lines in a workflow or an agent tool.",
+  "hasWorkflow": true,
+  "config": [
+    { "key": "prefix", "label": "Prefix", "type": "string", "value": "• " }
+  ]
+}

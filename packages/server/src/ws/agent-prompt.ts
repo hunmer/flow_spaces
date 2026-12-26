@@ -37,32 +37,29 @@ export function buildAgentPrompt(
   if (trimmedSystemPrompt) parts.push(trimmedSystemPrompt);
 
   if (runtimeConfig) {
+    // Both LangChain adapters bind descriptions and schemas directly to the model.
+    const tools = new Set(runtimeConfig.builtInTools?.map(tool => tool.name));
     const configLines = [
       'Agent runtime configuration:',
       `- Current workspace id: ${workspaceId}`,
       `- MCP servers configured for this agent: ${runtimeConfig.mcpServers.length ? runtimeConfig.mcpServers.join(', ') : 'none'}`,
       `- Skills configured for this agent: ${runtimeConfig.skills.length ? runtimeConfig.skills.join(', ') : 'none'}`,
-      formatRuntimeToolsLine(runtimeConfig.runtimeKind),
-      `- Tools: ${runtimeConfig.builtInTools?.length ? runtimeConfig.builtInTools.map((tool) => tool.name).join(', ') : 'none'}`,
+      `- Tools: ${tools.size ? [...tools].join(', ') : 'none'}`,
     ];
     if (runtimeConfig.boundDirs?.length) {
       configLines.push(`- Code directories (boundDirs): ${runtimeConfig.boundDirs.join(', ')}`);
     }
     configLines.push('- For Bash commands that create or modify files under the current working directory, use relative paths such as `mkdir -p css js` instead of absolute paths.');
-    if (runtimeConfig.builtInTools?.length) {
-      configLines.push(...formatBuiltInToolContext(workspaceId, runtimeConfig.builtInTools));
+    if (tools.size) {
+      configLines.push('Use the exact tool names above and the current workspace id for workspaceId.');
     }
     if (runtimeConfig.boundWorkflowIds?.length || runtimeConfig.boundWorkflowPluginTools?.length) {
-      configLines.push(...formatBoundWorkflowContext(runtimeConfig.boundWorkflowIds, runtimeConfig.boundWorkflowPluginTools));
+      configLines.push(...formatBoundWorkflowContext(tools, runtimeConfig.boundWorkflowIds, runtimeConfig.boundWorkflowPluginTools));
     }
     if (runtimeConfig.miniAppContext) {
       configLines.push(...formatMiniAppPromptContext(runtimeConfig.miniAppContext));
     }
-    configLines.push(
-      'When asked what MCP servers, skills, runtime tools, or Agent Spaces channel tools you have, answer from this configuration only.',
-      'Important distinction: MCP servers configured for this agent are only the names in "MCP servers configured for this agent". Agent Spaces channel tools are built-in runtime tools and must not be listed as agent-configured MCP servers.',
-      'Do not infer availability from provider-side function names, hidden runtime internals, previous sessions, or filesystem settings.',
-    );
+    configLines.push('Report capabilities from this configuration only. Keep built-in channel tools separate from configured MCP servers.');
     parts.push(configLines.join('\n'));
   }
 
@@ -197,23 +194,8 @@ export function buildBuiltInTools(
   }));
 }
 
-function formatBuiltInToolContext(workspaceId: string, tools: BuiltInToolContext[]): string[] {
-  const lines = [
-    'Built-in Agent Spaces tool rules:',
-    '- These are real function-call tools exposed by the Agent Spaces runtime.',
-    '- They are not agent-configured MCP servers and must be reported only as Agent Spaces channel tools.',
-    '- Use the exact Agent Spaces tool names listed below when operating on Agent Spaces data.',
-    '- Tool calls that require workspaceId must use the current workspace id.',
-  ];
-  lines.push(`- Current workspace id: ${workspaceId}`);
-
-  for (const tool of tools) {
-    lines.push(`- ${formatCallableToolName(tool.name)}: ${tool.description}`);
-  }
-  return lines;
-}
-
 function formatBoundWorkflowContext(
+  tools: ReadonlySet<string>,
   workflowIds?: string[],
   pluginTools?: Array<{ pluginId: string; toolName: string }>,
 ): string[] {
@@ -224,12 +206,15 @@ function formatBoundWorkflowContext(
   ];
   if (workflowIds?.length) {
     lines.push('- Prefer the bound workflows above when the task matches an existing workflow capability.');
-    lines.push('- Use list_workflows or get_workflow_latest_result only as supporting tools; the bound workflow IDs above are the approved workflow scope.');
+    lines.push('- Discovery and result lookups do not extend the approved workflow IDs above.');
   }
   if (pluginTools?.length) {
-    lines.push('- To inspect the bound workflow plugin tool schema before execution, call mcp__flow-spaces__get_bound_workflow_plugin_tool.');
-    lines.push('- To execute a bound workflow plugin tool, call mcp__flow-spaces__execute_bound_workflow_plugin_tool.');
-    lines.push('- If execution fails, read the returned data.tool field for the exact tool schema and metadata.');
+    if (tools.has('get_bound_workflow_plugin_tool')) {
+      lines.push('- Inspect the schema with get_bound_workflow_plugin_tool before execution.');
+    }
+    if (tools.has('execute_bound_workflow_plugin_tool')) {
+      lines.push('- Call execute_bound_workflow_plugin_tool. On failure read data.tool for its schema.');
+    }
     lines.push('- Do not call unbound workflow plugin tools or invent plugin/tool names outside the bound list above.');
   }
   return lines;
@@ -300,12 +285,4 @@ function formatMiniAppPromptContext(context: MiniAppPromptContext): string[] {
   );
 
   return lines;
-}
-
-function formatCallableToolName(name: string): string {
-  return `mcp__flow-spaces__${name}`;
-}
-
-function formatRuntimeToolsLine(_runtimeKind?: string): string {
-  return '- Runtime tools available through LangChain: Agent Spaces function tools and configured MCP tools';
 }

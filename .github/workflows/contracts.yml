@@ -1,0 +1,24 @@
+name: Repository contracts
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: git diff --check "$BASE" HEAD
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm check:contracts "$BASE"
+      - run: pnpm typecheck
+      - run: pnpm --filter @flow-spaces/server exec tsc --noEmit
+      - run: pnpm context:audit --base "$BASE"

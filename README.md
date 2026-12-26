@@ -62,10 +62,30 @@ docker compose up -d --no-build --pull never --wait
 
 在原部署目录执行 `docker compose up -d --no-build --pull never --wait` 使配置生效。已有生成历史保存的是完整链接，不会自动更新。
 
+## 开发检查与上下文实验
+
+用 Node 24 在根目录运行 `pnpm check:contracts`。传入基准提交可检查该提交以来的新增 UI 问题。新增文件暂存后可用 `python scripts/gen-feature-map.py` 重建[功能导航](docs/feature_map.html)。
+
+- `pnpm context:audit --base e6140d3 --files` 按文件列出增减量，并用[实际加载器](packages/server/src/services/persistent-agent-context.ts)回放各目录的默认指令。按 LF 和 `o200k_base` 计数，隔离全局指令，统一路径标签。商店内容、按需技能和规格单列。
+- `pnpm context:score` 复评[原始回答](scripts/fixtures/context-runs.json)和[卡片代码](scripts/fixtures/context-cards.json)。需保留基准提交的 Git 历史。复评分数不会重新调用模型。
+- 重新采样时，把 `node scripts/context-eval.mjs prompt lean` 的完整输出给独立、无仓库访问的代理，按题序保存答案。可将 `lean` 换成 `none`（只给相同源码片段）、`old`（旧版六份说明）、`short`（省略渐隐组件名）或 `focused`（省略技能和 SDK 说明）。用 `patch` 代替 `prompt` 可生成卡片任务。
+
+同模型独立会话结果如下。每轮 14 题，固定源码片段和题目，按字符串精确计分。token 列只计补充说明。
+
+| 材料 | token | 首轮答对 | 复测答对 |
+| --- | ---: | ---: | ---: |
+| none | 0 | 7 | 7 |
+| old | 6583 | 14 | 14 |
+| short | 812 | 13 | 未测 |
+| lean | 823 | 14 | 14 |
+| focused | 549 | 11 | 14 |
+
+`short` 漏答 ScrollFade。卡片任务中，`none` 圆角不符，`old` 通过，`lean` 叠加了字重。针对这次遗漏补充检查后，代理按报错改一行通过。卡片各生成一次，仅检查语法和静态规则。这些样本用于定位需要明说的约定，不能推断整体开发成功率。
+
 ## 更多
 
 - [Mini App 打包指南](docs/miniapp/mini-app-packaging.md)
-- AI 上下文索引（模块导航/约定/FAQ）：[CLAUDE.md](CLAUDE.md)
+- [工作流开发](docs/workflow/README.md) · [外部代理接入](docs/agent-tools-mcp.md) · [仓库指令](AGENTS.md)
 - 商店内容仓库（插件/工作流/Mini App 模板，2026-11 自 `packages/templates` 拆出）：
   - 插件模板：[hunmer/flow-spaces-plugins](https://github.com/hunmer/flow-spaces-plugins)
   - 工作流模板：[hunmer/flow-spaces-workflows](https://github.com/hunmer/flow-spaces-workflows)

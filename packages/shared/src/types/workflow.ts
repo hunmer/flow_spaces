@@ -181,9 +181,14 @@ export interface Workflow {
 
 // ---- Node Property Definition (for editor) ----
 
+export const OUTPUT_FIELD_TYPES = [
+  'string', 'number', 'boolean', 'object', 'array', 'file', 'image', 'audio', 'video', 'select', 'any',
+  'string[]', 'number[]', 'file[]', 'image[]', 'audio[]', 'video[]', 'any[]',
+] as const
+
 export interface OutputField {
   key: string
-  type: 'string' | 'number' | 'boolean' | 'object' | 'array' | 'file' | 'image' | 'audio' | 'video' | 'select' | 'any' | 'string[]' | 'number[]' | 'file[]' | 'image[]' | 'audio[]' | 'video[]' | 'any[]'
+  type: typeof OUTPUT_FIELD_TYPES[number]
   value?: unknown
   fileNameFilter?: string
   description?: string

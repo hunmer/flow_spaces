@@ -8,7 +8,7 @@ export function createWorkflowApi(http: HttpClient) {
   return {
     // ---- Workflow CRUD ----
     list: (folderId?: string | null): Promise<WorkflowTemplate[]> =>
-      http.get(`/api/workflows${folderId ? `?folderId=${folderId}` : ''}`),
+      http.get(`/api/workflows${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`),
 
     get: (id: string): Promise<WorkflowTemplate> =>
       http.get(`/api/workflows/${id}`),

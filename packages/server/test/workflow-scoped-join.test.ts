@@ -95,7 +95,7 @@ test('scoped body join waits for every incoming branch before executing end node
     clientNodeManager: {} as never,
   });
 
-  const session = {
+  const session: ExecutionSession = {
     id: 'session',
     workflow: {
       id: 'workflow',
@@ -124,7 +124,8 @@ test('scoped body join waits for every incoming branch before executing end node
     recentEvents: [],
     loopStack: [],
     breakpointBypassKeys: new Set(),
-  } satisfies ExecutionSession;
+    faultTolerance: 'stop',
+  };
 
   const result = await manager.__executeScopedBodyForTest(session, nodes[0], nodes.slice(1));
 
@@ -149,7 +150,7 @@ test('scoped body reports missing data references instead of resolving them to e
     clientNodeManager: {} as never,
   });
   const dependencyEdges = edges.filter(edge => edge.id !== 'start-slow' && edge.id !== 'slow-end');
-  const session = {
+  const session: ExecutionSession = {
     id: 'session',
     workflow: {
       id: 'workflow',
@@ -178,12 +179,16 @@ test('scoped body reports missing data references instead of resolving them to e
     recentEvents: [],
     loopStack: [],
     breakpointBypassKeys: new Set(),
-  } satisfies ExecutionSession;
+    faultTolerance: 'stop',
+  };
 
-  await assert.rejects(
-    () => manager.__executeScopedBodyForTest(session, nodes[0], nodes.slice(1)),
-    /missing node output: __data__\["slow_image"\]/,
-  );
+  await manager.__executeScopedBodyForTest(session, nodes[0], nodes.slice(1));
+  const end = session.steps.find(step => step.nodeId === 'end');
+  assert.equal(session.status, 'error');
+  assert.equal(end?.status, 'error');
+  assert.equal(end.output, undefined);
+  assert.match(end.error ?? '', /missing node output: __data__\["slow_image"\]/);
+  assert.equal(session.lastErrorMessage, end.error);
 });
 
 test('scoped body does not reuse dependency completion from a previous run', async () => {
@@ -209,7 +214,7 @@ test('scoped body does not reuse dependency completion from a previous run', asy
   const manager = new ExecutionManager({
     emit: () => {}, interactionManager: {} as never, clientNodeManager: {} as never,
   });
-  const session = {
+  const session: ExecutionSession = {
     id: 'session',
     workflow: { id: 'workflow', name: 'Workflow', folderId: null, nodes: iterationNodes, edges: iterationEdges, createdAt: 0, updatedAt: 0 },
     ownerClientId: 'test', nodes: iterationNodes, edges: iterationEdges,
@@ -217,7 +222,8 @@ test('scoped body does not reuse dependency completion from a previous run', asy
     status: 'running', executionOrder: [], currentIndex: 0, pauseRequested: false, stopRequested: false,
     startedAt: Date.now(), steps: [], activeBranches: new Map(), persisted: false,
     lastUpdatedAt: Date.now(), eventSequence: 0, recentEvents: [], loopStack: [], breakpointBypassKeys: new Set(),
-  } satisfies ExecutionSession;
+    faultTolerance: 'stop',
+  };
 
   assert.deepEqual(await manager.__executeScopedBodyForTest(session, iterationNodes[0], iterationNodes.slice(1)), { url: 'done' });
   session.context.__data__ = {};

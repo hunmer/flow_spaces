@@ -29,7 +29,6 @@
   "importFromFolder": "Import Folder",
   "importFromZip": "Import ZIP",
   "importFromGit": "Import from Git",
-  "importFromGit": "Import from Git",
   "filterGroups": "Groups",
   "filterNoGroup": "No Group",
   "toggleAll": "Toggle All",

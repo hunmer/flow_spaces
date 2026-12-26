@@ -31,6 +31,7 @@ test('buildChatRuntimePrompt injects bound workflow context', () => {
   assert.match(prompt, /Bound workflows: workflow-1/);
   assert.match(prompt, /Bound workflow plugin tools: plugin-a:tool-b/);
   assert.match(prompt, /execute_bound_workflow_plugin_tool/);
+  assert.doesNotMatch(prompt, /mcp__flow-spaces__|get_bound_workflow_plugin_tool|list_workflows/);
 });
 
 test('buildChatRuntimePrompt does not advertise MCP servers or skills for chat', () => {

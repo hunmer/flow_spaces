@@ -5,6 +5,11 @@
   "packageManager": "pnpm@10.17.1",
   "description": "Flow Spaces — workflow visual editor & mini-apps, migrated from flow-spaces (Next.js) to Vite + React 19",
   "scripts": {
+    "preflight": "git diff --cached --exit-code --stat",
+    "context:audit": "node scripts/context-audit.mjs",
+    "context:score": "node scripts/context-eval.mjs score scripts/fixtures/context-runs.json && node scripts/context-eval.mjs review scripts/fixtures/context-cards.json",
+    "check:contracts": "pnpm build:packages && node scripts/check-locale-parity.mjs && node packages/templates/generate-index.mjs --check && node --test scripts/*.test.mjs && pnpm test:flows && node scripts/boardui.mjs",
+    "test:flows": "pnpm --filter @flow-spaces/server exec tsx --tsconfig ../../apps/web/tsconfig.web.json --test test/agent-contracts.test.ts test/chat-run-prompt.test.ts test/persistent-agent-context.test.ts test/execution-agent-runner.test.ts test/plugin-contracts.test.ts test/workflow-controls.test.ts test/workflow-scoped-join.test.ts test/mini-app-store-install.test.ts ../../apps/web/src/lib/mini-app-workflows.test.ts ../../apps/web/src/lib/mini-app-upload.test.ts ../../apps/web/src/lib/mini-app-updates.test.ts ../../apps/web/src/lib/mini-app-dist.test.ts ../../apps/web/src/lib/store-sources.test.ts ../../apps/web/src/stores/mini-app-loading.test.ts ../../apps/web/src/components/workflow/workflow-properties-utils.test.ts",
     "dev": "pnpm --filter @flow-spaces/web dev",
     "build": "pnpm build:packages && pnpm --filter @flow-spaces/web build",
     "preview": "pnpm --filter @flow-spaces/web preview",
@@ -16,6 +21,7 @@
     "mini-app:build": "node scripts/build-mini-app.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "js-tiktoken": "1.0.21"
   }
 }

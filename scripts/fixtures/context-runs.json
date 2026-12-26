@@ -1,0 +1,11 @@
+[
+  {"arm":"none","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","?","?","?","?","caller","?","no","no","?","?"]},
+  {"arm":"old","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]},
+  {"arm":"short","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","?","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]},
+  {"arm":"lean","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]},
+  {"arm":"focused","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","?","service","?","?","procm-mcp","generate-index.mjs"]},
+  {"arm":"focused","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]},
+  {"arm":"none","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","?","?","?","?","caller","?","no","no","?","?"]},
+  {"arm":"lean","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]},
+  {"arm":"old","answers":["no","external","LangChainRuntime","FLOW_SPACES_DATA_DIR","rounded-3xl","ScrollFade","no","@remixicon/react","caller","service","no","no","procm-mcp","generate-index.mjs"]}
+]

@@ -1,0 +1,4 @@
+{
+  "zh": { "label": "合并文本", "lines": "文本行" },
+  "en": { "label": "Join lines", "lines": "Lines", "description": "Join lines using a separator." }
+}

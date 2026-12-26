@@ -1,104 +1,14 @@
-# Workflow 节点输出字段类型
+# 输出字段
 
-节点输出字段（`OutputField`）通过 `type` 声明值的类型，决定了工作流编辑器中的展示方式和节点执行后的渲染行为。
+[OUTPUT_FIELD_TYPES](../../packages/shared/src/types/workflow.ts) 同时定义 `OutputField.type` 和[编辑器选项](../../apps/web/src/components/workflow/workflow-properties-utils.ts)。[测试](../../scripts/workflow-contracts.test.mjs)逐项检查列表解析与变量表达式保留。
 
-## 类型一览
-
-| 类型 | 分类 | 值格式 | 说明 |
-|------|------|--------|------|
-| `string` | 标量 | 字符串 | 普通文本输出 |
-| `number` | 标量 | 数字 | 数值输出 |
-| `boolean` | 标量 | `true` / `false` | 布尔输出 |
-| `object` | 标量 | JSON 对象 | 嵌套结构，通过 `children` 定义子字段 |
-| `file` | 标量 | 文件路径字符串 | 文件引用 |
-| `image` | 媒体 | URL 字符串 | 图片资源，节点执行后展示缩略图预览 |
-| `audio` | 媒体 | URL 字符串 | 音频资源，节点执行后展示音频图标 |
-| `video` | 媒体 | URL 字符串 | 视频资源，节点执行后展示视频图标 |
-| `any` | 标量 | 任意 | 不确定类型 |
-| `select` | 标量 | 字符串 | 枚举选择，通过 `options` 提供候选项 |
-| `string[]` | 数组 | 字符串数组 | 文本列表 |
-| `number[]` | 数组 | 数字数组 | 数值列表 |
-| `file[]` | 数组 | 文件路径数组 | 文件列表 |
-| `image[]` | 数组 | URL 数组 | 图片列表，节点执行后展示所有缩略图 |
-| `audio[]` | 数组 | URL 数组 | 音频列表 |
-| `video[]` | 数组 | URL 数组 | 视频列表 |
-| `array` | 数组 | 任意数组 | 通用数组，配合 `children` 定义元素子字段 |
-| `any[]` | 数组 | 任意数组 | 不确定类型的列表 |
-
-以上为 `OutputField.type` 全集（`packages/shared/src/types/workflow.ts`）。
-
-## 媒体类型行为
-
-当节点定义了 `image`、`audio`、`video` 或 `image[]` 类型的输出字段时：
-
-1. **编辑阶段**：属性面板中按对应类型渲染输入控件
-2. **执行完毕后**：节点底部自动展示媒体预览条
-   - `image` / `image[]` — 显示缩略图
-   - `audio` — 显示音符图标
-   - `video` — 显示播放图标
-3. **点击预览**：通过 lightGallery 弹窗查看/播放媒体资源
-
-### 递归提取
-
-媒体资源支持从 `object` 类型的嵌套结构中递归提取。例如：
+`outputs` 供下游变量选择器读取，执行器或插件需返回同名字段。动态代码变更后同步更新实例的 `data.outputs`。嵌套媒体用 `children` 描述，预览器才能找到资源。
 
 ```js
-outputs: [
-  { key: 'data', type: 'object', children: [
-    { key: 'imageUrl', type: 'image' },
-    { key: 'audioUrl', type: 'audio' },
-  ] },
-]
+const outputs = [{ key: 'data', type: 'object', children: [
+  { key: 'images', type: 'image[]' },
+  { key: 'audioUrl', type: 'audio' },
+] }]
+// 对应的执行结果
+const result = { data: { images: ['https://example.com/a.png'], audioUrl: 'https://example.com/a.mp3' } }
 ```
-
-节点执行后会自动从 `output.data.imageUrl` 和 `output.data.audioUrl` 提取媒体 URL。
-
-## 插件中的使用
-
-在插件的 `outputs` 数组中指定字段类型：
-
-```js
-outputs: [
-  { key: 'success', type: 'boolean' },
-  { key: 'message', type: 'string' },
-  { key: 'data', type: 'object', children: [
-    { key: 'imageUrl', type: 'image' },    // 单张图片
-    { key: 'images', type: 'image[]' },     // 多张图片
-    { key: 'audioUrl', type: 'audio' },     // 音频 URL
-    { key: 'videoUrl', type: 'video' },     // 视频 URL
-  ] },
-]
-```
-
-`run` 函数返回值中的对应字段填写实际 URL 即可：
-
-```js
-return {
-  success: true,
-  message: '生成完成',
-  data: {
-    imageUrl: 'https://example.com/image.png',
-    images: ['https://example.com/1.png', 'https://example.com/2.png'],
-    audioUrl: 'https://example.com/audio.mp3',
-    videoUrl: 'https://example.com/video.mp4',
-  },
-}
-```
-
-## 类型定义位置
-
-- TypeScript 类型：`packages/shared/src/types/workflow.ts` — `OutputField.type`
-- 前端字段列表：`apps/web/src/components/workflow/workflow-properties-utils.ts` — `FIELD_TYPES`
-- 辅助函数：
-  - `isArrayOutputFieldType(type)` — 判断是否为数组类型
-  - `isFileOutputFieldType(type)` — 判断是否为文件类型
-  - `isMediaOutputFieldType(type)` — 判断是否为媒体类型
-
-## 媒体预览组件
-
-- 组件文件：`apps/web/src/components/ui/media-gallery.tsx`
-- 依赖：`lightgallery@2.9.x` + plugins（zoom、video、thumbnail）
-- 导出：
-  - `MediaGallery` — 声明式组件
-  - `openMediaGallery(items, startIndex)` — 命令式弹窗
-  - `NodeMediaPreview` — 节点底部缩略图条

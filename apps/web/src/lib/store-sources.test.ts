@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fetchStoreIndex, resolveStoreUrl } from './agent-store';
+import { defaultStoreSources, getEffectiveStoreSources, matchStoreCategory, updateStoreSourcesCache } from './store-sources';
 
 /**
  * 商店源路由 / 索引故障转移测试（lib/store-sources.ts + lib/agent-store.ts）。
@@ -9,22 +11,15 @@ import assert from 'node:assert/strict';
  * updateStoreSourcesCache 直接写入（设置面板保存后同款入口）。
  */
 
-// ---- 测试环境桩（导入目标模块前定义即可，守卫均为调用时判断） ----
+// server.ts 在导入时根据 window 选择 Vite 分支，Node 下只在调用时模拟浏览器。
 const localStorageStub = {
   getItem: (_key: string) => null,
   setItem: (_key: string, _value: string) => {},
   removeItem: (_key: string) => {},
 };
 (globalThis as Record<string, unknown>).window = { location: { hostname: '127.0.0.1' } };
-(globalThis as Record<string, unknown>).localStorage = localStorageStub;
-
-const { fetchStoreIndex, resolveStoreUrl } = await import('./agent-store');
-const {
-  defaultStoreSources,
-  getEffectiveStoreSources,
-  matchStoreCategory,
-  updateStoreSourcesCache,
-} = await import('./store-sources');
+const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorageStub });
 
 const originalFetch = globalThis.fetch;
 const calls: string[] = [];
@@ -40,7 +35,8 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 test.after(() => {
   globalThis.fetch = originalFetch;
   delete (globalThis as Record<string, unknown>).window;
-  delete (globalThis as Record<string, unknown>).localStorage;
+  if (storage) Object.defineProperty(globalThis, 'localStorage', storage);
+  else delete (globalThis as Record<string, unknown>).localStorage;
 });
 
 test('默认源：每类两个地址（GitHub + 本地镜像端口）', () => {

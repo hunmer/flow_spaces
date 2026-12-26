@@ -1,4 +1,4 @@
-import { BUILT_IN_AGENT_TOOLS, type WorkflowNode, type ExecutionLogEntry, type AgentSession, type AgentUsageSessionToolCall } from '@flow-spaces/shared';
+import type { WorkflowNode, ExecutionLogEntry, AgentSession, AgentUsageSessionToolCall } from '@flow-spaces/shared';
 import type { AgentRuntimeConfig } from '../adapters/agent-runtime-types.js';
 import { listProviders } from '../storage/llm-store.js';
 import { getThinkingRuntimeConfig } from './llm-model-config.js';
@@ -123,10 +123,6 @@ async function executeAgentWithRuntime(
   const mcpServers = agentService.getMcpServers(preset.mcps);
   const skills = agentService.getAvailableSkillNames(configDir, preset.skills);
   const tools = Array.isArray(preset.tools) ? [...preset.tools] : undefined;
-  const enabledToolNames = new Set(tools ?? []);
-  const builtInTools = BUILT_IN_AGENT_TOOLS
-    .filter((tool) => enabledToolNames.has(tool.name))
-    .map((tool) => ({ name: tool.name, description: tool.description }));
   const functionTools = [
     ...createAgentFunctionTools(workspaceId, tools),
     ...createWorkspaceFileFunctionTools(workspaceId, tools, () => workspace ?? null),
@@ -149,7 +145,7 @@ async function executeAgentWithRuntime(
       boundDirs: workspace?.boundDirs ?? [],
       workingDir,
       excludeNativeClaudeMd: false,
-      builtInTools,
+      builtInTools: functionTools,
       boundWorkflowIds: preset.boundWorkflowIds,
       boundWorkflowPluginTools: preset.boundWorkflowPluginTools,
     }),

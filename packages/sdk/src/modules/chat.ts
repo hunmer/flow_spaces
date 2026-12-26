@@ -1,4 +1,5 @@
 import type { BuiltInAgentToolName, WorkflowAgentTimelineItem, WorkflowAgentToolCall } from '@flow-spaces/shared';
+import type { HttpClient } from '../client';
 
 export interface ChatAgent {
   id: string;
@@ -76,7 +77,7 @@ export interface ChatSession {
   updatedAt: string;
 }
 
-export function createChatApi(http: { get: Function; post: Function; put: Function; patch: Function; delete: Function }) {
+export function createChatApi(http: Pick<HttpClient, 'get' | 'post' | 'put' | 'patch' | 'delete'>) {
   return {
     listAgents: (): Promise<ChatAgent[]> =>
       http.get('/api/chat/agents'),
@@ -93,7 +94,7 @@ export function createChatApi(http: { get: Function; post: Function; put: Functi
     listMessages: (agentId: string, limit?: number, before?: string): Promise<ChatMessage[]> => {
       const params: string[] = [];
       if (limit) params.push(`limit=${limit}`);
-      if (before) params.push(`before=${before}`);
+      if (before) params.push(`before=${encodeURIComponent(before)}`);
       const qs = params.length ? `?${params.join('&')}` : '';
       return http.get(`/api/chat/agents/${agentId}/messages${qs}`);
     },

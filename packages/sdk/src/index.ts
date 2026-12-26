@@ -100,7 +100,7 @@ export interface SDK {
  *
  * @param config.baseUrl - 服务器基础 URL
  * @param config.getToken - Token 获取函数（延迟求值）
- * @param config.onUnauthorized - 401/403 回调
+ * @param config.onUnauthorized - 401 回调
  * @param config.debug - 是否启用调试日志
  */
 export function createSDK(config: SDKConfig): SDK {

@@ -1,11 +1,9 @@
 {
   "project": "flow-spaces",
-  "description": "flow-spaces 功能依赖图谱：功能 → 文件映射、行数排行、覆盖率报告",
-  "generated": "2026-11-27",
-  "head_commit": "bc2bed5",
+  "description": "flow-spaces 功能 → 文件映射、行数排行、覆盖率报告",
   "legend": {
-    "types": "ts/tsx/js/jsx/mjs=代码 sh/py=脚本 md=文档 config=配置 data=资源(含svg/图片/二进制) css/html=样式页面 dir=目录",
-    "note": "一个文件可归属多个功能（shared）；tests 挂在被测功能的 tests[] 下"
+    "types": "ts/tsx/js/jsx/mjs=代码 sh/py=脚本 md=文档 config=配置 data=资源 css/html=样式页面",
+    "note": "每个文件只归属一个功能，测试列入 tests。"
   },
   "tree": [
     {
@@ -16,12 +14,12 @@
         {
           "id": "web.entry",
           "name": "入口与路由",
-          "desc": "main.tsx SPA 入口、react-router 路由表、Vite 配置（18 文件 / 1,574 行）",
+          "desc": "main.tsx SPA 入口、react-router 路由表、Vite 配置（22 文件 / 1,685 行）",
           "files": [
             {
               "path": "apps/web/AGENTS.md",
               "type": "md",
-              "lines": 45
+              "lines": 8
             },
             {
               "path": "apps/web/boardui.json",
@@ -31,12 +29,22 @@
             {
               "path": "apps/web/index.html",
               "type": "html",
-              "lines": 17
+              "lines": 20
+            },
+            {
+              "path": "apps/web/inspector-babel-plugin.ts",
+              "type": "ts",
+              "lines": 22
             },
             {
               "path": "apps/web/package.json",
               "type": "config",
-              "lines": 126
+              "lines": 117
+            },
+            {
+              "path": "apps/web/src/app/account-page.tsx",
+              "type": "tsx",
+              "lines": 65
             },
             {
               "path": "apps/web/src/app/login/login-rings.module.css",
@@ -52,7 +60,7 @@
             {
               "path": "apps/web/src/app/mini-apps-preview/[id]/preview-page-client.tsx",
               "type": "tsx",
-              "lines": 203
+              "lines": 267
             },
             {
               "path": "apps/web/src/app/mini-apps/[id]/mini-app-editor-page-client.tsx",
@@ -66,9 +74,14 @@
               "role": "SPA 补充页面（非业务组件，属 Vite 适配层）："
             },
             {
+              "path": "apps/web/src/app/public-share.tsx",
+              "type": "tsx",
+              "lines": 55
+            },
+            {
               "path": "apps/web/src/app/router.tsx",
               "type": "tsx",
-              "lines": 64,
+              "lines": 95,
               "role": "Vite/SPA 路由表（复刻 Next.js App Router 中被排除的 7 个 page.tsx 壳）。"
             },
             {
@@ -84,7 +97,7 @@
             {
               "path": "apps/web/src/main.tsx",
               "type": "tsx",
-              "lines": 72,
+              "lines": 84,
               "role": "SPA 入口（对齐原仓库 packages/web/src/app/layout.tsx 的 Provider 树）。"
             },
             {
@@ -106,20 +119,27 @@
             {
               "path": "apps/web/tsconfig.web.json",
               "type": "config",
-              "lines": 30
+              "lines": 32
             },
             {
               "path": "apps/web/vite.config.ts",
               "type": "ts",
-              "lines": 235
+              "lines": 73
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "apps/web/inspector-babel-plugin.test.mjs",
+              "type": "mjs",
+              "lines": 65,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "web.workflow",
           "name": "工作流编辑器",
-          "desc": "126 文件：xyflow 画布、节点视图、自动布局、执行态（165 文件 / 38,559 行）",
+          "desc": "xyflow 画布、节点视图、自动布局、执行态（178 文件 / 37,691 行）",
           "files": [
             {
               "path": "apps/web/src/components/workflow/display-node-views/code-render-view.tsx",
@@ -194,12 +214,12 @@
             {
               "path": "apps/web/src/components/workflow/plugin-detail-dialog.tsx",
               "type": "tsx",
-              "lines": 232
+              "lines": 242
             },
             {
               "path": "apps/web/src/components/workflow/plugin-tool-dialog.tsx",
               "type": "tsx",
-              "lines": 285
+              "lines": 307
             },
             {
               "path": "apps/web/src/components/workflow/plugin-tools-panel.tsx",
@@ -229,7 +249,7 @@
             {
               "path": "apps/web/src/components/workflow/use-workflow-canvas-data.ts",
               "type": "ts",
-              "lines": 509
+              "lines": 473
             },
             {
               "path": "apps/web/src/components/workflow/use-workflow-canvas-debug.ts",
@@ -249,7 +269,7 @@
             {
               "path": "apps/web/src/components/workflow/use-workflow-edge-operations.ts",
               "type": "ts",
-              "lines": 1078
+              "lines": 1044
             },
             {
               "path": "apps/web/src/components/workflow/use-workflow-editor-agent-chat.ts",
@@ -339,7 +359,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-style-panel.tsx",
               "type": "tsx",
-              "lines": 314
+              "lines": 288
             },
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-theme.ts",
@@ -349,27 +369,28 @@
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-toolbar.tsx",
               "type": "tsx",
-              "lines": 284
+              "lines": 266
             },
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-types.ts",
               "type": "ts",
-              "lines": 34
+              "lines": 29
             },
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-update-batch.ts",
               "type": "ts",
-              "lines": 81
+              "lines": 36,
+              "role": "同一帧内每个节点只保留最后一次更新，避免逐节点通知整个画布。"
             },
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-utils.ts",
               "type": "ts",
-              "lines": 683
+              "lines": 676
             },
             {
               "path": "apps/web/src/components/workflow/workflow-canvas.tsx",
               "type": "tsx",
-              "lines": 1655
+              "lines": 1587
             },
             {
               "path": "apps/web/src/components/workflow/workflow-code-fullscreen-dialog.tsx",
@@ -394,7 +415,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-edge.tsx",
               "type": "tsx",
-              "lines": 400
+              "lines": 401
             },
             {
               "path": "apps/web/src/components/workflow/workflow-editor-agent-utils.ts",
@@ -419,7 +440,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-editor.tsx",
               "type": "tsx",
-              "lines": 1872
+              "lines": 1855
             },
             {
               "path": "apps/web/src/components/workflow/workflow-embedded-editor.tsx",
@@ -429,7 +450,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-execution-bar.tsx",
               "type": "tsx",
-              "lines": 453
+              "lines": 446
             },
             {
               "path": "apps/web/src/components/workflow/workflow-execution-input-dialog.tsx",
@@ -449,7 +470,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-field-handles.ts",
               "type": "ts",
-              "lines": 40
+              "lines": 47
             },
             {
               "path": "apps/web/src/components/workflow/workflow-fields-agent.tsx",
@@ -529,7 +550,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-list-dialog.tsx",
               "type": "tsx",
-              "lines": 212
+              "lines": 213
             },
             {
               "path": "apps/web/src/components/workflow/workflow-logs-collapsed-context.ts",
@@ -544,7 +565,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-node-body.tsx",
               "type": "tsx",
-              "lines": 519
+              "lines": 515
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node-context-menu.tsx",
@@ -554,7 +575,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-node-execution-log.tsx",
               "type": "tsx",
-              "lines": 566
+              "lines": 565
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node-execution-result.tsx",
@@ -587,11 +608,6 @@
               "lines": 29
             },
             {
-              "path": "apps/web/src/components/workflow/workflow-node-property-mode.tsx",
-              "type": "tsx",
-              "lines": 656
-            },
-            {
               "path": "apps/web/src/components/workflow/workflow-node-select-dialog.tsx",
               "type": "tsx",
               "lines": 214
@@ -599,12 +615,12 @@
             {
               "path": "apps/web/src/components/workflow/workflow-node-sidebar.tsx",
               "type": "tsx",
-              "lines": 335
+              "lines": 337
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node-size.ts",
               "type": "ts",
-              "lines": 133
+              "lines": 116
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node-toolbar.tsx",
@@ -614,17 +630,17 @@
             {
               "path": "apps/web/src/components/workflow/workflow-node-types.ts",
               "type": "ts",
-              "lines": 100
+              "lines": 92
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node-utils.ts",
               "type": "ts",
-              "lines": 84
+              "lines": 67
             },
             {
               "path": "apps/web/src/components/workflow/workflow-node.tsx",
               "type": "tsx",
-              "lines": 1071
+              "lines": 861
             },
             {
               "path": "apps/web/src/components/workflow/workflow-operation-history.tsx",
@@ -649,7 +665,12 @@
             {
               "path": "apps/web/src/components/workflow/workflow-plugins-dialog.tsx",
               "type": "tsx",
-              "lines": 635
+              "lines": 774
+            },
+            {
+              "path": "apps/web/src/components/workflow/workflow-plugins-page.tsx",
+              "type": "tsx",
+              "lines": 21
             },
             {
               "path": "apps/web/src/components/workflow/workflow-properties-fields.tsx",
@@ -694,7 +715,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-properties-utils.ts",
               "type": "ts",
-              "lines": 171
+              "lines": 152
             },
             {
               "path": "apps/web/src/components/workflow/workflow-reference-edges.ts",
@@ -764,27 +785,27 @@
             {
               "path": "apps/web/src/components/workflows/workflow-card.tsx",
               "type": "tsx",
-              "lines": 183
+              "lines": 191
             },
             {
               "path": "apps/web/src/components/workflows/workflow-filters.tsx",
               "type": "tsx",
-              "lines": 362
+              "lines": 370
             },
             {
               "path": "apps/web/src/components/workflows/workflow-template-card.tsx",
               "type": "tsx",
-              "lines": 77
+              "lines": 78
             },
             {
               "path": "apps/web/src/components/workflows/workflow-templates.ts",
               "type": "ts",
-              "lines": 20
+              "lines": 21
             },
             {
               "path": "apps/web/src/components/workflows/workflows-page.tsx",
               "type": "tsx",
-              "lines": 511
+              "lines": 463
             },
             {
               "path": "apps/web/src/lib/workflow-api.ts",
@@ -885,6 +906,11 @@
               "lines": 78
             },
             {
+              "path": "apps/web/src/lib/workflow-template-install.ts",
+              "type": "ts",
+              "lines": 102
+            },
+            {
               "path": "apps/web/src/stores/workflow-editor/crud.ts",
               "type": "ts",
               "lines": 126
@@ -972,7 +998,13 @@
             {
               "path": "apps/web/src/components/workflow/workflow-canvas-update-batch.test.ts",
               "type": "ts",
-              "lines": 156,
+              "lines": 109,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/components/workflow/workflow-field-handles.test.ts",
+              "type": "ts",
+              "lines": 17,
               "note": "自动化测试"
             },
             {
@@ -990,7 +1022,7 @@
             {
               "path": "apps/web/src/components/workflow/workflow-node-size.test.ts",
               "type": "ts",
-              "lines": 28,
+              "lines": 27,
               "note": "自动化测试"
             },
             {
@@ -1010,13 +1042,19 @@
               "type": "ts",
               "lines": 32,
               "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/workflow-template-install.test.ts",
+              "type": "ts",
+              "lines": 83,
+              "note": "自动化测试"
             }
           ]
         },
         {
           "id": "web.mini-apps",
           "name": "Mini App 页面",
-          "desc": "列表/编辑器/预览页与工作流配置（27 文件 / 7,249 行）",
+          "desc": "列表/编辑器/预览页与工作流配置（38 文件 / 8,641 行）",
           "files": [
             {
               "path": "apps/web/src/components/mini-apps/mini-app-agent-adapter.ts",
@@ -1029,9 +1067,14 @@
               "lines": 139
             },
             {
+              "path": "apps/web/src/components/mini-apps/mini-app-dependency-guard.tsx",
+              "type": "tsx",
+              "lines": 202
+            },
+            {
               "path": "apps/web/src/components/mini-apps/mini-app-editor.tsx",
               "type": "tsx",
-              "lines": 264
+              "lines": 300
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-app-host-slots.ts",
@@ -1041,12 +1084,12 @@
             {
               "path": "apps/web/src/components/mini-apps/mini-app-preview/agent-chat-ui.tsx",
               "type": "tsx",
-              "lines": 537
+              "lines": 534
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-app-preview/agent-chat-utils.ts",
               "type": "ts",
-              "lines": 101
+              "lines": 98
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-app-preview/device-frame.tsx",
@@ -1056,7 +1099,7 @@
             {
               "path": "apps/web/src/components/mini-apps/mini-app-preview/index.tsx",
               "type": "tsx",
-              "lines": 621
+              "lines": 646
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-app-preview/info-dialog.tsx",
@@ -1071,7 +1114,7 @@
             {
               "path": "apps/web/src/components/mini-apps/mini-app-renderer.tsx",
               "type": "tsx",
-              "lines": 321,
+              "lines": 352,
               "role": "eslint-disable @typescript-eslint/no-explicit-any"
             },
             {
@@ -1097,7 +1140,7 @@
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-card.tsx",
               "type": "tsx",
-              "lines": 213
+              "lines": 252
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-create-dialog.tsx",
@@ -1107,12 +1150,17 @@
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-edit-dialog.tsx",
               "type": "tsx",
-              "lines": 250
+              "lines": 249
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-filters.tsx",
               "type": "tsx",
-              "lines": 291
+              "lines": 296
+            },
+            {
+              "path": "apps/web/src/components/mini-apps/mini-apps-github-import-dialog.tsx",
+              "type": "tsx",
+              "lines": 143
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-list-dialog.tsx",
@@ -1120,30 +1168,35 @@
               "lines": 160
             },
             {
+              "path": "apps/web/src/components/mini-apps/mini-apps-local-import-dialog.tsx",
+              "type": "tsx",
+              "lines": 63
+            },
+            {
               "path": "apps/web/src/components/mini-apps/mini-apps-page.tsx",
               "type": "tsx",
-              "lines": 436
+              "lines": 677
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-store-card.tsx",
               "type": "tsx",
-              "lines": 117
+              "lines": 102
             },
             {
               "path": "apps/web/src/components/mini-apps/mini-apps-store-detail.tsx",
               "type": "tsx",
-              "lines": 112
+              "lines": 218
             },
             {
               "path": "apps/web/src/components/mini-apps/react-renderer.tsx",
               "type": "tsx",
-              "lines": 448,
+              "lines": 463,
               "role": "eslint-disable @typescript-eslint/no-explicit-any"
             },
             {
               "path": "apps/web/src/components/mini-apps/use-mini-app-host-api.tsx",
               "type": "tsx",
-              "lines": 1257
+              "lines": 1306
             },
             {
               "path": "apps/web/src/lib/layout-templates.ts",
@@ -1162,13 +1215,55 @@
               "type": "ts",
               "lines": 21,
               "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-dist.test.ts",
+              "type": "ts",
+              "lines": 83,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-html-inspector.test.ts",
+              "type": "ts",
+              "lines": 21,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-inspector.test.ts",
+              "type": "ts",
+              "lines": 42,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-store-index.test.ts",
+              "type": "ts",
+              "lines": 110,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-updates.test.ts",
+              "type": "ts",
+              "lines": 107,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-upload.test.ts",
+              "type": "ts",
+              "lines": 41,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-workflows.test.ts",
+              "type": "ts",
+              "lines": 55,
+              "note": "自动化测试"
             }
           ]
         },
         {
           "id": "web.chat",
           "name": "聊天与输入",
-          "desc": "chat 会话流、composer 输入区、消息渲染（39 文件 / 8,612 行）",
+          "desc": "chat 会话流、composer 输入区、消息渲染（39 文件 / 8,600 行）",
           "files": [
             {
               "path": "apps/web/src/components/chat/add-chat-agent-dialog.tsx",
@@ -1248,7 +1343,7 @@
             {
               "path": "apps/web/src/components/chat/chat-panel.tsx",
               "type": "tsx",
-              "lines": 685
+              "lines": 682
             },
             {
               "path": "apps/web/src/components/chat/chat-tool-timeline.tsx",
@@ -1303,7 +1398,7 @@
             {
               "path": "apps/web/src/components/chat/message-item.tsx",
               "type": "tsx",
-              "lines": 322
+              "lines": 313
             },
             {
               "path": "apps/web/src/components/chat/message-navigator.tsx",
@@ -1371,113 +1466,12 @@
         {
           "id": "web.boardui",
           "name": "BoardUI 组件库",
-          "desc": "base/application/foundations/reui 源码级组件（135 文件 / 28,004 行）",
+          "desc": "base/application/foundations/reui 源码级组件（71 文件 / 15,478 行）",
           "files": [
-            {
-              "path": "apps/web/src/components/application/agent-chat/agent-chat-actions.tsx",
-              "type": "tsx",
-              "lines": 138
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/agent-chat-history.tsx",
-              "type": "tsx",
-              "lines": 543
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/agent-chat-message.tsx",
-              "type": "tsx",
-              "lines": 221
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/agent-chat.tsx",
-              "type": "tsx",
-              "lines": 657
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/agent-composer.tsx",
-              "type": "tsx",
-              "lines": 192
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/demo-answers.ts",
-              "type": "ts",
-              "lines": 45,
-              "role": "What the chat says when there is no model behind it."
-            },
-            {
-              "path": "apps/web/src/components/application/agent-chat/demo-transport.ts",
-              "type": "ts",
-              "lines": 92
-            },
-            {
-              "path": "apps/web/src/components/application/agent-thinking/agent-thinking.tsx",
-              "type": "tsx",
-              "lines": 277
-            },
-            {
-              "path": "apps/web/src/components/application/app-shell/app-shell.tsx",
-              "type": "tsx",
-              "lines": 197
-            },
-            {
-              "path": "apps/web/src/components/application/app-shell/components-catalog.tsx",
-              "type": "tsx",
-              "lines": 244
-            },
-            {
-              "path": "apps/web/src/components/application/app-shell/notification-bell.tsx",
-              "type": "tsx",
-              "lines": 65
-            },
-            {
-              "path": "apps/web/src/components/application/app-shell/pro-offer-card.tsx",
-              "type": "tsx",
-              "lines": 73
-            },
-            {
-              "path": "apps/web/src/components/application/app-shell/starter-notifications.ts",
-              "type": "ts",
-              "lines": 65
-            },
-            {
-              "path": "apps/web/src/components/application/auth/auth-card.tsx",
-              "type": "tsx",
-              "lines": 389
-            },
-            {
-              "path": "apps/web/src/components/application/auth/auth-media-carousel.tsx",
-              "type": "tsx",
-              "lines": 193
-            },
-            {
-              "path": "apps/web/src/components/application/composer-loader/composer-loader.tsx",
-              "type": "tsx",
-              "lines": 255
-            },
             {
               "path": "apps/web/src/components/application/dashboard/dashboard-sidebar.tsx",
               "type": "tsx",
-              "lines": 612
-            },
-            {
-              "path": "apps/web/src/components/application/dashboard/dashboard-team-menu.tsx",
-              "type": "tsx",
-              "lines": 267
-            },
-            {
-              "path": "apps/web/src/components/application/dashboard/dashboard-user-menu.tsx",
-              "type": "tsx",
-              "lines": 202
-            },
-            {
-              "path": "apps/web/src/components/application/dashboard/orders-chart-card.tsx",
-              "type": "tsx",
-              "lines": 188
-            },
-            {
-              "path": "apps/web/src/components/application/dashboard/revenue-chart-card.tsx",
-              "type": "tsx",
-              "lines": 226
+              "lines": 308
             },
             {
               "path": "apps/web/src/components/application/dashboard/stat-cards.tsx",
@@ -1485,239 +1479,14 @@
               "lines": 283
             },
             {
-              "path": "apps/web/src/components/application/data-grid/data-grid-utils.ts",
-              "type": "ts",
-              "lines": 69,
-              "role": "Private data helpers bundled with the Data Grid registry item."
-            },
-            {
-              "path": "apps/web/src/components/application/data-grid/data-grid.tsx",
+              "path": "apps/web/src/components/application/dashboard/usage-period-chart-card.tsx",
               "type": "tsx",
-              "lines": 594
+              "lines": 186
             },
             {
-              "path": "apps/web/src/components/application/data-table/data-table.tsx",
+              "path": "apps/web/src/components/application/dashboard/usage-trend-chart-card.tsx",
               "type": "tsx",
-              "lines": 608
-            },
-            {
-              "path": "apps/web/src/components/application/docs/accordion-preview.tsx",
-              "type": "tsx",
-              "lines": 27
-            },
-            {
-              "path": "apps/web/src/components/application/docs/color-picker-preview.tsx",
-              "type": "tsx",
-              "lines": 19
-            },
-            {
-              "path": "apps/web/src/components/application/docs/combobox-preview.tsx",
-              "type": "tsx",
-              "lines": 43
-            },
-            {
-              "path": "apps/web/src/components/application/docs/command-palette-preview.tsx",
-              "type": "tsx",
-              "lines": 46
-            },
-            {
-              "path": "apps/web/src/components/application/docs/component-preview-hrefs.ts",
-              "type": "ts",
-              "lines": 126,
-              "role": "The entries that have a live preview on the component index."
-            },
-            {
-              "path": "apps/web/src/components/application/docs/component-previews-free.tsx",
-              "type": "tsx",
-              "lines": 1232
-            },
-            {
-              "path": "apps/web/src/components/application/docs/components-index.ts",
-              "type": "ts",
-              "lines": 154
-            },
-            {
-              "path": "apps/web/src/components/application/docs/context-menu-preview.tsx",
-              "type": "tsx",
-              "lines": 53
-            },
-            {
-              "path": "apps/web/src/components/application/docs/date-calendar-preview.tsx",
-              "type": "tsx",
-              "lines": 23
-            },
-            {
-              "path": "apps/web/src/components/application/docs/drawer-preview.tsx",
-              "type": "tsx",
-              "lines": 40
-            },
-            {
-              "path": "apps/web/src/components/application/docs/examples/data-grid-example.tsx",
-              "type": "tsx",
-              "lines": 60
-            },
-            {
-              "path": "apps/web/src/components/application/docs/free-landing-previews.tsx",
-              "type": "tsx",
-              "lines": 209
-            },
-            {
-              "path": "apps/web/src/components/application/docs/meter-preview.tsx",
-              "type": "tsx",
-              "lines": 16
-            },
-            {
-              "path": "apps/web/src/components/application/docs/modal-preview.tsx",
-              "type": "tsx",
-              "lines": 28
-            },
-            {
-              "path": "apps/web/src/components/application/docs/number-field-preview.tsx",
-              "type": "tsx",
-              "lines": 50
-            },
-            {
-              "path": "apps/web/src/components/application/docs/popover-preview.tsx",
-              "type": "tsx",
-              "lines": 34
-            },
-            {
-              "path": "apps/web/src/components/application/docs/preview-images.ts",
-              "type": "ts",
-              "lines": 93,
-              "role": "Generated by scripts/capture-previews.mjs; do not edit. Slugs with a preview image under public/previews/."
-            },
-            {
-              "path": "apps/web/src/components/application/docs/progress-preview.tsx",
-              "type": "tsx",
-              "lines": 20
-            },
-            {
-              "path": "apps/web/src/components/application/docs/search-field-preview.tsx",
-              "type": "tsx",
-              "lines": 39
-            },
-            {
-              "path": "apps/web/src/components/application/docs/showcase-card.tsx",
-              "type": "tsx",
-              "lines": 171
-            },
-            {
-              "path": "apps/web/src/components/application/docs/skeleton-preview.tsx",
-              "type": "tsx",
-              "lines": 22
-            },
-            {
-              "path": "apps/web/src/components/application/docs/spinner-preview.tsx",
-              "type": "tsx",
-              "lines": 16
-            },
-            {
-              "path": "apps/web/src/components/application/docs/tag-group-preview.tsx",
-              "type": "tsx",
-              "lines": 52
-            },
-            {
-              "path": "apps/web/src/components/application/docs/time-field-preview.tsx",
-              "type": "tsx",
-              "lines": 45
-            },
-            {
-              "path": "apps/web/src/components/application/docs/toast-preview.tsx",
-              "type": "tsx",
-              "lines": 23
-            },
-            {
-              "path": "apps/web/src/components/application/docs/tree-view-preview.tsx",
-              "type": "tsx",
-              "lines": 39
-            },
-            {
-              "path": "apps/web/src/components/application/landing/hero-rays/hero-rays-config.ts",
-              "type": "ts",
-              "lines": 309
-            },
-            {
-              "path": "apps/web/src/components/application/landing/hero-rays/hero-rays-shader.ts",
-              "type": "ts",
-              "lines": 201,
-              "role": "GLSL for the hero ray field — vertical shafts of light that fade up, hold,"
-            },
-            {
-              "path": "apps/web/src/components/application/landing/hero-rays/hero-rays.tsx",
-              "type": "tsx",
-              "lines": 272
-            },
-            {
-              "path": "apps/web/src/components/application/landing/pro-logo-mark.tsx",
-              "type": "tsx",
-              "lines": 253
-            },
-            {
-              "path": "apps/web/src/components/application/landing/tuning/tuning-types.ts",
-              "type": "ts",
-              "lines": 24,
-              "role": "The tuning panel's control shapes, on their own so a config module can name"
-            },
-            {
-              "path": "apps/web/src/components/application/notification-center/notification-center-demo.tsx",
-              "type": "tsx",
-              "lines": 91
-            },
-            {
-              "path": "apps/web/src/components/application/notification-center/notification-center.tsx",
-              "type": "tsx",
-              "lines": 287
-            },
-            {
-              "path": "apps/web/src/components/application/settings/plan-art-flame.tsx",
-              "type": "tsx",
-              "lines": 335
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-general.tsx",
-              "type": "tsx",
-              "lines": 183
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-modal.tsx",
-              "type": "tsx",
-              "lines": 359
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-profile.tsx",
-              "type": "tsx",
-              "lines": 157
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-rows.tsx",
-              "type": "tsx",
-              "lines": 115
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-storage.tsx",
-              "type": "tsx",
-              "lines": 609
-            },
-            {
-              "path": "apps/web/src/components/application/settings/settings-tools.tsx",
-              "type": "tsx",
-              "lines": 371
-            },
-            {
-              "path": "apps/web/src/components/application/templates/pro-prompt-card.tsx",
-              "type": "tsx",
-              "lines": 90
-            },
-            {
-              "path": "apps/web/src/components/application/templates/pro-prompt-rays.ts",
-              "type": "ts",
-              "lines": 47
-            },
-            {
-              "path": "apps/web/src/components/application/theme/theme-toggle.tsx",
-              "type": "tsx",
-              "lines": 410
+              "lines": 172
             },
             {
               "path": "apps/web/src/components/base/accordion/accordion.tsx",
@@ -1909,7 +1678,7 @@
             {
               "path": "apps/web/src/components/base/popover/popover.tsx",
               "type": "tsx",
-              "lines": 198
+              "lines": 211
             },
             {
               "path": "apps/web/src/components/base/progress/progress.tsx",
@@ -2064,7 +1833,7 @@
         {
           "id": "web.ui",
           "name": "通用 UI",
-          "desc": "ui/common/table/viewers/decorations 组件（101 文件 / 18,632 行）",
+          "desc": "ui/common/table/viewers/decorations 组件（108 文件 / 19,206 行）",
           "files": [
             {
               "path": "apps/web/src/components/common/agent-icon.tsx",
@@ -2079,7 +1848,7 @@
             {
               "path": "apps/web/src/components/common/avatar-uploader.tsx",
               "type": "tsx",
-              "lines": 207
+              "lines": 203
             },
             {
               "path": "apps/web/src/components/common/back-button.tsx",
@@ -2103,6 +1872,11 @@
               "role": "Basic editor styles for MarkdownEditor (tiptap)"
             },
             {
+              "path": "apps/web/src/components/common/icon-picker.tsx",
+              "type": "tsx",
+              "lines": 146
+            },
+            {
               "path": "apps/web/src/components/common/member-picker.tsx",
               "type": "tsx",
               "lines": 124
@@ -2110,7 +1884,7 @@
             {
               "path": "apps/web/src/components/common/share-dialog.tsx",
               "type": "tsx",
-              "lines": 24
+              "lines": 75
             },
             {
               "path": "apps/web/src/components/common/store-tab-panel.tsx",
@@ -2120,7 +1894,7 @@
             {
               "path": "apps/web/src/components/common/tag-input.tsx",
               "type": "tsx",
-              "lines": 113
+              "lines": 110
             },
             {
               "path": "apps/web/src/components/decorations/text-shimmer.tsx",
@@ -2165,12 +1939,17 @@
             {
               "path": "apps/web/src/components/ui/autocomplete.tsx",
               "type": "tsx",
-              "lines": 700
+              "lines": 702
             },
             {
               "path": "apps/web/src/components/ui/avatar-group.tsx",
               "type": "tsx",
-              "lines": 160
+              "lines": 167
+            },
+            {
+              "path": "apps/web/src/components/ui/avatar.tsx",
+              "type": "tsx",
+              "lines": 58
             },
             {
               "path": "apps/web/src/components/ui/badge.tsx",
@@ -2181,6 +1960,11 @@
               "path": "apps/web/src/components/ui/border-glide.tsx",
               "type": "tsx",
               "lines": 158
+            },
+            {
+              "path": "apps/web/src/components/ui/breadcrumb.tsx",
+              "type": "tsx",
+              "lines": 108
             },
             {
               "path": "apps/web/src/components/ui/button-group.tsx",
@@ -2255,7 +2039,12 @@
             {
               "path": "apps/web/src/components/ui/dialog.tsx",
               "type": "tsx",
-              "lines": 357
+              "lines": 359
+            },
+            {
+              "path": "apps/web/src/components/ui/drawer.tsx",
+              "type": "tsx",
+              "lines": 159
             },
             {
               "path": "apps/web/src/components/ui/dropdown-menu.tsx",
@@ -2303,9 +2092,13 @@
               "lines": 155
             },
             {
+              "path": "apps/web/src/components/ui/flow_spaces.code-workspace",
+              "type": "data"
+            },
+            {
               "path": "apps/web/src/components/ui/folder-picker.tsx",
               "type": "tsx",
-              "lines": 428
+              "lines": 467
             },
             {
               "path": "apps/web/src/components/ui/hold-toconfirm.tsx",
@@ -2315,7 +2108,7 @@
             {
               "path": "apps/web/src/components/ui/hover-card.tsx",
               "type": "tsx",
-              "lines": 124
+              "lines": 135
             },
             {
               "path": "apps/web/src/components/ui/image-cropper.tsx",
@@ -2378,11 +2171,6 @@
               "lines": 303
             },
             {
-              "path": "apps/web/src/components/ui/mermaid-preview.tsx",
-              "type": "tsx",
-              "lines": 212
-            },
-            {
               "path": "apps/web/src/components/ui/modern-loader.tsx",
               "type": "tsx",
               "lines": 232
@@ -2403,9 +2191,14 @@
               "lines": 262
             },
             {
+              "path": "apps/web/src/components/ui/pagination.tsx",
+              "type": "tsx",
+              "lines": 122
+            },
+            {
               "path": "apps/web/src/components/ui/popover.tsx",
               "type": "tsx",
-              "lines": 235
+              "lines": 238
             },
             {
               "path": "apps/web/src/components/ui/progress.tsx",
@@ -2436,6 +2229,11 @@
               "path": "apps/web/src/components/ui/select.tsx",
               "type": "tsx",
               "lines": 365
+            },
+            {
+              "path": "apps/web/src/components/ui/separator.tsx",
+              "type": "tsx",
+              "lines": 36
             },
             {
               "path": "apps/web/src/components/ui/sheet.tsx",
@@ -2573,12 +2371,19 @@
               "lines": 892
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "apps/web/src/components/ui/dropdown-menu.test.tsx",
+              "type": "tsx",
+              "lines": 49,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "web.shell",
           "name": "壳与导航",
-          "desc": "SidebarRail、首页、命令面板、设置、仪表盘（56 文件 / 12,672 行）",
+          "desc": "SidebarRail、首页、命令面板、设置、仪表盘（64 文件 / 13,452 行）",
           "files": [
             {
               "path": "apps/web/src/components/command-palette/ask-ai.ts",
@@ -2589,7 +2394,7 @@
             {
               "path": "apps/web/src/components/command-palette/command-palette.tsx",
               "type": "tsx",
-              "lines": 537
+              "lines": 521
             },
             {
               "path": "apps/web/src/components/home/home-page.tsx",
@@ -2600,12 +2405,12 @@
             {
               "path": "apps/web/src/components/home/login-form.tsx",
               "type": "tsx",
-              "lines": 130
+              "lines": 133
             },
             {
               "path": "apps/web/src/components/home/marketing-home.tsx",
               "type": "tsx",
-              "lines": 195
+              "lines": 147
             },
             {
               "path": "apps/web/src/components/home/usage-dashboard-session-dialog.tsx",
@@ -2620,12 +2425,17 @@
             {
               "path": "apps/web/src/components/home/workflow-executions-card.tsx",
               "type": "tsx",
-              "lines": 158
+              "lines": 137
             },
             {
               "path": "apps/web/src/components/layout/dev-inspector.tsx",
               "type": "tsx",
-              "lines": 138
+              "lines": 163
+            },
+            {
+              "path": "apps/web/src/components/layout/electron-titlebar.tsx",
+              "type": "tsx",
+              "lines": 178
             },
             {
               "path": "apps/web/src/components/layout/locale-provider.tsx",
@@ -2635,12 +2445,12 @@
             {
               "path": "apps/web/src/components/layout/theme-provider.tsx",
               "type": "tsx",
-              "lines": 123
+              "lines": 178
             },
             {
               "path": "apps/web/src/components/layout/viewport-insets.tsx",
               "type": "tsx",
-              "lines": 94
+              "lines": 68
             },
             {
               "path": "apps/web/src/components/metrics-dashboard/MetricsDashboard.tsx",
@@ -2661,14 +2471,49 @@
               "role": "Motion tokens — verbatim from uiarc.dev module 7770 (chunk 95714-07d7cb0e45d9a488.js)"
             },
             {
+              "path": "apps/web/src/components/settings/about-panel.tsx",
+              "type": "tsx",
+              "lines": 69
+            },
+            {
+              "path": "apps/web/src/components/settings/account-panel.tsx",
+              "type": "tsx",
+              "lines": 152
+            },
+            {
+              "path": "apps/web/src/components/settings/appearance-panel.tsx",
+              "type": "tsx",
+              "lines": 278
+            },
+            {
+              "path": "apps/web/src/components/settings/general-panel.tsx",
+              "type": "tsx",
+              "lines": 56
+            },
+            {
               "path": "apps/web/src/components/settings/model-settings-panel.tsx",
               "type": "tsx",
               "lines": 264
             },
             {
+              "path": "apps/web/src/components/settings/option-card.tsx",
+              "type": "tsx",
+              "lines": 70
+            },
+            {
+              "path": "apps/web/src/components/settings/plugin-download-settings.tsx",
+              "type": "tsx",
+              "lines": 91
+            },
+            {
               "path": "apps/web/src/components/settings/settings-dialog.tsx",
               "type": "tsx",
-              "lines": 536
+              "lines": 125
+            },
+            {
+              "path": "apps/web/src/components/settings/store-sources-panel.tsx",
+              "type": "tsx",
+              "lines": 303
             },
             {
               "path": "apps/web/src/components/sidebar-rail/Avatar.tsx",
@@ -2678,7 +2523,7 @@
             {
               "path": "apps/web/src/components/sidebar-rail/SidebarRail.tsx",
               "type": "tsx",
-              "lines": 944
+              "lines": 952
             },
             {
               "path": "apps/web/src/components/sidebar-rail/Tooltip.tsx",
@@ -2705,7 +2550,7 @@
             {
               "path": "apps/web/src/components/sidebar-rail/sidebar-rail.module.css",
               "type": "css",
-              "lines": 705,
+              "lines": 719,
               "role": "Adapted from E:\\ui-templates\\src\\uiarc\\sidebar-rail\\sidebar-rail.module.css"
             },
             {
@@ -2875,7 +2720,7 @@
         {
           "id": "web.editor",
           "name": "CodeMirror 编辑器",
-          "desc": "CodeMirror 6 组件、语言映射、模型动作（10 文件 / 3,379 行）",
+          "desc": "CodeMirror 6 组件、语言映射、模型动作（10 文件 / 3,352 行）",
           "files": [
             {
               "path": "apps/web/src/components/editor/code-editor-clipboard.ts",
@@ -2896,12 +2741,12 @@
             {
               "path": "apps/web/src/components/editor/common-code-editor.tsx",
               "type": "tsx",
-              "lines": 301
+              "lines": 293
             },
             {
               "path": "apps/web/src/components/editor/editor-panel.tsx",
               "type": "tsx",
-              "lines": 1011
+              "lines": 992
             },
             {
               "path": "apps/web/src/components/editor/file-context-menu.tsx",
@@ -2934,7 +2779,7 @@
         {
           "id": "web.git-plugins",
           "name": "Git 与插件 UI",
-          "desc": "git 面板、workflow 插件面板（4 文件 / 653 行）",
+          "desc": "git 面板、workflow 插件面板（4 文件 / 681 行）",
           "files": [
             {
               "path": "apps/web/src/components/git/diff-viewer.tsx",
@@ -2944,7 +2789,7 @@
             {
               "path": "apps/web/src/components/plugins/plugin-config-dialog.tsx",
               "type": "tsx",
-              "lines": 185
+              "lines": 186
             },
             {
               "path": "apps/web/src/components/plugins/plugin-config-loader.ts",
@@ -2954,7 +2799,7 @@
             {
               "path": "apps/web/src/components/plugins/plugin-config-scheme-control.tsx",
               "type": "tsx",
-              "lines": 149
+              "lines": 176
             }
           ],
           "tests": []
@@ -2962,7 +2807,7 @@
         {
           "id": "web.stores",
           "name": "状态管理",
-          "desc": "14 个 store：workspace/chat/agent/workflow/editor（12 文件 / 2,556 行）",
+          "desc": "工作区、聊天、工作流与编辑器状态（14 文件 / 2,649 行）",
           "files": [
             {
               "path": "apps/web/src/stores/account.ts",
@@ -2992,7 +2837,7 @@
             {
               "path": "apps/web/src/stores/editor.ts",
               "type": "ts",
-              "lines": 384
+              "lines": 382
             },
             {
               "path": "apps/web/src/stores/inspector-history.ts",
@@ -3003,6 +2848,11 @@
               "path": "apps/web/src/stores/llm.ts",
               "type": "ts",
               "lines": 100
+            },
+            {
+              "path": "apps/web/src/stores/mini-app-loading.ts",
+              "type": "ts",
+              "lines": 44
             },
             {
               "path": "apps/web/src/stores/mobile-panel.ts",
@@ -3017,7 +2867,7 @@
             {
               "path": "apps/web/src/stores/terminal.ts",
               "type": "ts",
-              "lines": 199
+              "lines": 197
             },
             {
               "path": "apps/web/src/stores/workspace.ts",
@@ -3025,12 +2875,19 @@
               "lines": 54
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "apps/web/src/stores/mini-app-loading.test.ts",
+              "type": "ts",
+              "lines": 53,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "web.lib",
           "name": "基础库",
-          "desc": "SDK 客户端、WS、主题、路由表、模型目录等 43 模块（20 文件 / 2,166 行）",
+          "desc": "SDK 客户端、WS、主题与商店工具（33 文件 / 2,776 行）",
           "files": [
             {
               "path": "apps/web/src/lib/account-api.ts",
@@ -3045,7 +2902,7 @@
             {
               "path": "apps/web/src/lib/agent-store.ts",
               "type": "ts",
-              "lines": 88
+              "lines": 131
             },
             {
               "path": "apps/web/src/lib/api-error.ts",
@@ -3054,14 +2911,19 @@
               "role": "前端 ApiError 解析辅助。不依赖 sdk 是否导出 ApiError 类型，"
             },
             {
+              "path": "apps/web/src/lib/app-info.ts",
+              "type": "ts",
+              "lines": 40
+            },
+            {
               "path": "apps/web/src/lib/auth.ts",
               "type": "ts",
-              "lines": 71
+              "lines": 70
             },
             {
               "path": "apps/web/src/lib/code-languages.ts",
               "type": "ts",
-              "lines": 255
+              "lines": 130
             },
             {
               "path": "apps/web/src/lib/converter.ts",
@@ -3069,10 +2931,55 @@
               "lines": 161
             },
             {
+              "path": "apps/web/src/lib/format.ts",
+              "type": "ts",
+              "lines": 22
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-dist.ts",
+              "type": "ts",
+              "lines": 63
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-html-inspector.ts",
+              "type": "ts",
+              "lines": 38
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-inspector.ts",
+              "type": "ts",
+              "lines": 21
+            },
+            {
               "path": "apps/web/src/lib/mini-app-preview.ts",
               "type": "ts",
               "lines": 13,
               "role": "Mini App 预览页地址。"
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-shortcut-icon.ts",
+              "type": "ts",
+              "lines": 34
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-store-index.ts",
+              "type": "ts",
+              "lines": 72
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-updates.ts",
+              "type": "ts",
+              "lines": 99
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-upload.ts",
+              "type": "ts",
+              "lines": 77
+            },
+            {
+              "path": "apps/web/src/lib/mini-app-workflows.ts",
+              "type": "ts",
+              "lines": 42
             },
             {
               "path": "apps/web/src/lib/model-catalog.ts",
@@ -3082,13 +2989,13 @@
             {
               "path": "apps/web/src/lib/native-notification.ts",
               "type": "ts",
-              "lines": 162,
+              "lines": 71,
               "role": "Native notification abstraction layer."
             },
             {
               "path": "apps/web/src/lib/navigate.ts",
               "type": "ts",
-              "lines": 78
+              "lines": 7
             },
             {
               "path": "apps/web/src/lib/provider-icon.ts",
@@ -3103,18 +3010,18 @@
             {
               "path": "apps/web/src/lib/sdk.ts",
               "type": "ts",
-              "lines": 53,
+              "lines": 52,
               "role": "SDK 初始化桥接 — 将 web 的 auth/server 配置注入 SDK"
             },
             {
               "path": "apps/web/src/lib/server.ts",
               "type": "ts",
-              "lines": 100
+              "lines": 102
             },
             {
-              "path": "apps/web/src/lib/terminal-registry.ts",
+              "path": "apps/web/src/lib/store-sources.ts",
               "type": "ts",
-              "lines": 101
+              "lines": 223
             },
             {
               "path": "apps/web/src/lib/themes.ts",
@@ -3122,9 +3029,14 @@
               "lines": 108
             },
             {
+              "path": "apps/web/src/lib/tree.ts",
+              "type": "ts",
+              "lines": 24
+            },
+            {
               "path": "apps/web/src/lib/ui-exports.ts",
               "type": "ts",
-              "lines": 151
+              "lines": 233
             },
             {
               "path": "apps/web/src/lib/utils.ts",
@@ -3139,15 +3051,15 @@
           ],
           "tests": [
             {
-              "path": "apps/web/src/components/ui/dropdown-menu.test.tsx",
-              "type": "tsx",
-              "lines": 49,
+              "path": "apps/web/src/lib/app-info.test.ts",
+              "type": "ts",
+              "lines": 23,
               "note": "自动化测试"
             },
             {
-              "path": "apps/web/src/shims/next-intl.test.ts",
+              "path": "apps/web/src/lib/store-sources.test.ts",
               "type": "ts",
-              "lines": 42,
+              "lines": 186,
               "note": "自动化测试"
             }
           ]
@@ -3155,12 +3067,17 @@
         {
           "id": "web.hooks",
           "name": "Hooks",
-          "desc": "9 个通用 hooks（9 文件 / 663 行）",
+          "desc": "通用 React Hooks（10 文件 / 794 行）",
           "files": [
             {
               "path": "apps/web/src/hooks/use-count-up.ts",
               "type": "ts",
               "lines": 34
+            },
+            {
+              "path": "apps/web/src/hooks/use-invocation-stats.ts",
+              "type": "ts",
+              "lines": 106
             },
             {
               "path": "apps/web/src/hooks/use-mobile.ts",
@@ -3175,7 +3092,7 @@
             {
               "path": "apps/web/src/hooks/use-plugin-list.ts",
               "type": "ts",
-              "lines": 94
+              "lines": 119
             },
             {
               "path": "apps/web/src/hooks/use-resolved-agent-icon.ts",
@@ -3208,7 +3125,7 @@
         {
           "id": "web.i18n",
           "name": "国际化",
-          "desc": "en/zh 双语消息（next-intl shim）（58 文件 / 7,459 行）",
+          "desc": "en/zh 双语消息（next-intl shim）（58 文件 / 7,624 行）",
           "files": [
             {
               "path": "apps/web/src/locales/en/agent.json",
@@ -3243,12 +3160,12 @@
             {
               "path": "apps/web/src/locales/en/editor.json",
               "type": "config",
-              "lines": 147
+              "lines": 129
             },
             {
               "path": "apps/web/src/locales/en/folderPicker.json",
               "type": "config",
-              "lines": 6
+              "lines": 9
             },
             {
               "path": "apps/web/src/locales/en/home.json",
@@ -3273,7 +3190,7 @@
             {
               "path": "apps/web/src/locales/en/login.json",
               "type": "config",
-              "lines": 11
+              "lines": 14
             },
             {
               "path": "apps/web/src/locales/en/mcps.json",
@@ -3283,7 +3200,7 @@
             {
               "path": "apps/web/src/locales/en/mini-apps.json",
               "type": "config",
-              "lines": 192
+              "lines": 256
             },
             {
               "path": "apps/web/src/locales/en/models.json",
@@ -3308,7 +3225,7 @@
             {
               "path": "apps/web/src/locales/en/settings.json",
               "type": "config",
-              "lines": 239
+              "lines": 275
             },
             {
               "path": "apps/web/src/locales/en/shortcuts.json",
@@ -3323,7 +3240,7 @@
             {
               "path": "apps/web/src/locales/en/skills.json",
               "type": "config",
-              "lines": 46
+              "lines": 45
             },
             {
               "path": "apps/web/src/locales/en/sqlite.json",
@@ -3343,7 +3260,7 @@
             {
               "path": "apps/web/src/locales/en/workflows.json",
               "type": "config",
-              "lines": 1476
+              "lines": 1471
             },
             {
               "path": "apps/web/src/locales/en/workspace.json",
@@ -3388,12 +3305,12 @@
             {
               "path": "apps/web/src/locales/zh/editor.json",
               "type": "config",
-              "lines": 147
+              "lines": 129
             },
             {
               "path": "apps/web/src/locales/zh/folderPicker.json",
               "type": "config",
-              "lines": 6
+              "lines": 9
             },
             {
               "path": "apps/web/src/locales/zh/home.json",
@@ -3418,7 +3335,7 @@
             {
               "path": "apps/web/src/locales/zh/login.json",
               "type": "config",
-              "lines": 11
+              "lines": 14
             },
             {
               "path": "apps/web/src/locales/zh/mcps.json",
@@ -3428,7 +3345,7 @@
             {
               "path": "apps/web/src/locales/zh/mini-apps.json",
               "type": "config",
-              "lines": 192
+              "lines": 256
             },
             {
               "path": "apps/web/src/locales/zh/models.json",
@@ -3453,7 +3370,7 @@
             {
               "path": "apps/web/src/locales/zh/settings.json",
               "type": "config",
-              "lines": 239
+              "lines": 275
             },
             {
               "path": "apps/web/src/locales/zh/shortcuts.json",
@@ -3488,7 +3405,7 @@
             {
               "path": "apps/web/src/locales/zh/workflows.json",
               "type": "config",
-              "lines": 1476
+              "lines": 1471
             },
             {
               "path": "apps/web/src/locales/zh/workspace.json",
@@ -3506,7 +3423,7 @@
         {
           "id": "web.shims",
           "name": "Next 兼容层",
-          "desc": "next/* → SPA shim（dynamic/image/navigation/next-intl）（3 文件 / 466 行）",
+          "desc": "SPA 图片、导航与国际化兼容接口（4 文件 / 508 行）",
           "files": [
             {
               "path": "apps/web/src/shims/next-intl.tsx",
@@ -3527,12 +3444,19 @@
               "role": "`next/navigation` shim（Vite + react-router-dom v7 适配层）。"
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "apps/web/src/shims/next-intl.test.ts",
+              "type": "ts",
+              "lines": 42,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "web.styles",
           "name": "样式与工具",
-          "desc": "globals.css/typography.css、cx 等工具（9 文件 / 3,574 行）",
+          "desc": "globals.css/typography.css、cx 等工具（10 文件 / 3,710 行）",
           "files": [
             {
               "path": "apps/web/src/styles/app-root.css",
@@ -3558,9 +3482,15 @@
               "role": "---------------------------------------------------------------------------"
             },
             {
+              "path": "apps/web/src/styles/electron-titlebar.css",
+              "type": "css",
+              "lines": 18,
+              "role": "Electron 自定义标题栏拖拽区（无边框窗口）。"
+            },
+            {
               "path": "apps/web/src/styles/globals.css",
               "type": "css",
-              "lines": 1144
+              "lines": 1262
             },
             {
               "path": "apps/web/src/utils/cx.ts",
@@ -3589,27 +3519,101 @@
         {
           "id": "web.electron",
           "name": "Electron 桌面",
-          "desc": "main.mjs/preload.mjs（2 文件 / 104 行）",
+          "desc": "主进程、预加载与打包配置（16 文件 / 1,156 行）",
           "files": [
+            {
+              "path": "apps/web/build/icon.icns",
+              "type": "data"
+            },
+            {
+              "path": "apps/web/build/icon.ico",
+              "type": "data"
+            },
+            {
+              "path": "apps/web/build/icon.png",
+              "type": "data"
+            },
+            {
+              "path": "apps/web/check-embedded-server.cjs",
+              "type": "js",
+              "lines": 10
+            },
+            {
+              "path": "apps/web/electron-builder.yml",
+              "type": "config",
+              "lines": 87
+            },
+            {
+              "path": "apps/web/electron/app-info.mjs",
+              "type": "mjs",
+              "lines": 25,
+              "role": "仅检查版本；不下载、不安装。打包时 updater 被单独 bundle，避免携带 web 的全部依赖。"
+            },
             {
               "path": "apps/web/electron/main.mjs",
               "type": "mjs",
-              "lines": 86,
-              "role": "Electron 主进程：开发模式下加载 Vite dev server（端口与 vite.config.ts 的 5173 对齐）。"
+              "lines": 357,
+              "role": "Electron 主进程。"
             },
             {
-              "path": "apps/web/electron/preload.mjs",
+              "path": "apps/web/electron/mini-app-shortcuts.mjs",
               "type": "mjs",
-              "lines": 18,
+              "lines": 109
+            },
+            {
+              "path": "apps/web/electron/preload.cjs",
+              "type": "js",
+              "lines": 51,
               "role": "preload：向渲染进程注入 window.electronAPI。"
+            },
+            {
+              "path": "apps/web/electron/server-ready.mjs",
+              "type": "mjs",
+              "lines": 20,
+              "role": "监听在 spawn 后立即注册，避免 Chromium 初始化期间错过就绪通知。"
+            },
+            {
+              "path": "apps/web/electron/window-loader.html",
+              "type": "html",
+              "lines": 66
+            },
+            {
+              "path": "apps/web/electron/window-loader.mjs",
+              "type": "mjs",
+              "lines": 76
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "apps/web/electron/app-info.test.mjs",
+              "type": "mjs",
+              "lines": 30,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/electron/mini-app-shortcuts.test.mjs",
+              "type": "mjs",
+              "lines": 194,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/electron/server-ready.test.mjs",
+              "type": "mjs",
+              "lines": 24,
+              "note": "自动化测试"
+            },
+            {
+              "path": "apps/web/electron/window-loader.test.mjs",
+              "type": "mjs",
+              "lines": 107,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "web.assets",
           "name": "静态资源",
-          "desc": "public/icons 1085 个图标、CodeMirror 依赖打包等（46 文件 / 1,221 行）",
+          "desc": "图标、插图与浏览器脚本（46 文件 / 1,221 行）",
           "files": [
             {
               "path": "apps/web/public/ai-chat/plugin-documents-dark.svg",
@@ -3633,93 +3637,79 @@
             },
             {
               "path": "apps/web/public/avatars/ann-press.webp",
-              "type": "data",
-              "lines": 11
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/aspen-lubin.webp",
-              "type": "data",
-              "lines": 9
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/jaydon-aminoff.webp",
-              "type": "data",
-              "lines": 10
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/john-clarkson.webp",
-              "type": "data",
-              "lines": 13
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/kianna-vaccaro.webp",
-              "type": "data",
-              "lines": 8
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/livia-saris.webp",
-              "type": "data",
-              "lines": 11
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/maria-lubin.webp",
-              "type": "data",
-              "lines": 10
+              "type": "data"
             },
             {
               "path": "apps/web/public/avatars/michael-ekstrom.webp",
-              "type": "data",
-              "lines": 5
+              "type": "data"
             },
             {
-              "path": "apps/web/public/brand/boardui_logo_circle.webp",
-              "type": "data",
-              "lines": 5
+              "path": "apps/web/public/brand/icon_dark.png",
+              "type": "data"
+            },
+            {
+              "path": "apps/web/public/brand/icon_light.png",
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/floral.webp",
-              "type": "data",
-              "lines": 1047
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/kitchen.webp",
-              "type": "data",
-              "lines": 887
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/seafood.webp",
-              "type": "data",
-              "lines": 449
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/shark-collage.webp",
-              "type": "data",
-              "lines": 1275
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/space-squid.webp",
-              "type": "data",
-              "lines": 483
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/sunrise.webp",
-              "type": "data",
-              "lines": 570
+              "type": "data"
             },
             {
               "path": "apps/web/public/carousel/vending-machine.webp",
-              "type": "data",
-              "lines": 457
+              "type": "data"
             },
             {
               "path": "apps/web/public/devices/ipad-pro-13-landscape.png",
-              "type": "data",
-              "lines": 463
+              "type": "data"
             },
             {
               "path": "apps/web/public/devices/ipad-pro-13-portrait.png",
-              "type": "data",
-              "lines": 709
+              "type": "data"
             },
             {
               "path": "apps/web/public/devices/iphone-17-pro-max.svg",
@@ -3727,9 +3717,8 @@
               "lines": 1
             },
             {
-              "path": "apps/web/public/devices/macbook-pro-16.png",
-              "type": "data",
-              "lines": 6623
+              "path": "apps/web/public/devices/macbook-pro-16.webp",
+              "type": "data"
             },
             {
               "path": "apps/web/public/icons/default_file.svg",
@@ -3835,11 +3824,6 @@
               "path": "apps/web/public/sdk/procm-browser.js",
               "type": "js",
               "lines": 872
-            },
-            {
-              "path": "apps/web/public/templates/settings-plan-art.png",
-              "type": "data",
-              "lines": 28777
             }
           ],
           "tests": []
@@ -3854,17 +3838,12 @@
         {
           "id": "server.entry",
           "name": "服务入口",
-          "desc": "Express 5 app.ts、中间件、类型注册（9 文件 / 690 行）",
+          "desc": "Express 5 app.ts、中间件、类型注册（10 文件 / 770 行）",
           "files": [
-            {
-              "path": "packages/server/.env",
-              "type": "data",
-              "lines": 9
-            },
             {
               "path": "packages/server/.env.example",
               "type": "config",
-              "lines": 20
+              "lines": 15
             },
             {
               "path": "packages/server/.npmignore",
@@ -3874,17 +3853,17 @@
             {
               "path": "packages/server/package.json",
               "type": "config",
-              "lines": 80
+              "lines": 79
             },
             {
               "path": "packages/server/src/app.ts",
               "type": "ts",
-              "lines": 448
+              "lines": 536
             },
             {
               "path": "packages/server/src/middleware/auth.ts",
               "type": "ts",
-              "lines": 62
+              "lines": 25
             },
             {
               "path": "packages/server/src/procm-logger.ts",
@@ -3897,6 +3876,16 @@
               "lines": 16
             },
             {
+              "path": "packages/server/src/utils.ts",
+              "type": "ts",
+              "lines": 25
+            },
+            {
+              "path": "packages/server/tsconfig.dev.json",
+              "type": "config",
+              "lines": 10
+            },
+            {
               "path": "packages/server/tsconfig.json",
               "type": "config",
               "lines": 15
@@ -3907,7 +3896,7 @@
         {
           "id": "server.routes",
           "name": "REST 路由",
-          "desc": "25 个路由模块 /api/*（42+ 端点域）（25 文件 / 5,685 行）",
+          "desc": "HTTP 接口与路由处理器（28 文件 / 5,943 行）",
           "files": [
             {
               "path": "packages/server/src/routes/account.ts",
@@ -3930,9 +3919,14 @@
               "lines": 193
             },
             {
+              "path": "packages/server/src/routes/app-info.ts",
+              "type": "ts",
+              "lines": 14
+            },
+            {
               "path": "packages/server/src/routes/auth.ts",
               "type": "ts",
-              "lines": 53
+              "lines": 60
             },
             {
               "path": "packages/server/src/routes/channel.ts",
@@ -3942,7 +3936,7 @@
             {
               "path": "packages/server/src/routes/chat-run.ts",
               "type": "ts",
-              "lines": 567
+              "lines": 566
             },
             {
               "path": "packages/server/src/routes/chat.ts",
@@ -3977,7 +3971,7 @@
             {
               "path": "packages/server/src/routes/mcp-server.ts",
               "type": "ts",
-              "lines": 67
+              "lines": 69
             },
             {
               "path": "packages/server/src/routes/mcp.ts",
@@ -3987,7 +3981,7 @@
             {
               "path": "packages/server/src/routes/mini-apps.ts",
               "type": "ts",
-              "lines": 1025
+              "lines": 1122
             },
             {
               "path": "packages/server/src/routes/model-catalog.ts",
@@ -4000,6 +3994,11 @@
               "lines": 53
             },
             {
+              "path": "packages/server/src/routes/npm-settings.ts",
+              "type": "ts",
+              "lines": 30
+            },
+            {
               "path": "packages/server/src/routes/plugin.ts",
               "type": "ts",
               "lines": 271
@@ -4008,6 +4007,11 @@
               "path": "packages/server/src/routes/search.ts",
               "type": "ts",
               "lines": 36
+            },
+            {
+              "path": "packages/server/src/routes/shares.ts",
+              "type": "ts",
+              "lines": 108
             },
             {
               "path": "packages/server/src/routes/skill.ts",
@@ -4028,7 +4032,7 @@
             {
               "path": "packages/server/src/routes/workflow.ts",
               "type": "ts",
-              "lines": 505
+              "lines": 506
             },
             {
               "path": "packages/server/src/routes/workspace.ts",
@@ -4041,8 +4045,13 @@
         {
           "id": "server.services",
           "name": "业务服务",
-          "desc": "74 个服务：workflow 引擎、issue、chat-run、团队协作、通知（71 文件 / 24,299 行）",
+          "desc": "工作流执行、Mini App、聊天与插件服务（122 文件 / 24,522 行）",
           "files": [
+            {
+              "path": "packages/server/src/services/accounts.ts",
+              "type": "ts",
+              "lines": 95
+            },
             {
               "path": "packages/server/src/services/agent-capability-catalog.ts",
               "type": "ts",
@@ -4051,7 +4060,7 @@
             {
               "path": "packages/server/src/services/agent-commands.ts",
               "type": "ts",
-              "lines": 189
+              "lines": 182
             },
             {
               "path": "packages/server/src/services/agent-tools-mcp.ts",
@@ -4064,20 +4073,19 @@
               "lines": 1555
             },
             {
-              "path": "packages/server/src/services/ai-sdk-chat-bridge.ts",
-              "type": "ts",
-              "lines": 109,
-              "role": "Bridge helpers for calling the minimal AI SDK chat module (adapters/ai-sdk-chat.ts)"
-            },
-            {
               "path": "packages/server/src/services/ai-text.ts",
               "type": "ts",
               "lines": 210
             },
             {
+              "path": "packages/server/src/services/app-info.ts",
+              "type": "ts",
+              "lines": 27
+            },
+            {
               "path": "packages/server/src/services/auth-store.ts",
               "type": "ts",
-              "lines": 32
+              "lines": 41
             },
             {
               "path": "packages/server/src/services/builtin-tools/agent-tools.ts",
@@ -4097,7 +4105,7 @@
             {
               "path": "packages/server/src/services/builtin-tools/mini-app-tools.ts",
               "type": "ts",
-              "lines": 1023
+              "lines": 1022
             },
             {
               "path": "packages/server/src/services/builtin-tools/workflow-editor-tools.ts",
@@ -4107,7 +4115,7 @@
             {
               "path": "packages/server/src/services/builtin-tools/workflow-editor/helpers.ts",
               "type": "ts",
-              "lines": 157
+              "lines": 155
             },
             {
               "path": "packages/server/src/services/builtin-tools/workflow-editor/layout.ts",
@@ -4172,7 +4180,7 @@
             {
               "path": "packages/server/src/services/builtin-tools/workflow-exec-tools.ts",
               "type": "ts",
-              "lines": 616
+              "lines": 615
             },
             {
               "path": "packages/server/src/services/builtin-tools/workspace-file-tools.ts",
@@ -4202,7 +4210,7 @@
             {
               "path": "packages/server/src/services/execution-agent-runner.ts",
               "type": "ts",
-              "lines": 454
+              "lines": 450
             },
             {
               "path": "packages/server/src/services/execution-code-runners.ts",
@@ -4222,7 +4230,7 @@
             {
               "path": "packages/server/src/services/execution-manager.ts",
               "type": "ts",
-              "lines": 2445,
+              "lines": 2443,
               "role": "Workflow Execution Manager — core execution engine"
             },
             {
@@ -4251,7 +4259,7 @@
             {
               "path": "packages/server/src/services/external-import.ts",
               "type": "ts",
-              "lines": 365
+              "lines": 361
             },
             {
               "path": "packages/server/src/services/file.ts",
@@ -4266,7 +4274,7 @@
             {
               "path": "packages/server/src/services/hook-engine.ts",
               "type": "ts",
-              "lines": 321
+              "lines": 317
             },
             {
               "path": "packages/server/src/services/interaction-manager.ts",
@@ -4302,7 +4310,13 @@
             {
               "path": "packages/server/src/services/mini-app-agent.ts",
               "type": "ts",
-              "lines": 789
+              "lines": 783
+            },
+            {
+              "path": "packages/server/src/services/mini-app-api-imports.ts",
+              "type": "ts",
+              "lines": 6,
+              "role": "匹配整条 `import ... from '...'`（支持多行 named import）。"
             },
             {
               "path": "packages/server/src/services/mini-app-background.ts",
@@ -4317,7 +4331,7 @@
             {
               "path": "packages/server/src/services/mini-app-services.ts",
               "type": "ts",
-              "lines": 186
+              "lines": 208
             },
             {
               "path": "packages/server/src/services/mini-app-tasks.ts",
@@ -4327,7 +4341,7 @@
             {
               "path": "packages/server/src/services/mini-apps.ts",
               "type": "ts",
-              "lines": 591
+              "lines": 653
             },
             {
               "path": "packages/server/src/services/notification-center.ts",
@@ -4342,7 +4356,7 @@
             {
               "path": "packages/server/src/services/persistent-agent-context.ts",
               "type": "ts",
-              "lines": 261
+              "lines": 252
             },
             {
               "path": "packages/server/src/services/plugin-runtime-api.ts",
@@ -4357,7 +4371,7 @@
             {
               "path": "packages/server/src/services/plugin.ts",
               "type": "ts",
-              "lines": 1354
+              "lines": 1366
             },
             {
               "path": "packages/server/src/services/pty.ts",
@@ -4373,7 +4387,18 @@
             {
               "path": "packages/server/src/services/skill.ts",
               "type": "ts",
-              "lines": 483
+              "lines": 469
+            },
+            {
+              "path": "packages/server/src/services/store-download-pool.ts",
+              "type": "ts",
+              "lines": 19,
+              "role": "Stop scheduling on failure and drain active downloads before reporting the error."
+            },
+            {
+              "path": "packages/server/src/services/store-file-checksum.ts",
+              "type": "ts",
+              "lines": 20
             },
             {
               "path": "packages/server/src/services/think-tags.ts",
@@ -4399,99 +4424,92 @@
             {
               "path": "packages/server/src/services/workflow-trigger-service.ts",
               "type": "ts",
-              "lines": 160
+              "lines": 148
             },
             {
               "path": "packages/server/src/services/workflow.ts",
               "type": "ts",
-              "lines": 648,
+              "lines": 656,
               "role": "packages/server/src/services/workflow.ts"
             }
           ],
           "tests": [
             {
-              "path": "packages/server/src/dev/plugin-tests/ai-image.test.ts",
+              "path": "packages/server/src/services/app-info.test.ts",
               "type": "ts",
-              "lines": 171,
+              "lines": 22,
               "note": "自动化测试"
             },
             {
-              "path": "packages/server/src/dev/plugin-tests/audio-separator.test.ts",
+              "path": "packages/server/src/services/store-download-pool.test.ts",
               "type": "ts",
-              "lines": 33,
+              "lines": 49,
               "note": "自动化测试"
             },
             {
-              "path": "packages/server/src/dev/plugin-tests/fetch-mock.test.ts",
+              "path": "packages/server/src/services/store-file-checksum.test.ts",
               "type": "ts",
-              "lines": 20,
+              "lines": 34,
               "note": "自动化测试"
             },
             {
-              "path": "packages/server/src/dev/plugin-tests/fetch-text.test.ts",
+              "path": "packages/server/test/account-sharing.test.ts",
               "type": "ts",
-              "lines": 26,
+              "lines": 121,
               "note": "自动化测试"
             },
             {
-              "path": "packages/server/src/dev/plugin-tests/libtv-av-generate.test.ts",
-              "type": "ts",
-              "lines": 62,
-              "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/dev/plugin-tests/libtv-basic.test.ts",
+              "path": "packages/server/test/agent-contracts.test.ts",
               "type": "ts",
               "lines": 104,
               "note": "自动化测试"
             },
             {
-              "path": "packages/server/src/dev/plugin-tests/libtv-generate.test.ts",
+              "path": "packages/server/test/builtin-workflows.test.ts",
               "type": "ts",
-              "lines": 62,
+              "lines": 53,
               "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/dev/plugin-tests/libtv-script.test.ts",
-              "type": "ts",
-              "lines": 68,
-              "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/dev/plugin-tests/lumimatte-inpaint.test.ts",
-              "type": "ts",
-              "lines": 37,
-              "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/dev/plugin-tests/lumimatte-v2.test.ts",
-              "type": "ts",
-              "lines": 51,
-              "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/dev/plugin-tests/lumimatte.test.ts",
-              "type": "ts",
-              "lines": 71,
-              "note": "自动化测试"
-            },
-            {
-              "path": "packages/server/src/services/ai-sdk-chat-bridge.test.ts",
-              "type": "ts",
-              "lines": 245,
-              "role": "Offline unit tests for the AI SDK chat bridge used by the chat entries.",
-              "note": "Offline unit tests for the AI SDK chat bridge used by the chat entries."
             },
             {
               "path": "packages/server/test/chat-run-prompt.test.ts",
               "type": "ts",
-              "lines": 102,
+              "lines": 103,
               "note": "自动化测试"
             },
             {
               "path": "packages/server/test/execution-agent-runner.test.ts",
               "type": "ts",
               "lines": 118,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/fixtures/text-plugin/actions.js",
+              "type": "js",
+              "lines": 40,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/fixtures/text-plugin/info.json",
+              "type": "config",
+              "lines": 12,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/fixtures/text-plugin/lang.json",
+              "type": "config",
+              "lines": 4,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/fixtures/text-plugin/main.js",
+              "type": "js",
+              "lines": 1,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/fixtures/text-plugin/package.json",
+              "type": "config",
+              "lines": 4,
               "note": "自动化测试"
             },
             {
@@ -4513,9 +4531,51 @@
               "note": "自动化测试"
             },
             {
+              "path": "packages/server/test/mini-app-dist.test.ts",
+              "type": "ts",
+              "lines": 43,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/mini-app-index.test.ts",
+              "type": "ts",
+              "lines": 60,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/mini-app-install-stream.test.ts",
+              "type": "ts",
+              "lines": 90,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/mini-app-local.test.ts",
+              "type": "ts",
+              "lines": 88,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/mini-app-zip.test.ts",
+              "type": "ts",
+              "lines": 51,
+              "note": "自动化测试"
+            },
+            {
               "path": "packages/server/test/persistent-agent-context.test.ts",
               "type": "ts",
               "lines": 141,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/plugin-contracts.test.ts",
+              "type": "ts",
+              "lines": 65,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/plugin-download-settings.test.ts",
+              "type": "ts",
+              "lines": 76,
               "note": "自动化测试"
             },
             {
@@ -4567,6 +4627,12 @@
               "note": "自动化测试"
             },
             {
+              "path": "packages/server/test/workflow-controls.test.ts",
+              "type": "ts",
+              "lines": 102,
+              "note": "自动化测试"
+            },
+            {
               "path": "packages/server/test/workflow-current-node-error.test.ts",
               "type": "ts",
               "lines": 53,
@@ -4594,6 +4660,12 @@
               "path": "packages/server/test/workflow-fault-tolerance.test.ts",
               "type": "ts",
               "lines": 72,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/workflow-install-id.test.ts",
+              "type": "ts",
+              "lines": 42,
               "note": "自动化测试"
             },
             {
@@ -4629,7 +4701,7 @@
             {
               "path": "packages/server/test/workflow-scoped-join.test.ts",
               "type": "ts",
-              "lines": 226,
+              "lines": 232,
               "note": "自动化测试"
             },
             {
@@ -4649,12 +4721,17 @@
         {
           "id": "server.storage",
           "name": "存储层",
-          "desc": "19 个 store：SQLite/JSON 持久化、SQL 安全（17 文件 / 3,774 行）",
+          "desc": "SQLite/JSON 持久化与 SQL 校验（21 文件 / 4,867 行）",
           "files": [
             {
               "path": "packages/server/src/storage/agent-store.ts",
               "type": "ts",
               "lines": 605
+            },
+            {
+              "path": "packages/server/src/storage/builtin-workflows/batch-upload.json",
+              "type": "config",
+              "lines": 587
             },
             {
               "path": "packages/server/src/storage/chat-store.ts",
@@ -4684,13 +4761,13 @@
             {
               "path": "packages/server/src/storage/mini-app-db.ts",
               "type": "ts",
-              "lines": 92,
+              "lines": 93,
               "role": "SQLite 连接与执行层（better-sqlite3）。"
             },
             {
               "path": "packages/server/src/storage/mini-app-store.ts",
               "type": "ts",
-              "lines": 918
+              "lines": 1147
             },
             {
               "path": "packages/server/src/storage/model-catalog-store.ts",
@@ -4721,7 +4798,7 @@
             {
               "path": "packages/server/src/storage/user-settings-store.ts",
               "type": "ts",
-              "lines": 24
+              "lines": 48
             },
             {
               "path": "packages/server/src/storage/workflow-settings-store.ts",
@@ -4731,7 +4808,7 @@
             {
               "path": "packages/server/src/storage/workflow-store.ts",
               "type": "ts",
-              "lines": 438,
+              "lines": 482,
               "role": "packages/server/src/storage/workflow-store.ts"
             },
             {
@@ -4741,6 +4818,18 @@
             }
           ],
           "tests": [
+            {
+              "path": "packages/server/src/storage/workflow-store.test.ts",
+              "type": "ts",
+              "lines": 32,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/test/mini-app-store-install.test.ts",
+              "type": "ts",
+              "lines": 176,
+              "note": "自动化测试"
+            },
             {
               "path": "packages/server/test/sqlite-store.test.ts",
               "type": "ts",
@@ -4752,7 +4841,7 @@
         {
           "id": "server.adapters",
           "name": "AI 运行时适配",
-          "desc": "Claude Code/Codex/Grok/Gemini CLI/LangChain 等 20 runtime（6 文件 / 4,226 行）",
+          "desc": "运行时工厂、LangChain 适配器与 Agent（18 文件 / 4,423 行）",
           "files": [
             {
               "path": "packages/server/src/adapters/agent-runtime-types.ts",
@@ -4766,15 +4855,20 @@
               "role": "Agent runtime adapter interface and factory."
             },
             {
-              "path": "packages/server/src/adapters/ai-sdk-chat.ts",
+              "path": "packages/server/src/adapters/chat-entry.ts",
               "type": "ts",
-              "lines": 252,
-              "role": "Minimal AI SDK chat module."
+              "lines": 30
+            },
+            {
+              "path": "packages/server/src/adapters/langchain-chat.ts",
+              "type": "ts",
+              "lines": 376,
+              "role": "Minimal LangChain chat module."
             },
             {
               "path": "packages/server/src/adapters/langchain-runtime.ts",
               "type": "ts",
-              "lines": 1182
+              "lines": 1159
             },
             {
               "path": "packages/server/src/agents/agent-designer.ts",
@@ -4789,18 +4883,18 @@
           ],
           "tests": [
             {
-              "path": "packages/server/src/adapters/ai-sdk-chat-http.test.ts",
+              "path": "packages/server/src/adapters/langchain-chat-http.test.ts",
               "type": "ts",
-              "lines": 310,
-              "role": "HTTP-level integration tests for the minimal AI SDK chat module.",
-              "note": "HTTP-level integration tests for the minimal AI SDK chat module."
+              "lines": 322,
+              "role": "HTTP-level integration tests for the minimal LangChain chat module.",
+              "note": "HTTP-level integration tests for the minimal LangChain chat module."
             },
             {
-              "path": "packages/server/src/adapters/ai-sdk-chat.test.ts",
+              "path": "packages/server/src/adapters/langchain-chat.test.ts",
               "type": "ts",
-              "lines": 330,
-              "role": "Focused unit tests for the minimal AI SDK chat module.",
-              "note": "Focused unit tests for the minimal AI SDK chat module."
+              "lines": 384,
+              "role": "Focused unit tests for the minimal LangChain chat module.",
+              "note": "Focused unit tests for the minimal LangChain chat module."
             },
             {
               "path": "packages/server/src/agents/agent-designer.test.ts",
@@ -4862,12 +4956,12 @@
         {
           "id": "server.ws",
           "name": "WebSocket",
-          "desc": "聊天/终端/语音/执行通道实时通信（10 文件 / 2,963 行）",
+          "desc": "聊天/终端/语音/执行通道实时通信（12 文件 / 2,939 行）",
           "files": [
             {
               "path": "packages/server/src/ws/agent-prompt.ts",
               "type": "ts",
-              "lines": 311
+              "lines": 288
             },
             {
               "path": "packages/server/src/ws/agent-runner.ts",
@@ -4877,7 +4971,7 @@
             {
               "path": "packages/server/src/ws/chat-handler.ts",
               "type": "ts",
-              "lines": 147
+              "lines": 146
             },
             {
               "path": "packages/server/src/ws/connection-manager.ts",
@@ -4935,7 +5029,7 @@
         {
           "id": "server.dev",
           "name": "开发工具",
-          "desc": "插件测试运行器等 dev 辅助（8 文件 / 281 行）",
+          "desc": "插件测试运行器等 dev 辅助（19 文件 / 1,013 行）",
           "files": [
             {
               "path": "packages/server/src/dev/plugin-test-harness.ts",
@@ -4970,26 +5064,90 @@
             },
             {
               "path": "packages/server/src/dev/plugin-tests/lumimatte-test-input.png",
-              "type": "data",
-              "lines": 5
+              "type": "data"
             },
             {
               "path": "packages/server/src/dev/plugin-tests/lumimatte-test-mask.png",
-              "type": "data",
-              "lines": 3
+              "type": "data"
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "packages/server/src/dev/plugin-tests/ai-image.test.ts",
+              "type": "ts",
+              "lines": 198,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/audio-separator.test.ts",
+              "type": "ts",
+              "lines": 33,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/fetch-mock.test.ts",
+              "type": "ts",
+              "lines": 20,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/fetch-text.test.ts",
+              "type": "ts",
+              "lines": 26,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/libtv-av-generate.test.ts",
+              "type": "ts",
+              "lines": 62,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/libtv-basic.test.ts",
+              "type": "ts",
+              "lines": 104,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/libtv-generate.test.ts",
+              "type": "ts",
+              "lines": 62,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/libtv-script.test.ts",
+              "type": "ts",
+              "lines": 68,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/lumimatte-inpaint.test.ts",
+              "type": "ts",
+              "lines": 37,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/lumimatte-v2.test.ts",
+              "type": "ts",
+              "lines": 51,
+              "note": "自动化测试"
+            },
+            {
+              "path": "packages/server/src/dev/plugin-tests/lumimatte.test.ts",
+              "type": "ts",
+              "lines": 71,
+              "note": "自动化测试"
+            }
+          ]
         },
         {
           "id": "server.public",
           "name": "服务端静态资源",
-          "desc": "provider-icons/cli-icons 等静态文件（194 文件 / 2,194 行）",
+          "desc": "provider-icons/cli-icons 等静态文件（187 文件 / 2,194 行）",
           "files": [
             {
               "path": "packages/server/public/avatars/user.jpg",
-              "type": "data",
-              "lines": 2030
+              "type": "data"
             },
             {
               "path": "packages/server/public/cli-icons/antigravity-color.svg",
@@ -5263,8 +5421,7 @@
             },
             {
               "path": "packages/server/public/provider-icons/eflowcode.png",
-              "type": "data",
-              "lines": 244
+              "type": "data"
             },
             {
               "path": "packages/server/public/provider-icons/evroc.svg",
@@ -5343,8 +5500,7 @@
             },
             {
               "path": "packages/server/public/provider-icons/hermes.png",
-              "type": "data",
-              "lines": 477
+              "type": "data"
             },
             {
               "path": "packages/server/public/provider-icons/hpc-ai.svg",
@@ -5409,8 +5565,7 @@
             },
             {
               "path": "packages/server/public/provider-icons/lemondata.png",
-              "type": "data",
-              "lines": 89
+              "type": "data"
             },
             {
               "path": "packages/server/public/provider-icons/lilac.svg",
@@ -5600,8 +5755,7 @@
             },
             {
               "path": "packages/server/public/provider-icons/pipellm.png",
-              "type": "data",
-              "lines": 10
+              "type": "data"
             },
             {
               "path": "packages/server/public/provider-icons/poe.svg",
@@ -5845,244 +5999,67 @@
             },
             {
               "path": "packages/server/public/style-previews/3d-glossy.webp",
-              "type": "data",
-              "lines": 22
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/anime.webp",
-              "type": "data",
-              "lines": 64
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/classic-cartoon.webp",
-              "type": "data",
-              "lines": 48
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/flat-emoji.webp",
-              "type": "data",
-              "lines": 13
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/graffiti.webp",
-              "type": "data",
-              "lines": 76
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/holographic.webp",
-              "type": "data",
-              "lines": 28
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/impressionist.webp",
-              "type": "data",
-              "lines": 65
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/kawaii-chibi.webp",
-              "type": "data",
-              "lines": 40
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/neon-cyberpunk.webp",
-              "type": "data",
-              "lines": 76
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/paper-cutout.webp",
-              "type": "data",
-              "lines": 61
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/pixel-art.webp",
-              "type": "data",
-              "lines": 57
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/psychedelic.webp",
-              "type": "data",
-              "lines": 103
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/sketch.webp",
-              "type": "data",
-              "lines": 56
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/stained-glass.webp",
-              "type": "data",
-              "lines": 76
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/vintage-badge.webp",
-              "type": "data",
-              "lines": 57
+              "type": "data"
             },
             {
               "path": "packages/server/public/style-previews/watercolor.webp",
-              "type": "data",
-              "lines": 67
-            },
-            {
-              "path": "packages/server/public/uploads/claude-d210c3f9-f39f-4443-9e90-d05b6594286e.webp",
-              "type": "data",
-              "lines": 355
-            },
-            {
-              "path": "packages/server/public/uploads/claude-d9053c33-5463-4267-bade-1cd6b9691376.webp",
-              "type": "data",
-              "lines": 355
-            },
-            {
-              "path": "packages/server/public/uploads/pd-test-2433e019-402d-418e-af6d-f548825ea5e5.png",
-              "type": "data",
-              "lines": 377
-            },
-            {
-              "path": "packages/server/public/uploads/proc-1794596924007-a73802b9-b9c4-4370-8d9f-cca82ba57b7d.png",
-              "type": "data",
-              "lines": 7
-            },
-            {
-              "path": "packages/server/public/uploads/proc-1794597014673-edad5132-927e-4cb1-b8e4-45f1ebd58739.png",
-              "type": "data",
-              "lines": 6
-            },
-            {
-              "path": "packages/server/public/uploads/proc-1794598164879-55942a3f-64b7-40c4-a7ca-99788840e5b9.png",
-              "type": "data",
-              "lines": 66
-            },
-            {
-              "path": "packages/server/public/uploads/proc-1794598194793-418391fe-584e-4686-a5dc-ef2cbbcf6fad.png",
-              "type": "data",
-              "lines": 8
-            }
-          ],
-          "tests": []
-        }
-      ]
-    },
-    {
-      "id": "runtime-data",
-      "name": "运行时数据",
-      "icon": "🗃️",
-      "children": [
-        {
-          "id": "data.agent-templates",
-          "name": "Agent 模板",
-          "desc": "agent-generator/commit-agent/title-generator（6 文件 / 51 行）",
-          "files": [
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/agent-generator/agent.json",
-              "type": "config",
-              "lines": 16
-            },
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/agent-generator/mcp.json",
-              "type": "config",
-              "lines": 1
-            },
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/commit-agent/agent.json",
-              "type": "config",
-              "lines": 16
-            },
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/commit-agent/mcp.json",
-              "type": "config",
-              "lines": 1
-            },
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/title-generator/agent.json",
-              "type": "config",
-              "lines": 16
-            },
-            {
-              "path": "packages/server/flow-spaces-data/agent-templates/title-generator/mcp.json",
-              "type": "config",
-              "lines": 1
-            }
-          ],
-          "tests": []
-        },
-        {
-          "id": "data.llm-catalog",
-          "name": "LLM 目录",
-          "desc": "llm/catalog.json 模型目录（2 文件 / 556,872 行）",
-          "files": [
-            {
-              "path": "packages/server/flow-spaces-data/llm/catalog.json",
-              "type": "config",
-              "lines": 556822
-            },
-            {
-              "path": "packages/server/flow-spaces-data/llm/models.json",
-              "type": "config",
-              "lines": 50
-            }
-          ],
-          "tests": []
-        },
-        {
-          "id": "data.workspaces",
-          "name": "工作区数据",
-          "desc": "workflows/workspaces/user-profile/database/knowledge-bases（11 文件 / 5 行）",
-          "files": [
-            {
-              "path": "packages/server/flow-spaces-data/database/database.sqlite",
-              "type": "data",
-              "lines": 58
-            },
-            {
-              "path": "packages/server/flow-spaces-data/knowledge-bases/knowledge-bases.sqlite",
-              "type": "data",
-              "lines": 1
-            },
-            {
-              "path": "packages/server/flow-spaces-data/knowledge-bases/knowledge-bases.sqlite-shm",
-              "type": "data",
-              "lines": 5
-            },
-            {
-              "path": "packages/server/flow-spaces-data/knowledge-bases/knowledge-bases.sqlite-wal",
-              "type": "data",
-              "lines": 184
-            },
-            {
-              "path": "packages/server/flow-spaces-data/public/uploads/1795287124245_ti1fjx.png",
-              "type": "data",
-              "lines": 4625
-            },
-            {
-              "path": "packages/server/flow-spaces-data/public/uploads/1795354946031_rqivbt.png",
-              "type": "data",
-              "lines": 7518
-            },
-            {
-              "path": "packages/server/flow-spaces-data/public/uploads/1795354956574_bp2gca.png",
-              "type": "data",
-              "lines": 7518
-            },
-            {
-              "path": "packages/server/flow-spaces-data/public/uploads/1795373744310_khxot0.png",
-              "type": "data",
-              "lines": 2434
-            },
-            {
-              "path": "packages/server/flow-spaces-data/user-profile.json",
-              "type": "config",
-              "lines": 4
-            },
-            {
-              "path": "packages/server/flow-spaces-data/user-profile/avatar.webp",
-              "type": "data",
-              "lines": 328
-            },
-            {
-              "path": "packages/server/flow-spaces-data/workspaces/index.json",
-              "type": "config",
-              "lines": 1
+              "type": "data"
             }
           ],
           "tests": []
@@ -6097,12 +6074,12 @@
         {
           "id": "sdk.api",
           "name": "前端 SDK",
-          "desc": "@flow-spaces/sdk：38 个 API 模块封装全部后端 HTTP 调用（47 文件 / 4,406 行）",
+          "desc": "@flow-spaces/sdk HTTP 客户端与 API 模块（48 文件 / 4,414 行）",
           "files": [
             {
               "path": "packages/sdk/demo/README.md",
               "type": "md",
-              "lines": 96
+              "lines": 7
             },
             {
               "path": "packages/sdk/demo/agent.html",
@@ -6251,7 +6228,7 @@
             {
               "path": "packages/sdk/src/index.ts",
               "type": "ts",
-              "lines": 131,
+              "lines": 132,
               "role": "用法："
             },
             {
@@ -6267,7 +6244,7 @@
             {
               "path": "packages/sdk/src/modules/auth.ts",
               "type": "ts",
-              "lines": 9
+              "lines": 18
             },
             {
               "path": "packages/sdk/src/modules/channel.ts",
@@ -6277,7 +6254,7 @@
             {
               "path": "packages/sdk/src/modules/chat.ts",
               "type": "ts",
-              "lines": 165
+              "lines": 166
             },
             {
               "path": "packages/sdk/src/modules/editor.ts",
@@ -6305,9 +6282,14 @@
               "lines": 27
             },
             {
+              "path": "packages/sdk/src/modules/mini-app-install.ts",
+              "type": "ts",
+              "lines": 47
+            },
+            {
               "path": "packages/sdk/src/modules/mini-apps.ts",
               "type": "ts",
-              "lines": 228
+              "lines": 267
             },
             {
               "path": "packages/sdk/src/modules/search.ts",
@@ -6356,7 +6338,7 @@
         {
           "id": "shared.types",
           "name": "共享类型",
-          "desc": "@flow-spaces/shared：前后端共享 TS 类型（27 个域）（29 文件 / 3,250 行）",
+          "desc": "@flow-spaces/shared 共享类型与工作流工具（29 文件 / 3,258 行）",
           "files": [
             {
               "path": "packages/shared/.npmignore",
@@ -6478,7 +6460,7 @@
             {
               "path": "packages/shared/src/types/workflow-plugin.ts",
               "type": "ts",
-              "lines": 181,
+              "lines": 182,
               "role": "============================================================"
             },
             {
@@ -6496,7 +6478,7 @@
             {
               "path": "packages/shared/src/types/workflow.ts",
               "type": "ts",
-              "lines": 496,
+              "lines": 503,
               "role": "Design decisions:"
             },
             {
@@ -6521,8 +6503,8 @@
       "children": [
         {
           "id": "templates.build",
-          "name": "模板构建",
-          "desc": "generate-index.mjs / pack-mini-apps.mjs 打包流水线（312 文件 / 64,297 行）",
+          "name": "商店模板",
+          "desc": "Agent、MCP、技能、提示词与索引生成器（312 文件 / 64,220 行）",
           "files": [
             {
               "path": "packages/templates/agents/academic/academic-anthropologist.md",
@@ -7457,7 +7439,7 @@
             {
               "path": "packages/templates/generate-index.mjs",
               "type": "mjs",
-              "lines": 438
+              "lines": 361
             },
             {
               "path": "packages/templates/mcps/brave-search.json",
@@ -7696,8 +7678,7 @@
             },
             {
               "path": "packages/templates/skills/planning-with-files/planning-with-files-zh/scripts/check-complete.ps1",
-              "type": "data",
-              "lines": 44
+              "type": "data"
             },
             {
               "path": "packages/templates/skills/planning-with-files/planning-with-files-zh/scripts/check-complete.sh",
@@ -7706,8 +7687,7 @@
             },
             {
               "path": "packages/templates/skills/planning-with-files/planning-with-files-zh/scripts/init-session.ps1",
-              "type": "data",
-              "lines": 124
+              "type": "data"
             },
             {
               "path": "packages/templates/skills/planning-with-files/planning-with-files-zh/scripts/init-session.sh",
@@ -7947,8 +7927,7 @@
             },
             {
               "path": "packages/templates/skills/superpowers/writing-skills/graphviz-conventions.dot",
-              "type": "data",
-              "lines": 172
+              "type": "data"
             },
             {
               "path": "packages/templates/skills/superpowers/writing-skills/persuasion-principles.md",
@@ -8002,43 +7981,35 @@
             },
             {
               "path": "packages/templates/skillspackage/content-creation-lyrics-songwriting.zip",
-              "type": "data",
-              "lines": 207
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/content-creation-screenwriting.zip",
-              "type": "data",
-              "lines": 448
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/content-creation-story-outlining.zip",
-              "type": "data",
-              "lines": 245
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/design-interaction-design.zip",
-              "type": "data",
-              "lines": 1775
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/design-prd-writing.zip",
-              "type": "data",
-              "lines": 620
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/design-ui-prototype.zip",
-              "type": "data",
-              "lines": 192
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/hr-meeting-minutes.zip",
-              "type": "data",
-              "lines": 485
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/hr-ppt-creation.zip",
-              "type": "data",
-              "lines": 580
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/index.json",
@@ -8047,43 +8018,35 @@
             },
             {
               "path": "packages/templates/skillspackage/marketing-social-media-operation.zip",
-              "type": "data",
-              "lines": 309
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/media-script-breakdown.zip",
-              "type": "data",
-              "lines": 261
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/media-short-video-copy.zip",
-              "type": "data",
-              "lines": 202
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/media-storyboard-design.zip",
-              "type": "data",
-              "lines": 279
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/media-video-editing.zip",
-              "type": "data",
-              "lines": 487
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/phaserjs.zip",
-              "type": "data",
-              "lines": 818
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/tech-code-refactoring.zip",
-              "type": "data",
-              "lines": 169
+              "type": "data"
             },
             {
               "path": "packages/templates/skillspackage/tech-test-automation.zip",
-              "type": "data",
-              "lines": 228
+              "type": "data"
             }
           ],
           "tests": []
@@ -8098,427 +8061,127 @@
         {
           "id": "infra.docs",
           "name": "文档与上下文",
-          "desc": "CLAUDE.md/claude 索引、docs 指南、迁移笔记、审查报告（84 文件 / 6,942 行）",
+          "desc": "项目指南、代理规则与本地技能（24 文件 / 377 行）",
           "files": [
             {
-              "path": "CLAUDE.md",
+              "path": ".agents/skills/codegraph-dead-dup-audit/SKILL.md",
               "type": "md",
-              "lines": 58
+              "lines": 10
             },
             {
-              "path": "apps/web/CLAUDE.md",
-              "type": "md",
-              "lines": 35
-            },
-            {
-              "path": "apps/web/claude/changelog.md",
-              "type": "md",
-              "lines": 25
-            },
-            {
-              "path": "apps/web/claude/conventions.md",
-              "type": "md",
-              "lines": 34
-            },
-            {
-              "path": "apps/web/claude/data-model.md",
-              "type": "md",
-              "lines": 31
-            },
-            {
-              "path": "apps/web/claude/dependencies-and-config.md",
-              "type": "md",
-              "lines": 31
-            },
-            {
-              "path": "apps/web/claude/entrypoints.md",
-              "type": "md",
-              "lines": 32
-            },
-            {
-              "path": "apps/web/claude/faq.md",
-              "type": "md",
-              "lines": 25
-            },
-            {
-              "path": "apps/web/claude/file-map.md",
-              "type": "md",
-              "lines": 39
-            },
-            {
-              "path": "apps/web/claude/module-responsibilities.md",
-              "type": "md",
-              "lines": 36
-            },
-            {
-              "path": "apps/web/claude/overview.md",
-              "type": "md",
-              "lines": 29
-            },
-            {
-              "path": "apps/web/claude/public-interfaces.md",
-              "type": "md",
-              "lines": 26
-            },
-            {
-              "path": "apps/web/claude/testing-and-quality.md",
-              "type": "md",
-              "lines": 19
-            },
-            {
-              "path": "apps/web/src/locales/.claude/plans/drifting-churning-comet.md",
-              "type": "md",
-              "lines": 77
-            },
-            {
-              "path": "claude/changelog.md",
-              "type": "md",
-              "lines": 44
-            },
-            {
-              "path": "claude/conventions.md",
-              "type": "md",
-              "lines": 44
-            },
-            {
-              "path": "claude/data-model.md",
-              "type": "md",
-              "lines": 47
-            },
-            {
-              "path": "claude/dependencies-and-config.md",
-              "type": "md",
-              "lines": 32
-            },
-            {
-              "path": "claude/entrypoints.md",
-              "type": "md",
-              "lines": 26
-            },
-            {
-              "path": "claude/faq.md",
-              "type": "md",
-              "lines": 28
-            },
-            {
-              "path": "claude/file-map.md",
-              "type": "md",
-              "lines": 38
-            },
-            {
-              "path": "claude/module-responsibilities.md",
-              "type": "md",
-              "lines": 29
-            },
-            {
-              "path": "claude/overview.md",
-              "type": "md",
-              "lines": 53
-            },
-            {
-              "path": "claude/public-interfaces.md",
-              "type": "md",
-              "lines": 30
-            },
-            {
-              "path": "claude/testing-and-quality.md",
-              "type": "md",
-              "lines": 21
-            },
-            {
-              "path": "docs/agent-tools-mcp.md",
-              "type": "md",
-              "lines": 59
-            },
-            {
-              "path": "docs/dead-code-audit/SUMMARY.md",
-              "type": "md",
-              "lines": 47
-            },
-            {
-              "path": "docs/dead-code-audit/packages.md",
-              "type": "md",
-              "lines": 83
-            },
-            {
-              "path": "docs/dead-code-audit/server.md",
-              "type": "md",
-              "lines": 49
-            },
-            {
-              "path": "docs/dead-code-audit/web-components.md",
-              "type": "md",
-              "lines": 47
-            },
-            {
-              "path": "docs/dead-code-audit/web-lib.md",
-              "type": "md",
-              "lines": 58
-            },
-            {
-              "path": "docs/init-project-report-2026-11-27.md",
-              "type": "md",
-              "lines": 73
-            },
-            {
-              "path": "docs/workflow/README.md",
-              "type": "md",
-              "lines": 42
-            },
-            {
-              "path": "docs/workflow/builtin-workflow-node-registration.md",
-              "type": "md",
-              "lines": 510
-            },
-            {
-              "path": "docs/workflow/compound-workflow-nodes.md",
-              "type": "md",
-              "lines": 633
-            },
-            {
-              "path": "docs/workflow/interactive-nodes.md",
-              "type": "md",
-              "lines": 135
-            },
-            {
-              "path": "docs/workflow/loop-loop-body-implementation.md",
-              "type": "md",
-              "lines": 141
-            },
-            {
-              "path": "docs/workflow/plugin-guide.md",
-              "type": "md",
-              "lines": 815
-            },
-            {
-              "path": "docs/workflow/plugin-local-testing.md",
-              "type": "md",
-              "lines": 164
-            },
-            {
-              "path": "docs/workflow/workflow-node-state-breakpoint.md",
-              "type": "md",
-              "lines": 126
-            },
-            {
-              "path": "docs/workflow/workflow-output-field-types.md",
-              "type": "md",
-              "lines": 98
-            },
-            {
-              "path": "packages/sdk/CLAUDE.md",
-              "type": "md",
-              "lines": 23
-            },
-            {
-              "path": "packages/sdk/claude/changelog.md",
-              "type": "md",
-              "lines": 42
-            },
-            {
-              "path": "packages/sdk/claude/conventions.md",
-              "type": "md",
-              "lines": 80
-            },
-            {
-              "path": "packages/sdk/claude/data-model.md",
-              "type": "md",
-              "lines": 250
-            },
-            {
-              "path": "packages/sdk/claude/dependencies-and-config.md",
-              "type": "md",
-              "lines": 80
-            },
-            {
-              "path": "packages/sdk/claude/entrypoints.md",
-              "type": "md",
-              "lines": 114
-            },
-            {
-              "path": "packages/sdk/claude/faq.md",
-              "type": "md",
-              "lines": 63
-            },
-            {
-              "path": "packages/sdk/claude/file-map.md",
-              "type": "md",
-              "lines": 20
-            },
-            {
-              "path": "packages/sdk/claude/module-responsibilities.md",
-              "type": "md",
-              "lines": 98
-            },
-            {
-              "path": "packages/sdk/claude/overview.md",
-              "type": "md",
-              "lines": 25
-            },
-            {
-              "path": "packages/sdk/claude/public-interfaces.md",
-              "type": "md",
-              "lines": 204
-            },
-            {
-              "path": "packages/sdk/claude/testing-and-quality.md",
-              "type": "md",
-              "lines": 34
-            },
-            {
-              "path": "packages/server/CLAUDE.md",
-              "type": "md",
-              "lines": 40
-            },
-            {
-              "path": "packages/server/claude/ai-adapters.md",
-              "type": "md",
-              "lines": 101
-            },
-            {
-              "path": "packages/server/claude/architecture.md",
-              "type": "md",
-              "lines": 181
-            },
-            {
-              "path": "packages/server/claude/changelog.md",
-              "type": "md",
-              "lines": 45
-            },
-            {
-              "path": "packages/server/claude/data-model.md",
-              "type": "md",
-              "lines": 38
-            },
-            {
-              "path": "packages/server/claude/entrypoints.md",
-              "type": "md",
-              "lines": 33
-            },
-            {
-              "path": "packages/server/claude/file-map.md",
-              "type": "md",
-              "lines": 35
-            },
-            {
-              "path": "packages/server/claude/gemini-cli-runtime.md",
-              "type": "md",
-              "lines": 46
-            },
-            {
-              "path": "packages/server/claude/grok-runtime.md",
-              "type": "md",
-              "lines": 146
-            },
-            {
-              "path": "packages/server/claude/module-responsibilities.md",
-              "type": "md",
-              "lines": 80
-            },
-            {
-              "path": "packages/server/claude/overview.md",
-              "type": "md",
-              "lines": 38
-            },
-            {
-              "path": "packages/server/claude/public-interfaces.md",
-              "type": "md",
-              "lines": 69
-            },
-            {
-              "path": "packages/server/claude/route-index.md",
-              "type": "md",
-              "lines": 31
-            },
-            {
-              "path": "packages/server/claude/storage.md",
-              "type": "md",
-              "lines": 117
-            },
-            {
-              "path": "packages/server/claude/testing-and-quality.md",
-              "type": "md",
-              "lines": 27
-            },
-            {
-              "path": "packages/shared/CLAUDE.md",
-              "type": "md",
-              "lines": 32
-            },
-            {
-              "path": "packages/shared/claude/changelog.md",
-              "type": "md",
-              "lines": 35
-            },
-            {
-              "path": "packages/shared/claude/conventions.md",
+              "path": "AGENTS.md",
               "type": "md",
               "lines": 6
             },
             {
-              "path": "packages/shared/claude/data-model.md",
+              "path": "CLAUDE.md",
               "type": "md",
-              "lines": 123
+              "lines": 1
             },
             {
-              "path": "packages/shared/claude/dependencies-and-config.md",
+              "path": "README.md",
               "type": "md",
-              "lines": 87
+              "lines": 93
             },
             {
-              "path": "packages/shared/claude/entrypoints.md",
+              "path": "apps/web/CLAUDE.md",
               "type": "md",
-              "lines": 48
+              "lines": 1
             },
             {
-              "path": "packages/shared/claude/faq.md",
+              "path": "docs/agent-tools-mcp.md",
               "type": "md",
-              "lines": 78
+              "lines": 19
             },
             {
-              "path": "packages/shared/claude/file-map.md",
+              "path": "docs/docker-deployment.md",
               "type": "md",
-              "lines": 60
+              "lines": 71
             },
             {
-              "path": "packages/shared/claude/module-responsibilities.md",
+              "path": "docs/miniapp/mini-app-fast-loading.md",
               "type": "md",
-              "lines": 18
+              "lines": 7
             },
             {
-              "path": "packages/shared/claude/overview.md",
+              "path": "docs/miniapp/mini-app-packaging.md",
               "type": "md",
-              "lines": 16
+              "lines": 20
             },
             {
-              "path": "packages/shared/claude/public-interfaces.md",
+              "path": "docs/miniapp/mini-app-updates.md",
               "type": "md",
-              "lines": 260
+              "lines": 7
             },
             {
-              "path": "packages/shared/claude/testing-and-quality.md",
+              "path": "docs/miniapp/upload-files-to-public.md",
               "type": "md",
-              "lines": 47
+              "lines": 10
             },
             {
-              "path": "packages/templates/CLAUDE.md",
+              "path": "docs/miniapp/workflow-parameter-options.md",
               "type": "md",
-              "lines": 25
+              "lines": 11
             },
             {
-              "path": "packages/templates/claude/changelog.md",
+              "path": "docs/workflow/README.md",
+              "type": "md",
+              "lines": 13
+            },
+            {
+              "path": "docs/workflow/builtin-workflow-node-registration.md",
+              "type": "md",
+              "lines": 7
+            },
+            {
+              "path": "docs/workflow/compound-workflow-nodes.md",
+              "type": "md",
+              "lines": 11
+            },
+            {
+              "path": "docs/workflow/interactive-nodes.md",
+              "type": "md",
+              "lines": 7
+            },
+            {
+              "path": "docs/workflow/loop-loop-body-implementation.md",
+              "type": "md",
+              "lines": 9
+            },
+            {
+              "path": "docs/workflow/plugin-guide.md",
+              "type": "md",
+              "lines": 39
+            },
+            {
+              "path": "docs/workflow/plugin-local-testing.md",
+              "type": "md",
+              "lines": 11
+            },
+            {
+              "path": "docs/workflow/workflow-node-state-breakpoint.md",
+              "type": "md",
+              "lines": 7
+            },
+            {
+              "path": "docs/workflow/workflow-output-field-types.md",
               "type": "md",
               "lines": 14
             },
             {
-              "path": "packages/templates/claude/file-map.md",
+              "path": "packages/sdk/CLAUDE.md",
               "type": "md",
-              "lines": 27
+              "lines": 1
             },
             {
-              "path": "packages/templates/claude/overview.md",
+              "path": "packages/server/CLAUDE.md",
               "type": "md",
-              "lines": 37
+              "lines": 1
+            },
+            {
+              "path": "packages/templates/CLAUDE.md",
+              "type": "md",
+              "lines": 1
             }
           ],
           "tests": []
@@ -8526,37 +8189,60 @@
         {
           "id": "infra.scripts",
           "name": "工程与脚本",
-          "desc": "根配置、workspace 清单、i18n 审计与拷贝校验脚本（14 文件 / 12,753 行）",
+          "desc": "工作区配置、构建、部署与质量检查（39 文件 / 13,657 行）",
           "files": [
             {
+              "path": ".codegraph/.gitignore",
+              "type": "data"
+            },
+            {
+              "path": ".dockerignore",
+              "type": "data"
+            },
+            {
+              "path": ".gitattributes",
+              "type": "data"
+            },
+            {
+              "path": ".github/workflows/contracts.yml",
+              "type": "config",
+              "lines": 24
+            },
+            {
+              "path": ".github/workflows/release.yml",
+              "type": "config",
+              "lines": 80
+            },
+            {
               "path": ".gitignore",
-              "type": "data",
-              "lines": 25
+              "type": "data"
             },
             {
-              "path": "AGENTS.md",
-              "type": "md",
-              "lines": 20
+              "path": "Dockerfile",
+              "type": "data"
             },
             {
-              "path": "README.md",
-              "type": "md",
-              "lines": 29
+              "path": "compose.yaml",
+              "type": "config",
+              "lines": 18
             },
             {
-              "path": "i18n-workset.txt",
-              "type": "data",
-              "lines": 64
+              "path": "icon_dark.png",
+              "type": "data"
+            },
+            {
+              "path": "icon_light.png",
+              "type": "data"
             },
             {
               "path": "package.json",
               "type": "config",
-              "lines": 15
+              "lines": 27
             },
             {
               "path": "pnpm-lock.yaml",
               "type": "config",
-              "lines": 11556
+              "lines": 11747
             },
             {
               "path": "pnpm-workspace.yaml",
@@ -8566,12 +8252,22 @@
             {
               "path": "procm-commands.json",
               "type": "config",
-              "lines": 10
+              "lines": 12
             },
             {
-              "path": "scripts/audit-i18n-hardcode.mjs",
+              "path": "scripts/analyze-package-size.mjs",
               "type": "mjs",
-              "lines": 128
+              "lines": 77
+            },
+            {
+              "path": "scripts/boardui.mjs",
+              "type": "mjs",
+              "lines": 119
+            },
+            {
+              "path": "scripts/build-mini-app.mjs",
+              "type": "mjs",
+              "lines": 45
             },
             {
               "path": "scripts/check-locale-parity.mjs",
@@ -8579,19 +8275,60 @@
               "lines": 79
             },
             {
-              "path": "scripts/copy-closure.mjs",
+              "path": "scripts/context-audit.mjs",
               "type": "mjs",
-              "lines": 359
+              "lines": 102
+            },
+            {
+              "path": "scripts/context-eval.mjs",
+              "type": "mjs",
+              "lines": 78
+            },
+            {
+              "path": "scripts/dev-server.mjs",
+              "type": "mjs",
+              "lines": 18,
+              "role": "Reuse an existing backend, or wait for the backend started by this session."
+            },
+            {
+              "path": "scripts/electron-build.mjs",
+              "type": "mjs",
+              "lines": 96
+            },
+            {
+              "path": "scripts/electron-dev-full.mjs",
+              "type": "mjs",
+              "lines": 111
+            },
+            {
+              "path": "scripts/electron-dev.mjs",
+              "type": "mjs",
+              "lines": 43
+            },
+            {
+              "path": "scripts/electron-runtime.mjs",
+              "type": "mjs",
+              "lines": 67
+            },
+            {
+              "path": "scripts/fixtures/context-cards.json",
+              "type": "config",
+              "lines": 6
+            },
+            {
+              "path": "scripts/fixtures/context-runs.json",
+              "type": "config",
+              "lines": 11
             },
             {
               "path": "scripts/gen-feature-map.py",
               "type": "py",
-              "lines": 373
+              "lines": 252
             },
             {
-              "path": "scripts/verify-copy.mjs",
+              "path": "scripts/symbol-audit.mjs",
               "type": "mjs",
-              "lines": 90
+              "lines": 59
             },
             {
               "path": "tsconfig.base.json",
@@ -8599,7 +8336,62 @@
               "lines": 18
             }
           ],
-          "tests": []
+          "tests": [
+            {
+              "path": "scripts/architecture.test.mjs",
+              "type": "mjs",
+              "lines": 95,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/boardui.test.mjs",
+              "type": "mjs",
+              "lines": 83,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/dev-server.test.mjs",
+              "type": "mjs",
+              "lines": 38,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/electron-runtime.test.mjs",
+              "type": "mjs",
+              "lines": 18,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/sdk.test.mjs",
+              "type": "mjs",
+              "lines": 55,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/server-url.test.mjs",
+              "type": "mjs",
+              "lines": 45,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/symbol-audit.test.mjs",
+              "type": "mjs",
+              "lines": 47,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/template-index.test.mjs",
+              "type": "mjs",
+              "lines": 48,
+              "note": "自动化测试"
+            },
+            {
+              "path": "scripts/workflow-contracts.test.mjs",
+              "type": "mjs",
+              "lines": 127,
+              "note": "自动化测试"
+            }
+          ]
         }
       ]
     }

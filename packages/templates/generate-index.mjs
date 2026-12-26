@@ -1,11 +1,26 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, writeFileSync, existsSync, unlinkSync, statSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 const agentsDir = fileURLToPath(new URL('.', import.meta.url));
+const check = process.argv.includes('--check');
+
+function emitIndex(indexPath, items) {
+  const ids = new Set();
+  for (const { id } of items) {
+    if (!id || ids.has(id)) throw new Error(`${indexPath}: invalid or duplicate id ${id}`);
+    ids.add(id);
+  }
+  const json = JSON.stringify(items, null, 2);
+  if (!check) return writeFileSync(indexPath, json, 'utf8');
+  if (!existsSync(indexPath) || readFileSync(indexPath, 'utf8').replaceAll('\r\n', '\n') !== json) {
+    console.error(`${indexPath} is stale. Run node packages/templates/generate-index.mjs`);
+    process.exitCode = 1;
+  }
+}
 
 function folderMD5(dir) {
   const hashes = [];
@@ -15,7 +30,7 @@ function folderMD5(dir) {
       const fullPath = join(d, file);
       const stat = statSync(fullPath);
       if (stat.isDirectory()) walk(fullPath);
-      else hashes.push(createHash('md5').update(readFileSync(fullPath)).digest('hex'));
+      else hashes.push(fileMD5(fullPath));
     }
   }
   walk(dir);
@@ -23,7 +38,10 @@ function folderMD5(dir) {
 }
 
 function fileMD5(filePath) {
-  return createHash('md5').update(readFileSync(filePath)).digest('hex');
+  // Published text comes from Git (LF), even when checked out with core.autocrlf.
+  const bytes = readFileSync(filePath);
+  const text = /\.(?:md|json|[cm]?js|ts|html|dot|ps1|py|sh)$/i.test(filePath);
+  return createHash('md5').update(text ? bytes.toString('utf8').replaceAll('\r\n', '\n') : bytes).digest('hex');
 }
 
 function fileMtime(filePath) {
@@ -72,7 +90,7 @@ function scanPromptStore() {
     const updatedAt = (!prev || prev.md5 !== md5) ? fileMtime(filePath) : prev.updatedAt;
     return { id, name, filename, md5, updatedAt };
   });
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[prompt] ${index.length} templates`);
 }
 
@@ -93,7 +111,7 @@ function scanOutputStyleStore() {
     const updatedAt = (!prev || prev.md5 !== md5) ? fileMtime(filePath) : prev.updatedAt;
     return { id, name, filename, md5, updatedAt };
   });
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[output-styles] ${index.length} templates`);
 }
 
@@ -134,7 +152,7 @@ function scanSkillStore() {
       addSkill(join(entryDir, skillEntry.name), skillEntry.name, entry.name);
     }
   }
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[skills] ${index.length} skills`);
 }
 
@@ -166,7 +184,7 @@ function scanMcpStore() {
       updatedAt,
     };
   });
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[mcps] ${index.length} templates`);
 }
 function scanAgentStore() {
@@ -204,7 +222,7 @@ function scanAgentStore() {
       index.push({ id, name, group, path: `${group}/${id}`, description, emoji, md5, updatedAt });
     }
   }
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[agents] ${index.length} agents`);
 }
 
@@ -313,6 +331,7 @@ function scanSkillsPackageStore() {
         null;
       if (raw) manifest = JSON.parse(raw.toString('utf-8'));
     } catch (e) {
+      if (check) throw e;
       console.warn(`[skillspackage] skip ${entry.name}: ${e.message}`);
       continue;
     }
@@ -336,7 +355,7 @@ function scanSkillsPackageStore() {
       updatedAt,
     });
   }
-  writeFileSync(indexPath, JSON.stringify(index, null, 2), 'utf-8');
+  emitIndex(indexPath, index);
   console.log(`[skillspackage] ${index.length} packages`);
 }
 scanSkillsPackageStore();
