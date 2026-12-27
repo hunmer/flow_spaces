@@ -857,6 +857,14 @@ export class ExecutionManager {
     }
 
     if (session.status === 'paused') return;
+    // 暂停会阻止调度下一批节点。等待并行节点全部结束后，从首个未完成节点继续。
+    if (session.pauseRequested) {
+      const next = session.executionOrder.findIndex((node, i) => i >= startIndex && !completedNodeIds.has(node.id));
+      if (next >= 0) {
+        this.pauseManually(session, next);
+        return;
+      }
+    }
     if (scheduledNodeIds.size < session.executionOrder.length) {
       for (const node of session.executionOrder) {
         if (!scheduledNodeIds.has(node.id)) this.recordSkippedStep(session, node, 'Waiting for upstream nodes');
@@ -875,6 +883,20 @@ export class ExecutionManager {
     this.persistAndCleanup(session);
   }
 
+  private pauseManually(session: ExecutionSession, index: number): void {
+    const node = session.executionOrder[index];
+    session.currentIndex = index;
+    session.status = 'paused';
+    session.pauseReason = 'manual';
+    session.pauseNodeId = node.id;
+    this.emitLog(session);
+    this.emitEvent(session, 'workflow:paused', {
+      executionId: session.id, workflowId: session.workflow.id,
+      timestamp: Date.now(), status: 'paused',
+      currentNodeId: node.id, reason: 'manual',
+    });
+  }
+
   private async executeWorkflowNodeAtIndex(
     session: ExecutionSession,
     node: WorkflowNode,
@@ -888,16 +910,7 @@ export class ExecutionManager {
     }
 
     if (session.pauseRequested) {
-      session.currentIndex = index;
-      session.status = 'paused';
-      session.pauseReason = 'manual';
-      session.pauseNodeId = node.id;
-      this.emitLog(session);
-      this.emitEvent(session, 'workflow:paused', {
-        executionId: session.id, workflowId: session.workflow.id,
-        timestamp: Date.now(), status: 'paused',
-        currentNodeId: node.id, reason: 'manual',
-      });
+      this.pauseManually(session, index);
       return 'paused';
     }
 

@@ -425,7 +425,13 @@ function formatWorkflowSteps(log: any, nodes: Array<{ id: string; type: string }
     }));
 }
 
-async function executeWorkflowSyncForMiniApp(args: Record<string, any>) {
+export interface MiniAppWorkflowControl {
+  action?: 'pause' | 'resume' | 'cancel';
+  onPaused?: () => void;
+  wake?: () => void;
+}
+
+export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, control?: MiniAppWorkflowControl) {
   const manager = getWorkflowExecutionManager();
   if (!manager) throw new Error('Workflow execution manager is not initialized');
 
@@ -436,6 +442,8 @@ async function executeWorkflowSyncForMiniApp(args: Record<string, any>) {
   const workflow = workflowService.getWorkflow(workflowId);
   if (!workflow) throw new Error(`Workflow not found: ${workflowId}`);
 
+  const cancelled = () => control?.action === 'cancel';
+  if (cancelled()) throw new Error('Execution stopped');
   const result = await manager.execute({
     workflowId,
     input: workflowObjectInput(args, 'input'),
@@ -450,16 +458,46 @@ async function executeWorkflowSyncForMiniApp(args: Record<string, any>) {
     MAX_WORKFLOW_SYNC_TIMEOUT_MS,
     Math.max(WORKFLOW_POLL_INTERVAL_MS, workflowNumberInput(args, 'max_wait_ms', DEFAULT_WORKFLOW_SYNC_TIMEOUT_MS)),
   );
-  const startedAt = Date.now();
+  let deadline = Date.now() + timeoutMs;
   let log: any = null;
   let status = result.status;
+  let pauseRequested = false;
 
-  while (Date.now() - startedAt < timeoutMs) {
+  while (Date.now() < deadline) {
     const recovery = manager.getExecutionRecovery({ workflowId, executionId: result.executionId }, 'mini-app');
     log = recovery.execution?.log ?? workflowService.getExecutionLog(workflowId, result.executionId);
     status = log?.status ?? recovery.execution?.status ?? status;
+    if (cancelled()) {
+      manager.stop(result.executionId);
+      throw new Error('Execution stopped');
+    }
+    // 只接管本服务请求的暂停。继续使用同一次执行，暂停期间不计入超时。
+    if (status === 'paused' && pauseRequested && control) {
+      if (control.action === 'pause') {
+        const pausedAt = Date.now();
+        control.onPaused?.();
+        if (control.action === 'pause') await new Promise<void>(resolve => { control.wake = resolve; });
+        control.wake = undefined;
+        deadline += Date.now() - pausedAt;
+        continue;
+      }
+      pauseRequested = false;
+      await manager.resume(result.executionId);
+      continue;
+    }
     if (status !== 'running') break;
-    await sleep(WORKFLOW_POLL_INTERVAL_MS);
+    if (control?.action === 'pause' && !pauseRequested) {
+      manager.pause(result.executionId);
+      pauseRequested = true;
+    }
+    if (!control) await sleep(WORKFLOW_POLL_INTERVAL_MS);
+    else {
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, WORKFLOW_POLL_INTERVAL_MS);
+        control.wake = () => { clearTimeout(timer); resolve(); };
+      });
+      control.wake = undefined;
+    }
   }
 
   log = log ?? workflowService.getExecutionLog(workflowId, result.executionId);

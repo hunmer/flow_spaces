@@ -6,7 +6,7 @@ import * as miniAppStore from '../storage/mini-app-store.js';
 import { getMiniAppsDir } from '../storage/json-store.js';
 import { broadcastToWorkspace } from '../ws/connection-manager.js';
 import { failTask, finishTask, listTasks, startTask } from './mini-app-tasks.js';
-import { BUILTIN_PLUGIN_ID, executeMiniAppBuiltinTool } from './builtin-tools/mini-app-tools.js';
+import { BUILTIN_PLUGIN_ID, executeWorkflowSyncForMiniApp, type MiniAppWorkflowControl } from './builtin-tools/mini-app-tools.js';
 
 export type ServiceHandler = (payload: any, ctx: MiniAppServiceContext) => unknown | Promise<unknown>;
 
@@ -23,12 +23,15 @@ export interface MiniAppServiceContext {
   /** 当前正在进行的任务（含 executorId），供客户端按发起者过滤显示队列 */
   listRunningTasks(): unknown[];
   /** 仅可执行应用声明的工作流，使用该应用保存的插件配置。 */
-  runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>): Promise<unknown>;
+  runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>, onPaused?: () => void): Promise<unknown>;
+  /** 仅控制当前应用服务发起的任务，不接受外部工作流执行 ID。 */
+  controlWorkflow(taskId: string, action: 'pause' | 'resume' | 'cancel'): boolean;
   /** 向该 projectId 频道广播任意事件 */
   broadcast(event: string, data: unknown): void;
 }
 
 const registries = new Map<string, Map<string, ServiceHandler>>();
+const workflowControls = new Map<string, MiniAppWorkflowControl>();
 
 function servicesDir(projectId: string): string {
   return join(getProjectDir(projectId), 'src', 'services');
@@ -78,6 +81,7 @@ function loadRegistry(projectId: string): Map<string, ServiceHandler> {
 }
 
 function makeContext(projectId: string): MiniAppServiceContext {
+  const controlKey = (taskId: string) => JSON.stringify([projectId, taskId]);
   return {
     projectId,
     projectDir: getProjectDir(projectId),
@@ -94,7 +98,14 @@ function makeContext(projectId: string): MiniAppServiceContext {
       return next;
     },
     listRunningTasks: () => listTasks(projectId).filter((t) => t.status === 'running'),
-    runWorkflow: async (taskId, workflowId, input) => {
+    controlWorkflow: (taskId, action) => {
+      const control = workflowControls.get(controlKey(taskId));
+      if (!control || control.action === 'cancel' || !['pause', 'resume', 'cancel'].includes(action)) return false;
+      control.action = action;
+      control.wake?.();
+      return true;
+    },
+    runWorkflow: async (taskId, workflowId, input, onPaused) => {
       const project = miniAppStore.getProject(projectId);
       if (!project?.enabledPlugins?.includes(BUILTIN_PLUGIN_ID) || !project.enabledWorkflows?.includes(workflowId)) {
         throw new Error(`Workflow "${workflowId}" is not enabled for mini-app "${projectId}"`);
@@ -106,15 +117,19 @@ function makeContext(projectId: string): MiniAppServiceContext {
       const pluginConfigs = saved ? JSON.parse(saved.toString('utf8')).pluginConfigs : undefined;
       const toolName = 'execute_workflow_sync';
       startTask({ projectId, taskId, pluginId: BUILTIN_PLUGIN_ID, toolName, executorId: 'service', meta: { workflowId } });
+      const control: MiniAppWorkflowControl = { onPaused };
+      workflowControls.set(controlKey(taskId), control);
       try {
-        const result = await executeMiniAppBuiltinTool(toolName, {
+        const result = await executeWorkflowSyncForMiniApp({
           workflow_id: workflowId, input, plugin_configs: pluginConfigs, max_wait_ms: 3_600_000,
-        }, projectId, taskId);
+        }, control);
         finishTask(projectId, taskId, undefined);
         return result;
       } catch (error) {
         failTask(projectId, taskId, error instanceof Error ? error.message : String(error));
         throw error;
+      } finally {
+        workflowControls.delete(controlKey(taskId));
       }
     },
     broadcast: (event, data) => broadcastToWorkspace(projectId, event, data),
@@ -132,6 +147,10 @@ export async function invokeService(projectId: string, name: string, payload: un
 
 /** 项目删除/卸载时清理缓存。 */
 export function unloadServices(projectId: string): void {
+  const ctx = makeContext(projectId);
+  for (const task of listTasks(projectId)) {
+    if (task.status === 'running') ctx.controlWorkflow(task.taskId, 'cancel');
+  }
   registries.delete(projectId);
 }
 

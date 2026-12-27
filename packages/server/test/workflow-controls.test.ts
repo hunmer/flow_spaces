@@ -26,6 +26,7 @@ test('plugin argument conversion follows the declared data type', () => {
 async function run(
   control: Partial<Pick<WorkflowNode, 'type' | 'data' | 'nodeState' | 'breakpoint'>>,
   request?: InteractionManager['request'],
+  pauseAtAction = false,
 ) {
   const nodes: WorkflowNode[] = ['start', 'action', 'end'].map(id => ({
     type: id, id, label: id, position: { x: 0, y: 0 }, data: {},
@@ -41,7 +42,10 @@ async function run(
   let done!: () => void;
   const finished = new Promise<void>(resolve => { done = resolve; });
   const manager = new ExecutionManager({
-    emit: channel => {
+    emit: (channel, payload) => {
+      if (pauseAtAction && channel === 'node:start' && (payload as { nodeId: string }).nodeId === 'action') {
+        manager.pause('execution');
+      }
       if (channel === 'workflow:completed' || channel === 'workflow:error') done();
     },
     interactionManager: { request } as InteractionManager,
@@ -62,6 +66,19 @@ test('disabled aborts the workflow, skipped allows downstream execution', async 
     assert.equal(session.steps.some(step => step.nodeId === 'end' && step.status === 'completed'),
       nodeState === 'skipped');
   }
+});
+
+test('manual pause drains the active node, then resumes without skipping or repeating work', { timeout: 3000 }, async () => {
+  const { manager, session, finished } = await run({}, undefined, true);
+  assert.equal(session.status, 'paused');
+  assert.equal(session.pauseReason, 'manual');
+  assert.equal(session.pauseNodeId, 'end');
+  assert.deepEqual(session.steps.map(s => s.nodeId), ['start', 'action']);
+  await manager.resume(session.id);
+  await finished;
+  assert.equal(session.status, 'completed');
+  assert.deepEqual(session.steps.map(s => s.nodeId), ['start', 'action', 'end']);
+  assert.ok(session.steps.every(s => s.status === 'completed'));
 });
 
 for (const breakpoint of ['start', 'end'] as const) {

@@ -23,7 +23,10 @@ test('mini-app service workflows enforce dependencies, track execution and use s
   const { listTasks } = await import('../src/services/mini-app-tasks.js');
   const workflowId = 'c6730a9e-4ca1-43c7-a46d-121c7b55df7d';
   const { id } = store.createProject({ name: 'service-test', type: 'react', mainFile: 'index.jsx',
-    files: { 'services/test.js': "export default { execute: (id, ctx) => ctx.runWorkflow('job', id, { test: true }) }" } });
+    files: { 'services/test.js': `export default {
+      execute: (id, ctx) => ctx.runWorkflow('job', id, { test: true }, () => ctx.writeConfig('paused.json', true)),
+      control: (action, ctx) => ctx.controlWorkflow('job', action)
+    }` } });
   await assert.rejects(invokeService(id, 'execute', workflowId), /not enabled/);
   store.updateProject(id, { enabledPlugins: ['@flow-spaces/builtin'], enabledWorkflows: [workflowId] });
   await assert.rejects(invokeService(id, 'execute', 'unknown'), /not enabled/);
@@ -47,4 +50,38 @@ test('mini-app service workflows enforce dependencies, track execution and use s
   assert.equal((await run as { status: string }).status, 'completed');
   assert.equal(calls, 1);
   assert.equal(listTasks(id)[0].status, 'completed');
+
+  let status = 'running';
+  const actions: string[] = [];
+  setWorkflowExecutionManager({
+    async execute() {
+      actions.push('start');
+      return { executionId: 'active', status };
+    },
+    pause(key: string) { actions.push('pause ' + key); status = 'paused'; },
+    async resume(key: string) { actions.push('resume ' + key); status = 'completed'; },
+    stop(key: string) { actions.push('stop ' + key); status = 'error'; },
+    getExecutionRecovery() { return { execution: { status, log: { status, steps: [] } } }; },
+  } as unknown as Parameters<typeof setWorkflowExecutionManager>[0]);
+  const pending = invokeService(id, 'execute', workflowId);
+  const other = store.createProject({ name: 'other', type: 'react', mainFile: 'index.jsx',
+    files: { 'services/test.js': "export default { cancel: (_, ctx) => ctx.controlWorkflow('job', 'cancel') }" } });
+  assert.equal(await invokeService(other.id, 'cancel', null), false);
+  assert.equal(await invokeService(id, 'control', 'pause'), true);
+  for (let i = 0; i < 60 && !store.readConfig(id, 'paused.json'); i++) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  assert.ok(store.readConfig(id, 'paused.json'));
+  assert.equal(await invokeService(id, 'control', 'resume'), true);
+  await pending;
+  assert.deepEqual(actions, ['start', 'pause active', 'resume active']);
+  assert.equal(await invokeService(id, 'control', 'cancel'), false);
+
+  status = 'running';
+  const cancelled = invokeService(id, 'execute', workflowId);
+  while (actions.length < 4) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await invokeService(id, 'control', 'cancel'), true);
+  await assert.rejects(cancelled, /Execution stopped/);
+  assert.equal(actions.at(-1), 'stop active');
+  assert.equal(listTasks(id)[0].status, 'failed');
 });
