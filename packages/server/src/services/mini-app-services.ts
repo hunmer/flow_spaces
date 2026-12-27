@@ -5,7 +5,8 @@ import { getProjectDir } from '../storage/mini-app-store.js';
 import * as miniAppStore from '../storage/mini-app-store.js';
 import { getMiniAppsDir } from '../storage/json-store.js';
 import { broadcastToWorkspace } from '../ws/connection-manager.js';
-import { listTasks } from './mini-app-tasks.js';
+import { failTask, finishTask, listTasks, startTask } from './mini-app-tasks.js';
+import { BUILTIN_PLUGIN_ID, executeMiniAppBuiltinTool } from './builtin-tools/mini-app-tools.js';
 
 export type ServiceHandler = (payload: any, ctx: MiniAppServiceContext) => unknown | Promise<unknown>;
 
@@ -21,6 +22,8 @@ export interface MiniAppServiceContext {
   updateConfig(path: string, updater: (prev: unknown) => unknown): unknown;
   /** 当前正在进行的任务（含 executorId），供客户端按发起者过滤显示队列 */
   listRunningTasks(): unknown[];
+  /** 仅可执行应用声明的工作流，使用该应用保存的插件配置。 */
+  runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>): Promise<unknown>;
   /** 向该 projectId 频道广播任意事件 */
   broadcast(event: string, data: unknown): void;
 }
@@ -91,6 +94,29 @@ function makeContext(projectId: string): MiniAppServiceContext {
       return next;
     },
     listRunningTasks: () => listTasks(projectId).filter((t) => t.status === 'running'),
+    runWorkflow: async (taskId, workflowId, input) => {
+      const project = miniAppStore.getProject(projectId);
+      if (!project?.enabledPlugins?.includes(BUILTIN_PLUGIN_ID) || !project.enabledWorkflows?.includes(workflowId)) {
+        throw new Error(`Workflow "${workflowId}" is not enabled for mini-app "${projectId}"`);
+      }
+      if (!taskId || listTasks(projectId).some(t => t.taskId === taskId && t.status === 'running')) {
+        throw new Error('Missing or already running workflow task ID');
+      }
+      const saved = miniAppStore.readDataFile(projectId, `workflow-configs/${encodeURIComponent(workflowId)}.json`);
+      const pluginConfigs = saved ? JSON.parse(saved.toString('utf8')).pluginConfigs : undefined;
+      const toolName = 'execute_workflow_sync';
+      startTask({ projectId, taskId, pluginId: BUILTIN_PLUGIN_ID, toolName, executorId: 'service', meta: { workflowId } });
+      try {
+        const result = await executeMiniAppBuiltinTool(toolName, {
+          workflow_id: workflowId, input, plugin_configs: pluginConfigs, max_wait_ms: 3_600_000,
+        }, projectId, taskId);
+        finishTask(projectId, taskId, undefined);
+        return result;
+      } catch (error) {
+        failTask(projectId, taskId, error instanceof Error ? error.message : String(error));
+        throw error;
+      }
+    },
     broadcast: (event, data) => broadcastToWorkspace(projectId, event, data),
   };
 }
