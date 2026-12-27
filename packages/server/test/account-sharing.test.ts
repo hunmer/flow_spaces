@@ -13,7 +13,6 @@ import shares from '../src/routes/shares.js';
 import { createProject } from '../src/storage/mini-app-store.js';
 import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
 import { onSessionRevoked } from '../src/services/accounts.js';
-import { getPassword } from '../src/services/auth-store.js';
 
 test('anonymous, registered, promoted and root sharing access', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'flow-accounts-'));
@@ -49,9 +48,10 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   assert.deepEqual(await call('auth/me'), guest);
   await call('account/profile', '', 'PUT', { name: '访客' }, 401);
   await call('auth/login', '', 'POST', { password: '' }, 400);
-  const password = getPassword();
-  assert.ok(password);
-  const root = (await call('auth/login', '', 'POST', { password })).token;
+  const root = (await call('auth/login', '', 'POST', { password: 'admin123' })).token;
+  process.env.FLOW_SPACES_PASSWORD = 'custom-password';
+  await call('auth/login', '', 'POST', { password: 'admin123' }, 403);
+  await call('auth/login', '', 'POST', { password: 'custom-password' });
   assert.equal(verifyToken(root), true);
   const credentials = { username: 'Alice', password: 'test-password', role: 'root', displayName: '  爱丽丝  ' };
   const { token, user } = await call('auth/register', '', 'POST', credentials);
