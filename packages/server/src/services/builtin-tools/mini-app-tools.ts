@@ -428,6 +428,7 @@ function formatWorkflowSteps(log: any, nodes: Array<{ id: string; type: string }
 export interface MiniAppWorkflowControl {
   action?: 'pause' | 'resume' | 'cancel';
   onPaused?: () => void;
+  onProgress?: (progress: { done: number; total: number; label: string }) => void;
   wake?: () => void;
 }
 
@@ -462,6 +463,8 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
   let log: any = null;
   let status = result.status;
   let pauseRequested = false;
+  let lastProgress = '';
+  const nodeIds = new Set(workflow.nodes.map(node => node.id));
 
   while (Date.now() < deadline) {
     const recovery = manager.getExecutionRecovery({ workflowId, executionId: result.executionId }, 'mini-app');
@@ -470,6 +473,21 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
     if (cancelled()) {
       manager.stop(result.executionId);
       throw new Error('Execution stopped');
+    }
+    // 只报告工作流节点的进度，分支中跳过的节点已处理。不要暴露节点输入输出。
+    if (control?.onProgress && nodeIds.size && (status === 'running' || status === 'paused')) {
+      const done = new Set<string>();
+      let label = '';
+      for (const step of log?.steps ?? []) {
+        if (!nodeIds.has(step.nodeId)) continue;
+        if (step.status === 'completed' || step.status === 'skipped') done.add(step.nodeId);
+        if (step.status === 'running') label = step.nodeLabel || '';
+      }
+      const key = done.size + ':' + label;
+      if (key !== lastProgress) {
+        lastProgress = key;
+        control.onProgress({ done: done.size, total: nodeIds.size, label });
+      }
     }
     // 只接管本服务请求的暂停。继续使用同一次执行，暂停期间不计入超时。
     if (status === 'paused' && pauseRequested && control) {

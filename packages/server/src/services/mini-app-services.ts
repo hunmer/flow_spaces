@@ -23,7 +23,8 @@ export interface MiniAppServiceContext {
   /** 当前正在进行的任务（含 executorId），供客户端按发起者过滤显示队列 */
   listRunningTasks(): unknown[];
   /** 仅可执行应用声明的工作流，使用该应用保存的插件配置。 */
-  runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>, onPaused?: () => void): Promise<unknown>;
+  runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>, onPaused?: () => void,
+    onProgress?: MiniAppWorkflowControl['onProgress']): Promise<unknown>;
   /** 仅控制当前应用服务发起的任务，不接受外部工作流执行 ID。 */
   controlWorkflow(taskId: string, action: 'pause' | 'resume' | 'cancel'): boolean;
   /** 向该 projectId 频道广播任意事件 */
@@ -105,7 +106,7 @@ function makeContext(projectId: string): MiniAppServiceContext {
       control.wake?.();
       return true;
     },
-    runWorkflow: async (taskId, workflowId, input, onPaused) => {
+    runWorkflow: async (taskId, workflowId, input, onPaused, onProgress) => {
       const project = miniAppStore.getProject(projectId);
       if (!project?.enabledPlugins?.includes(BUILTIN_PLUGIN_ID) || !project.enabledWorkflows?.includes(workflowId)) {
         throw new Error(`Workflow "${workflowId}" is not enabled for mini-app "${projectId}"`);
@@ -117,7 +118,7 @@ function makeContext(projectId: string): MiniAppServiceContext {
       const pluginConfigs = saved ? JSON.parse(saved.toString('utf8')).pluginConfigs : undefined;
       const toolName = 'execute_workflow_sync';
       startTask({ projectId, taskId, pluginId: BUILTIN_PLUGIN_ID, toolName, executorId: 'service', meta: { workflowId } });
-      const control: MiniAppWorkflowControl = { onPaused };
+      const control: MiniAppWorkflowControl = { onPaused, onProgress };
       workflowControls.set(controlKey(taskId), control);
       try {
         const result = await executeWorkflowSyncForMiniApp({
