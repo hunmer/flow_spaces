@@ -46,6 +46,9 @@
     "unpublished": "未发布"
   },
   "pluginCard": {
+    "view": "插件界面",
+    "enableView": "请先启用插件",
+    "viewLoading": "正在加载插件界面…",
     "added": "已添加",
     "notAdded": "未添加",
     "installed": "已安装",

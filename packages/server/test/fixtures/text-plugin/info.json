@@ -6,6 +6,7 @@
   "author": { "name": "Flow Spaces" },
   "description": "Join text lines in a workflow or an agent tool.",
   "hasWorkflow": true,
+  "hasView": true,
   "config": [
     { "key": "prefix", "label": "Prefix", "type": "string", "value": "• " }
   ]

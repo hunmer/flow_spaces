@@ -8,6 +8,7 @@ import { resolveServerAssetUrl } from '@/lib/server';
 import type { StoreWorkflowPlugin, WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { PluginViewDialog } from './plugin-view-dialog';
 import { PluginIcon } from './workflow-plugin-icon';
 import { PluginToolDialog } from './plugin-tool-dialog';
 import { PluginDetailDialog } from './plugin-detail-dialog';
@@ -55,6 +56,7 @@ export function LocalPluginCard({
   onEnabledPluginsChange?: (plugins: string[]) => void;
 }) {
   const t = useTranslations('workflows');
+  const [viewOpen, setViewOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const canShowTools = Boolean(projectId && enabledPlugins && onEnabledPluginsChange);
@@ -101,6 +103,13 @@ export function LocalPluginCard({
           </div>
         ) : undefined}
       >
+        {plugin.hasView && plugin.type !== 'client' && (
+          <Button variant="outline" size="sm" className="h-7 text-caption-1-medium" disabled={!plugin.enabled}
+            title={plugin.enabled ? plugin.name : t('pluginCard.enableView')}
+            onClick={(event) => { event.stopPropagation(); setViewOpen(true); }}>
+            {t('pluginCard.view')}
+          </Button>
+        )}
         {plugin.config?.length ? (
           <PluginConfigSchemeControl
             pluginId={plugin.id}
@@ -129,6 +138,7 @@ export function LocalPluginCard({
         </Button>
       </PluginCardShell>
 
+      {viewOpen && plugin.enabled && <PluginViewDialog plugin={plugin} onOpenChange={setViewOpen} />}
       {canShowTools && (
         <PluginToolDialog
           open={toolsOpen}

@@ -46,6 +46,9 @@
     "unpublished": "Private"
   },
   "pluginCard": {
+    "view": "Open plugin",
+    "enableView": "Enable this plugin first",
+    "viewLoading": "Loading plugin…",
     "added": "Added",
     "notAdded": "Not added",
     "installed": "Installed",

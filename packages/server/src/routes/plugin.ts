@@ -98,6 +98,25 @@ router.delete('/:pluginId', (req: Request<{ pluginId: string }>, res: Response) 
   }
 });
 
+router.get('/:pluginId/view', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(pluginService.getPluginView(req.params.pluginId));
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/:pluginId/view/:action', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const result = await pluginService.invokePluginView(req.params.pluginId, req.params.action, req.body?.params);
+    res.json({ result });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 router.get('/:pluginId/config', (req: Request<{ pluginId: string }>, res: Response) => {
   try {
     res.json(pluginService.getPluginConfig(req.params.pluginId));

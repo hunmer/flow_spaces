@@ -76,6 +76,15 @@ function clearPluginRequestCache() {
 }
 
 export const pluginApi = {
+  async view(pluginId: string, action?: string, params?: unknown) {
+    const base = `/api/plugins/${encodeURIComponent(pluginId)}/view`;
+    const res = action ? await fetchWithAuth(`${base}/${encodeURIComponent(action)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ params }),
+    }) : await fetchWithAuth(base);
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || res.statusText);
+    return body;
+  },
   list(): Promise<PluginMeta[]> {
     return sdk.workflowPlugin.listAll(getPluginLocaleQuery());
   },

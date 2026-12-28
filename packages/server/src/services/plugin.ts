@@ -58,7 +58,13 @@ type ExecutablePlugin = {
   api: Record<string, any>;
 };
 
+type PluginView = {
+  html: string;
+  actions: Record<string, (params: unknown) => unknown>;
+};
+
 type PluginRuntimeState = {
+  view?: PluginView;
   activated: boolean;
   registeredActions: RegisteredPluginActions | null;
   localizedActions: Map<string, PluginActionDefinition[]>;
@@ -624,6 +630,10 @@ function createPluginContext(plugin: PluginMeta, dir: string, config?: Record<st
       info: (message: string) => console.info(`[plugin:${plugin.id}] ${message}`),
       warning: (message: string) => console.warn(`[plugin:${plugin.id}] ${message}`),
       error: (message: string) => console.error(`[plugin:${plugin.id}] ${message}`),
+    },
+    registerView: (view: PluginView) => {
+      const state = pluginRuntimeState.get(plugin.id);
+      if (state) state.view = view;
     },
     registerActions: (actions: RegisteredPluginActions) => {
       const state = pluginRuntimeState.get(plugin.id) ?? {
@@ -1203,6 +1213,27 @@ function getWorkflowEntryPath(pluginId: string): string | null {
   const workflowEntry = manifest.entries?.workflow || 'workflow.json';
   const workflowPath = path.join(dir, workflowEntry);
   return existsSync(workflowPath) ? workflowPath : null;
+}
+
+function getRegisteredView(pluginId: string) {
+  const plugin = listPlugins().find(item => item.id === pluginId);
+  if (!plugin?.enabled || !plugin.hasWorkflow || !plugin.hasView) throw new Error('Plugin view unavailable');
+  activatePlugin(plugin);
+  const state = pluginRuntimeState.get(pluginId);
+  if (!state?.activated || !state.view?.html) throw new Error('Plugin view not registered');
+  return state.view;
+}
+
+export function getPluginView(pluginId: string) {
+  return { html: getRegisteredView(pluginId).html };
+}
+
+export async function invokePluginView(pluginId: string, action: string, params: unknown) {
+  const { actions } = getRegisteredView(pluginId);
+  if (!Object.hasOwn(actions, action) || typeof actions[action] !== 'function') {
+    throw new Error('Unknown plugin view action');
+  }
+  return actions[action](params);
 }
 
 export function getWorkflowNodes(pluginId: string, locale?: string): NodeTypeDefinition[] {

@@ -224,6 +224,8 @@ export function wrapFetchWithDebug(next: typeof fetch): typeof fetch {
     else if (input instanceof URL) url = input.toString();
     else if (input && typeof input === 'object' && 'url' in input) url = String((input as Request).url);
     else url = String(input);
+    // OAuth responses can contain long-lived refresh tokens. Never log these exchanges.
+    if (/\/oauth2?\/(?:token|revoke)(?:[/?#]|$)/i.test(url)) return next(input, init);
     const method = (((init && init.method) as string) || 'GET').toUpperCase();
     const startedAt = Date.now();
     httpDebug('REQ', method, url, { via: 'fetch' });

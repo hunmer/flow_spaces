@@ -19,6 +19,15 @@ test('text example runs through the server plugin loader', async t => {
   const service = await import('../src/services/plugin.js');
   service.setPluginEnabled(id, true);
 
+  await t.test('view exposes only registered actions for an enabled plugin', async () => {
+    assert.deepEqual(service.getPluginView(id), { html: '<p>Example</p>' });
+    assert.deepEqual(await service.invokePluginView(id, 'echo', { value: 1 }), { value: 1 });
+    await assert.rejects(service.invokePluginView(id, 'constructor', {}), /Unknown plugin view action/);
+    service.setPluginEnabled(id, false);
+    await assert.rejects(service.invokePluginView(id, 'echo', {}), /unavailable/);
+    service.setPluginEnabled(id, true);
+  });
+
   await t.test('action factory localizes per request, then falls back to the other language, default or key', () => {
     const [zh] = service.getWorkflowNodes(id, 'zh-CN');
     const [en] = service.getWorkflowNodes(id, 'en-US');
@@ -62,4 +71,13 @@ test('text example runs through the server plugin loader', async t => {
     assert.deepEqual(service.getPluginConfig(id), { prefix: '• ' });
     assert.equal((await service.executePluginTool(id, 'unknown', args)).success, false);
   });
+});
+
+test('plugin OAuth exchanges skip HTTP debug logging', async t => {
+  const { wrapFetchWithDebug } = await import('../src/services/plugin-runtime-api.js');
+  const debug = t.mock.method(console, 'debug', () => {});
+  const request = wrapFetchWithDebug(async () => Response.json({ access_token: 'test' }));
+  const response = await request('https://example.com/auth/oauth2/token', { method: 'POST' });
+  assert.equal((await response.json()).access_token, 'test');
+  assert.equal(debug.mock.callCount(), 0);
 });
