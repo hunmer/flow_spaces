@@ -1177,6 +1177,16 @@ export class ExecutionManager {
           }
           return pluginService.executeWorkflowNode(node.type, resolvedData, {
             pluginConfigs: this.getExecutionConfig(session),
+            showMcpCard: (schema, cardCall) => this.deps.interactionManager.request({
+              clientId: session.ownerClientId,
+              executionId: session.id,
+              workflowId: session.workflow.id,
+              nodeId: node.id,
+              interactionType: 'mcp_card',
+              schema,
+              cardCall,
+              timeoutMs: 30 * 60_000,
+            }),
             logger: {
               info: (message) => appendLog('info', message),
               warning: (message) => appendLog('warning', message),

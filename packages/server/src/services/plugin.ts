@@ -1331,6 +1331,7 @@ export async function executeWorkflowNode(
   args: Record<string, any>,
   hooks: {
     pluginConfigs?: Record<string, Record<string, unknown>>;
+    showMcpCard?: (schema: unknown, call: import('./interaction-manager.js').CardCall) => Promise<unknown>;
     logger: {
       info(message: string): void;
       warning(message: string): void;
@@ -1359,6 +1360,7 @@ export async function executeWorkflowNode(
         nodeLabel: nodeType,
         upstream: {},
         logger: hooks.logger,
+        showMcpCard: hooks.showMcpCard,
       },
       args,
     ),

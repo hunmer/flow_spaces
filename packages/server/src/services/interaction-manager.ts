@@ -5,7 +5,11 @@ import { randomUUID } from 'node:crypto';
 import type { InteractionRequest, InteractionResponse, InteractionType } from '@flow-spaces/shared';
 import { sendToClient, onClientConnected, onClientDisconnected, setInteractionResponseHandler } from '../ws/connection-manager.js';
 
+export type CardCall = (name: string, args: Record<string, unknown>) =>
+  Promise<{ result: unknown; done: boolean }>;
+
 interface RequestInteractionParams {
+  cardCall?: CardCall
   clientId: string
   executionId: string
   workflowId: string
@@ -16,6 +20,8 @@ interface RequestInteractionParams {
 }
 
 interface PendingInteraction {
+  cardCall?: CardCall
+  busy?: boolean
   id: string
   clientId: string
   executionId: string
@@ -69,6 +75,7 @@ export class InteractionManager {
       }, timeoutMs);
 
       this.pending.set(id, {
+        cardCall: params.cardCall,
         id,
         clientId: params.clientId,
         executionId: params.executionId,
@@ -107,6 +114,10 @@ export class InteractionManager {
     const pending = this.pending.get(response.id);
     if (!pending || pending.clientId !== clientId) return;
 
+    if (pending.cardCall && !response.cancelled && !response.error) {
+      void this.callCard(pending, response.data);
+      return;
+    }
     clearTimeout(pending.timer);
     if (pending.reconnectTimer) clearTimeout(pending.reconnectTimer);
     this.pending.delete(response.id);
@@ -120,6 +131,35 @@ export class InteractionManager {
       return;
     }
     pending.resolve(response.data);
+  }
+
+  private async callCard(pending: PendingInteraction, data: unknown) {
+    if (!pending.cardCall || !data || typeof data !== 'object') return;
+    const { callId, name, args } = data as Record<string, unknown>;
+    if (typeof callId !== 'string' || typeof name !== 'string' || !args || typeof args !== 'object' || Array.isArray(args)) return;
+    const reply = (payload: object) => sendToClient(pending.clientId, {
+      event: 'workflow:card-result', data: { id: pending.id, callId, ...payload },
+    });
+    if (pending.busy) {
+      reply({ error: '卡片正在处理，请稍后重试' });
+      return;
+    }
+    pending.busy = true;
+    try {
+      const { result, done } = await pending.cardCall(name, args as Record<string, unknown>);
+      if (!this.pending.has(pending.id)) return;
+      reply({ result, done });
+      if (done) {
+        clearTimeout(pending.timer);
+        if (pending.reconnectTimer) clearTimeout(pending.reconnectTimer);
+        this.pending.delete(pending.id);
+        pending.resolve(result);
+      }
+    } catch (error) {
+      reply({ error: error instanceof Error ? error.message : '卡片调用失败' });
+    } finally {
+      pending.busy = false;
+    }
   }
 
   private handleClientDisconnect(clientId: string): void {

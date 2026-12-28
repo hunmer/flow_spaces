@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { InteractionRequest } from '@flow-spaces/shared';
+import { WorkflowMcpCard } from './workflow-mcp-card';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
@@ -131,6 +132,7 @@ export function WorkflowInteractionDialog({
 
   if (!request) return null;
 
+  const isCard = request.interactionType === 'mcp_card';
   const title = String(schema.title || (request.interactionType === 'dialog_prompt' ? t('promptTitle') : t('alertTitle')));
   const message = String(schema.message || schema.description || '');
   const selectionMode = String(schema.selectionMode || 'none');
@@ -163,7 +165,7 @@ export function WorkflowInteractionDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onCancel(request); }}>
-      <DialogContent className={request.interactionType === 'miniapp_confirm' ? 'max-w-5xl' : 'sm:max-w-lg'}>
+      <DialogContent className={isCard || request.interactionType === 'miniapp_confirm' ? 'max-w-5xl' : 'sm:max-w-lg'}>
         <DialogHeader>
           <DialogTitle className="text-sm">{title}</DialogTitle>
         </DialogHeader>
@@ -288,8 +290,9 @@ export function WorkflowInteractionDialog({
           </div>
         )}
 
+        {isCard && <WorkflowMcpCard request={request} onDone={onResolve} />}
         <DialogFooter>
-          {request.interactionType === 'miniapp_confirm' ? (
+          {isCard || request.interactionType === 'miniapp_confirm' ? (
             <Button variant="ghost" size="sm" onClick={() => onCancel(request)}>{t('cancel')}</Button>
           ) : (
             <>

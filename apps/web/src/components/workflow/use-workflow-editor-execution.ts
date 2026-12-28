@@ -338,6 +338,11 @@ export function useWorkflowEditorExecution({
   }, [getWorkflowWS]);
 
   const handleResolveInteraction = useCallback((request: InteractionRequest, data: unknown) => {
+    if (request.interactionType === 'mcp_card') {
+      // The server already resolved this interaction with the tool result.
+      setPendingInteraction(current => current?.id === request.id ? null : current);
+      return;
+    }
     sendInteractionResponse(request, data, false);
   }, [sendInteractionResponse]);
 
@@ -599,7 +604,7 @@ export function useWorkflowEditorExecution({
         workflowId: request.workflowId,
         nodeId: request.nodeId,
         interactionType: request.interactionType,
-        schema: request.schema,
+        schema: request.interactionType === 'mcp_card' ? undefined : request.schema,
       });
       setPendingInteraction(request);
     });

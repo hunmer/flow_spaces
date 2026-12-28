@@ -80,6 +80,7 @@ export type InteractionType =
   | 'node_execution'
   | 'table_confirm'
   | 'miniapp_confirm'
+  | 'mcp_card'
   | 'dialog_alert'
   | 'dialog_prompt'
   | 'dialog_form'
