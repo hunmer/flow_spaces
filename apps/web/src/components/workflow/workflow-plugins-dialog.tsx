@@ -11,6 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { readApiErrorMessage } from '@/lib/api-error';
 import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
 import { pluginApi, type StoreWorkflowPlugin, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { toPinyinSearchKey } from '@/lib/utils';
@@ -315,7 +316,7 @@ export function WorkflowPluginsPanel({
       updateWorkflowPlugins(installed.id, true);
       toast.success(t('installed', { name: installed.name }));
     } catch (error: any) {
-      toast.error(error?.message || t('installFailed'));
+      toast.error(t('installFailed') + ' · ' + plugin.name, { description: readApiErrorMessage(error) });
     } finally {
       setInstallingIds(prev => {
         const next = new Set(prev);
@@ -366,8 +367,9 @@ export function WorkflowPluginsPanel({
         failedRef.current.delete(id);
         ok = true;
       }
-    } catch {
+    } catch (error) {
       failedRef.current.add(id);
+      toast.error(sp?.name || id, { description: readApiErrorMessage(error) });
     } finally {
       if (ok) successCountRef.current += 1;
       else failCountRef.current += 1;

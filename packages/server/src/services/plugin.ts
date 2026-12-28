@@ -1,6 +1,6 @@
 import type { NodeTypeDefinition, PluginConfigField, PluginMeta } from '@flow-spaces/shared';
 import { ensureDir, getPluginsDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { builtinModules } from 'node:module';
@@ -923,7 +923,7 @@ async function fetchBuffer(url: string): Promise<Buffer> {
     const res = dispatcher ? await proxyFetch(url, { dispatcher }) : await fetch(url);
     if (!res.ok) {
       await res.body?.cancel();
-      throw new Error(`fetch ${url} failed: ${res.status}`);
+      throw new Error(`HTTP ${res.status} (${new URL(url).host})`);
     }
     return Buffer.from(await res.arrayBuffer());
   } finally {
@@ -935,37 +935,26 @@ async function fetchJson<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await fetchBuffer(url))) as T;
 }
 
-async function tryInstallStoreZip(pluginId: string, sourceUrl: string): Promise<boolean> {
-  try {
-    const zip = new AdmZip(await fetchBuffer(inferStoreZipUrl(sourceUrl)));
-    const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
-    ensureDir(pluginsDir());
-    if (existsSync(targetDir)) rmSync(targetDir, { recursive: true, force: true });
-    ensureDir(targetDir);
-    zip.extractAllTo(targetDir, true);
-
-    const entries = readdirSync(targetDir, { withFileTypes: true });
-    if (!readManifestFromDir(targetDir) && entries.length === 1 && entries[0].isDirectory()) {
-      const nestedDir = path.join(targetDir, entries[0].name);
-      const manifest = readManifestFromDir(nestedDir);
-      if (manifest) {
-        rmSync(targetDir, { recursive: true, force: true });
-        cpSync(nestedDir, targetDir, { recursive: true });
-      }
+async function tryInstallStoreZip(sourceUrl: string, targetDir: string): Promise<boolean> {
+  const zip = new AdmZip(await fetchBuffer(inferStoreZipUrl(sourceUrl)));
+  zip.extractAllTo(targetDir, true);
+  const entries = readdirSync(targetDir, { withFileTypes: true });
+  if (!readManifestFromDir(targetDir) && entries.length === 1 && entries[0].isDirectory()) {
+    const nestedDir = path.join(targetDir, entries[0].name);
+    if (readManifestFromDir(nestedDir)) {
+      const unpacked = path.join(path.dirname(targetDir), 'unpacked');
+      renameSync(nestedDir, unpacked);
+      rmSync(targetDir, { recursive: true });
+      renameSync(unpacked, targetDir);
     }
-
-    const manifest = readManifestFromDir(targetDir);
-    if (!manifest) throw new Error('Store plugin manifest not found');
-    if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
-    return true;
-  } catch (error) {
-    console.warn('[plugin] store zip install skipped', {
-      pluginId,
-      sourceUrl,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return false;
   }
+  return true;
+}
+
+function validateStorePlugin(pluginId: string, targetDir: string) {
+  const manifest = readManifestFromDir(targetDir);
+  if (!manifest) throw new Error('Store plugin manifest not found');
+  if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
 }
 
 function githubRawUrl(file: StoreFile): string {
@@ -995,13 +984,10 @@ async function listGithubStoreFiles(sourceUrl: string): Promise<StoreFile[] | nu
   return files;
 }
 
-async function tryInstallGithubStoreDir(pluginId: string, sourceUrl: string): Promise<boolean> {
+async function tryInstallGithubStoreDir(sourceUrl: string, targetDir: string): Promise<boolean> {
   const files = await listGithubStoreFiles(sourceUrl);
   if (!files?.length) return false;
 
-  const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
-  ensureDir(pluginsDir());
-  if (existsSync(targetDir)) rmSync(targetDir, { recursive: true, force: true });
 
   for (const file of files) {
     if (file.path.split('/').includes('node_modules')) continue;
@@ -1010,31 +996,32 @@ async function tryInstallGithubStoreDir(pluginId: string, sourceUrl: string): Pr
     writeFileSync(targetPath, await fetchBuffer(githubRawUrl(file)));
   }
 
-  const manifest = readManifestFromDir(targetDir);
-  if (!manifest) throw new Error('Store plugin manifest not found');
-  if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
   return true;
 }
 
-async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, fileList?: string[]): Promise<boolean> {
+async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, targetDir: string, fileList?: string[]): Promise<boolean> {
   const base = sourceUrl.replace(/\/+$/, '');
-  const targetDir = path.join(pluginsDir(), sanitizeStorePluginPath(sourceUrl));
   const manifestNames = ['plugin.json', 'manifest.json', 'info.json', 'web-plugin.json', 'package.json'];
   let manifestName = '';
   let manifest: PluginManifest | null = null;
 
-  for (const name of manifestNames) {
+  const errors: string[] = [];
+  const declared = manifestNames.filter(name => fileList?.includes(name));
+  for (const name of declared.length ? declared : manifestNames) {
     try {
       manifest = await fetchJson<PluginManifest>(`${base}/${name}`);
       if (manifest?.id || manifest?.name) {
         manifestName = name;
         break;
       }
-    } catch {
-      continue;
+      errors.push(name + ': missing id or name');
+    } catch (error) {
+      errors.push(name + ': ' + (error instanceof Error ? error.message : String(error)));
     }
   }
-  if (!manifest || !manifestName) return false;
+  if (!manifest || !manifestName) {
+    throw new Error(errors.join(', '));
+  }
 
   if ((manifest.id || pluginId) !== pluginId) throw new Error(`Store plugin id mismatch: ${manifest.id || ''}`);
 
@@ -1071,18 +1058,19 @@ async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, f
     for (const readme of README_FILENAMES) files.add(readme);
   }
 
-  ensureDir(pluginsDir());
-  if (existsSync(targetDir)) rmSync(targetDir, { recursive: true, force: true });
   ensureDir(targetDir);
 
   for (const file of files) {
+    if (path.isAbsolute(file) || file.split(/[\\/]/).includes('..')) throw new Error('Invalid plugin file: ' + file);
     try {
       const buffer = await fetchBuffer(`${base}/${file}`);
       const targetPath = path.join(targetDir, file);
       mkdirSync(path.dirname(targetPath), { recursive: true });
       writeFileSync(targetPath, buffer);
     } catch (error) {
-      if (file === manifestName || (hasFileList && file === 'package.json')) throw error;
+      if (file === manifestName || hasFileList) {
+        throw new Error(file + ': ' + (error instanceof Error ? error.message : String(error)));
+      }
     }
   }
 
@@ -1090,16 +1078,43 @@ async function tryInstallStoreCommonFiles(pluginId: string, sourceUrl: string, f
 }
 
 async function installStorePlugin(pluginId: string, sourceUrl: string, files?: string[]): Promise<boolean> {
-  const fromGithub = await tryInstallGithubStoreDir(pluginId, sourceUrl).catch((error) => {
-    console.warn('[plugin] github store install skipped', {
-      pluginId,
-      sourceUrl,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return false;
-  });
-  if (fromGithub || await tryInstallStoreZip(pluginId, sourceUrl)) return true;
-  return tryInstallStoreCommonFiles(pluginId, sourceUrl, files);
+  const root = pluginsDir();
+  const target = path.join(root, sanitizeStorePluginPath(sourceUrl));
+  if (path.dirname(target) !== root) throw new Error('Invalid store plugin directory');
+  ensureDir(root);
+  const temp = mkdtempSync(path.join(root, '.install-'));
+  const incoming = path.join(temp, 'incoming');
+  const previous = path.join(temp, 'previous');
+  const errors: string[] = [];
+  try {
+    for (const [label, download] of [
+      ['GitHub', () => tryInstallGithubStoreDir(sourceUrl, incoming)],
+      ['ZIP', () => tryInstallStoreZip(sourceUrl, incoming)],
+      ['Files', () => tryInstallStoreCommonFiles(pluginId, sourceUrl, incoming, files)],
+    ] as const) {
+      try {
+        if (!await download()) continue;
+        validateStorePlugin(pluginId, incoming);
+      } catch (error) {
+        errors.push(label + ': ' + (error instanceof Error ? error.message : String(error)));
+        rmSync(incoming, { recursive: true, force: true });
+        continue;
+      }
+      if (existsSync(target)) renameSync(target, previous);
+      try {
+        renameSync(incoming, target);
+      } catch (error) {
+        if (existsSync(previous)) renameSync(previous, target);
+        throw error;
+      }
+      rmSync(previous, { recursive: true, force: true });
+      return true;
+    }
+    if (findTemplatePluginDir(pluginId)) return false;
+    throw new Error(errors.reverse().join(' | '));
+  } finally {
+    if (!existsSync(previous)) rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 function recordPluginInstallation(plugin: PluginMeta, storeMd5?: string | null): PluginMeta {

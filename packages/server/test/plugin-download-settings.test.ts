@@ -74,3 +74,27 @@ test('plugin downloads and npm use the saved proxy and registry', async (t) => {
   assert.equal((await put(mirror, '')).status, 200);
   assert.deepEqual(await get(), { registry: mirror, proxy: '' });
 });
+
+test('failed store downloads report the missing file and preserve the installed plugin', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'flow-store-'));
+  const original = process.env;
+  const plugins = join(dir, 'plugins');
+  process.env = { ...original, FLOW_SPACES_DATA_DIR: dir, FLOW_SPACES_PLUGINS_DIR: plugins };
+  let fail = false;
+  const store = createServer((req, res) => {
+    if (req.url === '/example/info.json') return res.end(JSON.stringify({ id: 'example', name: 'Example' }));
+    if (req.url === '/example/actions.js' && !fail) return res.end('module.exports = []');
+    res.writeHead(req.url === '/example/actions.js' ? 503 : 404).end();
+  });
+  t.after(() => {
+    store.close();
+    process.env = original;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const url = await listen(store) + '/example';
+  const install = () => installTemplatePlugin('example', url, undefined, ['info.json', 'actions.js']);
+  await install();
+  fail = true;
+  await assert.rejects(install(), /actions\.js.*503/);
+  assert.equal(readFileSync(join(plugins, 'example/actions.js'), 'utf8'), 'module.exports = []');
+});

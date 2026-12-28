@@ -9,6 +9,7 @@ import { Chip } from '@/components/base/badges/chip';
 import type { MiniAppProject } from '@flow-spaces/sdk';
 import { normalizeWorkflowKey } from '@/lib/mini-app-workflows';
 import { sdk } from '@/lib/sdk';
+import { readApiErrorMessage } from '@/lib/api-error';
 import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
 import { pluginApi, type StoreWorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { installWorkflowTemplateFromStore } from '@/lib/workflow-template-install';
@@ -105,8 +106,8 @@ export function MiniAppDependencyGuard({ project, onPass }: {
         }
         try {
           await pluginApi.installFromStore(sp.id, resolveStoreUrl(`plugins/${sp.path}`), sp.md5, sp.type, sp.files);
-        } catch {
-          failures.push(pluginId);
+        } catch (error) {
+          failures.push(`${pluginId}: ${readApiErrorMessage(error)}`);
         }
         bump();
       }
