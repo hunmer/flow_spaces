@@ -6,6 +6,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { RiFileCopyLine } from '@remixicon/react';
+import { toast } from 'sonner';
+import { fetchWithAuth } from '@/lib/auth';
+import { copyToClipboard } from '@/lib/utils';
 import { Trash2Icon, UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +26,7 @@ export function AccountPanel() {
   const applyProfile = useAccountStore((s) => s.applyProfile);
 
   const [userName, setUserName] = useState(name);
+  const [copying, setCopying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +41,25 @@ export function AccountPanel() {
   useEffect(() => {
     setUserName(name);
   }, [name]);
+
+  const handleCopyToken = async () => {
+    setCopying(true);
+    try {
+      const response = await fetchWithAuth('/api/auth/access-token', { method: 'POST' });
+      if (!response.ok) throw new Error(String(response.status));
+      const { token } = await response.json();
+      if (!token) {
+        toast.message(t('apiTokenMissing'));
+        return;
+      }
+      await copyToClipboard(token);
+      toast.success(t('apiTokenCopied'));
+    } catch {
+      toast.error(t('apiTokenCopyFailed'));
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -146,6 +170,14 @@ export function AccountPanel() {
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
+      </section>
+      <section className="flex flex-col items-start gap-3">
+        <h3 className="text-body-medium text-foreground">{t('apiToken')}</h3>
+        <p className="text-body-regular text-muted-foreground">{t('apiTokenHint')}</p>
+        <Button type="button" size="sm" variant="outline" disabled={copying} onClick={handleCopyToken}>
+          <RiFileCopyLine aria-hidden="true" />
+          {t('copyApiToken')}
+        </Button>
       </section>
     </div>
   );

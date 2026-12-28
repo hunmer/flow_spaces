@@ -42,6 +42,9 @@ router.post('/logout', (_req, res) => {
 });
 
 // All remaining routes are root-only under authMiddleware.
+router.post('/access-token', (_req, res) => {
+  res.json({ token: getAccessToken() || null });
+});
 router.get('/users', (_req, res) => res.json(listAccounts()));
 router.put('/users/:username', (req, res) => {
   const role = req.body?.role;
