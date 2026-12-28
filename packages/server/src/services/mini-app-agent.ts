@@ -585,6 +585,84 @@ function createMiniAppAgentFunctionTools(
   return { functionTools, apiMethodNames, hasAgentFilePermission };
 }
 
+const unchangedResult = { unchanged: true, retryWith: { _fullResult: true } };
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_, item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+  });
+}
+
+function toolArgs(input: unknown) {
+  const { _fullResult, ...args } = (input ?? {}) as Record<string, unknown>;
+  return { full: _fullResult === true, args };
+}
+
+// 每次运行独立创建。历史结果只用于比较，补取原文只重放本轮刚省略的结果。
+export function compactMiniAppTools(
+  tools: AgentFunctionTool[],
+  history: Pick<miniAppStore.MiniAppChatMessage, 'toolCalls'>[],
+): AgentFunctionTool[] {
+  const previous = new Map<string, unknown>();
+  const omitted = new Set<string>();
+  for (const message of history) {
+    for (const { name, input, result } of message.toolCalls ?? []) {
+      if (result && typeof result === 'object' && 'unchanged' in result
+        && stableJson(result) === stableJson(unchangedResult)) continue;
+      previous.set(stableJson([name, toolArgs(input).args]), result);
+    }
+  }
+
+  return tools.map(tool => {
+    const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+    if (tool.name === 'askUserQuestions' || tool.annotations?.destructive
+      || '_fullResult' in properties || tool.executeWithToolUseId) return tool;
+    return {
+      ...tool,
+      inputSchema: {
+        ...tool.inputSchema,
+        properties: {
+          ...properties,
+          _fullResult: { type: 'boolean', description: 'After unchanged, pass true with the same arguments to retrieve the full result.' },
+        },
+      },
+      execute: async (input: unknown) => {
+        const { full, args } = toolArgs(input);
+        const key = stableJson([tool.name, args]);
+        if (full && omitted.has(key)) return previous.get(key);
+        let result: unknown;
+        try {
+          result = await tool.execute(args);
+        } catch (error) {
+          omitted.delete(key);
+          previous.delete(key);
+          throw error;
+        }
+        omitted.delete(key);
+        if (result == null || isErrorToolResult(result)
+          || (typeof result === 'object' && (('error' in result && result.error) || ('ok' in result && result.ok === false)))) {
+          previous.delete(key);
+          return result;
+        }
+        const last = previous.get(key);
+        // 工具可能复用并修改同一个对象，保留本次返回的 JSON 快照。
+        const snapshot = stableJson(result);
+        if (snapshot === undefined) {
+          previous.delete(key);
+          return result;
+        }
+        previous.set(key, JSON.parse(snapshot));
+        if (!full && last != null && stableJson(last) === snapshot) {
+          omitted.add(key);
+          return unchangedResult;
+        }
+        return result;
+      },
+    };
+  });
+}
+
 export async function rerunMiniAppAgentTool(
   projectId: string,
   agentId: string,
@@ -601,7 +679,7 @@ export async function rerunMiniAppAgentTool(
   if (toolName === 'askUserQuestions') throw new Error('Interactive questions cannot be rerun directly');
 
   const { functionTools } = createMiniAppAgentFunctionTools(projectId, project, entry);
-  const tool = functionTools.find((candidate) => candidate.name === toolName);
+  const tool = compactMiniAppTools(functionTools, []).find((candidate) => candidate.name === toolName);
   if (!tool) throw new Error(`Tool not found or disabled: ${toolName}`);
   return tool.execute(input);
 }
@@ -668,8 +746,8 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
   // 读取本 session 已落盘的历史消息作为上下文（不含当前轮，按时间升序），
   // 用与 chat agent 一致的 "Conversation history:" 文本块拼进 systemPrompt。
   const history = miniAppStore.listAgentChats(projectId, sessionId)
-    .filter((m) => m.agentId === agentId)
-    .map((m) => ({ role: m.role, content: m.content }));
+    .filter((m) => m.agentId === agentId);
+  sections.push('Use information already in context without rechecking unless freshness matters. An unchanged result means the same tool and arguments returned the same data. Only if you need the missing details, repeat with the same arguments plus _fullResult: true to retrieve the omitted result.');
   const historyBlock = formatSimpleConversationHistory(history);
   if (historyBlock) sections.push(historyBlock);
   const systemPrompt = sections.join('\n\n');
@@ -700,7 +778,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
   });
   const result = await runtime.execute(message, getProjectDir(projectId), {
     systemPrompt,
-    functionTools,
+    functionTools: compactMiniAppTools(functionTools, history.filter(m => (m.route ?? '/') === (route ?? '/'))),
     maxTurns: 20,
     onEvent: (event) => {
       if (event.type === 'output') {

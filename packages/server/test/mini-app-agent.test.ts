@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  compactMiniAppTools,
   compileApiJs,
   compileToolsJs,
   buildApiFunctionTools,
@@ -210,4 +211,44 @@ test('resolveAgentCredentials: nothing configured → empty (caller falls back t
   const resolved = resolveAgentCredentials({}, []);
   assert.equal(resolved.modelId, undefined);
   assert.equal(resolved.apiKey, undefined);
+});
+
+test('compactMiniAppTools checks fresh data and replays omitted results without repeating actions', async () => {
+  const inputs: unknown[] = [];
+  let value = 1;
+  const [tool] = compactMiniAppTools([{
+    name: 'lookup', description: '', inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
+    execute: async input => { inputs.push(input); return { value }; },
+  }], []);
+  const args = { id: 'a' };
+  assert.ok((tool.inputSchema.properties as any)._fullResult);
+  assert.deepEqual(await tool.execute(args), { value: 1 });
+  const same = { unchanged: true, retryWith: { _fullResult: true } };
+  assert.deepEqual(await tool.execute(args), same);
+  value = 2;
+  assert.deepEqual(await tool.execute({ ...args, ...same.retryWith }), { value: 1 });
+  assert.equal(inputs.length, 2);
+  assert.deepEqual(await tool.execute(args), { value: 2 });
+  assert.deepEqual(await tool.execute({ id: 'b' }), { value: 2 });
+  assert.deepEqual(await tool.execute({ ...args, _fullResult: true }), { value: 2 });
+  assert.deepEqual(inputs.at(-1), args);
+});
+
+test('compactMiniAppTools compares across turns, skips markers and keeps errors visible', async () => {
+  const name = 'lookup';
+  const input = { a: 1, b: 2 };
+  const same = { unchanged: true, retryWith: { _fullResult: true } };
+  let result: unknown = { x: 1, y: 2 };
+  const raw = { name, description: '', inputSchema: {}, execute: async () => result };
+  const [tool] = compactMiniAppTools([raw], [{ toolCalls: [
+    { name, input, result: { y: 2, x: 1 } },
+    { name, input, result: same },
+  ] }]);
+  assert.deepEqual(await tool.execute({ b: 2, a: 1 }), same);
+  assert.deepEqual(await compactMiniAppTools([raw], [])[0].execute(input), result);
+  result = { success: false, error: 'failed' };
+  assert.deepEqual(await tool.execute(input), result);
+  assert.deepEqual(await tool.execute(input), result);
+  result = { x: 1, y: 2 };
+  assert.deepEqual(await tool.execute(input), result);
 });
