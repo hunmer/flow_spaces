@@ -658,7 +658,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
   if (apiMethodNames.length) {
     sections.push([
       `Available project api.js methods: ${apiMethodNames.join(', ')}.`,
-      `Use get_mini_app_tools with the current mini-app id to inspect descriptions and input schemas before calling project api.js methods.`,
+      `Call get_mini_app_tools with the current mini-app id only if you are unsure about the purpose or parameters of a project api.js method.`,
     ].join(' '));
   }
   if (toolsCfg.plugin && project.enabledPlugins?.length) {
