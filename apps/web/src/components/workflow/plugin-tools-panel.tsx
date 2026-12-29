@@ -7,7 +7,7 @@ import { Chip } from '@/components/base/badges/chip';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { PluginIcon } from './workflow-plugin-icon';
 import type { WorkflowPlugin } from '@/lib/workflow-plugin-api';
 
@@ -71,9 +71,7 @@ export function PluginToolsPanel({
               >
                 <div className="flex items-center gap-2 bg-muted/40 px-3 py-2">
                   <PluginIcon
-                    source={plugin.iconPath
-                      ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-                      : { type: 'builtin', variant: 'local' }}
+                    source={pluginIconSource(plugin)}
                   />
                   <div className="min-w-0 flex-1">
                     <span className="text-xs font-medium">{plugin.name}</span>

@@ -15,11 +15,10 @@ import { MiniAppEditDialog } from './mini-apps-edit-dialog';
 import { AgentIcon } from '@/components/common/agent-icon';
 import { FeatureCard } from '@/components/ui/feature-card';
 import { sdk } from '@/lib/sdk';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { PluginAvatar } from '@/components/workflow/workflow-plugin-icon';
 import { miniAppPreviewUrl } from '@/lib/mini-app-preview';
 import { loadMiniAppBackground } from '@/lib/mini-app-background';
 import { miniAppShortcutIcon } from '@/lib/mini-app-shortcut-icon';
-import { Avatar } from '@/components/base/avatar/avatar';
 
 interface MiniAppCardProps {
   project: MiniAppProject;
@@ -75,12 +74,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
     const ids = project.enabledPlugins;
     if (!ids?.length || !allPlugins?.length) return [];
     const enabledSet = new Set(ids);
-    return allPlugins
-      .filter(p => enabledSet.has(p.id))
-      .map(p => ({
-        imageUrl: p.iconPath ? resolveServerAssetUrl(`/api/plugins/${p.id}/icon`) : '',
-        name: p.name,
-      }));
+    return allPlugins.filter(p => enabledSet.has(p.id));
   }, [project.enabledPlugins, allPlugins]);
 
   const [loadedBackground, setLoadedBackground] = useState<string>();
@@ -217,14 +211,8 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
               {enabledPluginAvatars.length > 0 && (
                 /* base 无 AvatarGroup：flex -space-x 叠放多个 base Avatar */
                 <div className="flex -space-x-2">
-                  {enabledPluginAvatars.map(a => (
-                    <Avatar
-                      key={`${a.name}-${a.imageUrl}`}
-                      size="xs"
-                      src={a.imageUrl || undefined}
-                      initials={a.name.charAt(0).toUpperCase()}
-                      className="ring-2 ring-background-primary-default"
-                    />
+                  {enabledPluginAvatars.map(plugin => (
+                    <PluginAvatar key={plugin.id} plugin={plugin} />
                   ))}
                 </div>
               )}

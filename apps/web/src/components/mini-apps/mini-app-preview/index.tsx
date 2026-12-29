@@ -6,20 +6,19 @@ import { useTranslations } from 'next-intl';
 import type { PluginConfigField, Workflow } from '@flow-spaces/shared';
 import { sdk } from '@/lib/sdk';
 import { pluginApi, pluginConfigSchemeApi, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { getWS } from '@/lib/ws';
 import { cn } from '@/lib/utils';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Progress, ProgressIndicator, ProgressTrack } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar } from '@/components/base/avatar/avatar';
 import { useMiniAppFastLoading, useMiniAppLoadingStore } from '@/stores/mini-app-loading';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Info, AlertTriangle, MessageSquareText, Monitor, RefreshCw, Workflow as WorkflowIcon, Zap } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { MiniAppRenderer, type MiniAppTaskEvent } from '../mini-app-renderer';
-import { PluginIcon } from '@/components/workflow/workflow-plugin-icon';
+import { PluginAvatar, PluginIcon } from '@/components/workflow/workflow-plugin-icon';
 import { PluginConfigDialog } from '@/components/plugins/plugin-config-dialog';
 import { PluginConfigSchemeControl } from '@/components/plugins/plugin-config-scheme-control';
 import { WorkflowPluginsDialog } from '@/components/workflow/workflow-plugins-dialog';
@@ -77,7 +76,7 @@ export interface MiniAppPreviewProps {
 
 /** 启用插件头像叠放组（BoardUI Avatar；迁移自 ui/avatar-group 的最小子集：叠放 + hover 悬浮卡） */
 function PluginAvatarGroup({ avatars, renderHoverCard }: {
-  avatars: { imageUrl: string; name: string }[];
+  avatars: WorkflowPlugin[];
   renderHoverCard: (index: number) => React.ReactNode;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
@@ -85,18 +84,12 @@ function PluginAvatarGroup({ avatars, renderHoverCard }: {
     <div className="z-10 flex -space-x-2">
       {avatars.map((a, i) => (
         <div
-          key={i}
+          key={a.id}
           className="relative rounded-full hover:z-10"
           onMouseEnter={() => setHovered(i)}
           onMouseLeave={() => setHovered(null)}
         >
-          <Avatar
-            size="xs"
-            src={a.imageUrl || undefined}
-            alt={a.name}
-            initials={a.name.charAt(0).toUpperCase()}
-            className="ring-2 ring-background-primary-default"
-          />
+          <PluginAvatar plugin={a} />
           {hovered === i && (
             <div className="absolute left-0 top-full z-50 pt-1">
               {renderHoverCard(i)}
@@ -262,13 +255,6 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
     return enabledPlugins.filter(id => id !== '@flow-spaces/builtin' && !installedSet.has(id));
   }, [enabledPlugins, allPlugins]);
 
-  const enabledPluginAvatars = useMemo(() => {
-    return enabledPluginsList.map(p => ({
-      imageUrl: p.iconPath ? resolveServerAssetUrl(`/api/plugins/${p.id}/icon`) : '',
-      name: p.name,
-    }));
-  }, [enabledPluginsList]);
-
   // 插件配置弹窗（hover 卡片齿轮触发）
   const [configPlugin, setConfigPlugin] = useState<{ id: string; name: string; config: PluginConfigField[]; schemeName?: string } | null>(null);
   const openPluginConfig = useCallback((pluginId: string, schemeName?: string) => {
@@ -342,9 +328,9 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
         <div className="relative isolate z-40 flex items-center shrink-0 px-3 py-1.5 border-b bg-background/80 backdrop-blur-sm">
           <div className="flex-1 min-w-0 flex items-center gap-2">
             {headerStart}
-            {enabledPluginAvatars.length > 0 && (
+            {enabledPluginsList.length > 0 && (
               <PluginAvatarGroup
-                avatars={enabledPluginAvatars}
+                avatars={enabledPluginsList}
                 renderHoverCard={(index) => {
                   const plugin = enabledPluginsList[index];
                   if (!plugin) return null;
@@ -353,9 +339,7 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
                     <div className="relative isolate z-[60] w-56 rounded-lg border bg-popover text-popover-foreground p-3 text-left shadow-xl ring-1 ring-black/5 dark:ring-white/10">
                       <div className="flex items-start gap-2">
                         <PluginIcon
-                          source={plugin.iconPath
-                            ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-                            : { type: 'builtin', variant: 'local' }}
+                          source={pluginIconSource(plugin)}
                           className="h-7 w-7 shrink-0"
                         />
                         <div className="min-w-0 flex-1">

@@ -14,7 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabList, Tab, TabPanel } from '@/components/base/tabs/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { WorkflowPluginsDialog } from '@/components/workflow/workflow-plugins-dialog';
 import { MiniAppToolExecuteDialog } from '@/components/mini-apps/mini-app-tool-execute-dialog';
 import { PluginConfigDialog } from '@/components/plugins/plugin-config-dialog';
@@ -180,9 +180,7 @@ export function PluginToolDialog({
                         onClick={() => handleSelectPlugin(plugin.id)}
                       >
                         <PluginIcon
-                          source={plugin.iconPath
-                            ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-                            : { type: 'builtin', variant: 'local' }}
+                          source={pluginIconSource(plugin)}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-xs font-medium">{plugin.name}</div>

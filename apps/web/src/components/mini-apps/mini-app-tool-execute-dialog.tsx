@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/auth';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -161,7 +161,7 @@ export function MiniAppToolExecuteDialog({
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2 text-sm">
             <PluginIcon
-              source={pluginIconPath ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${pluginId}/icon`) } : { type: 'builtin', variant: 'local' }}
+              source={pluginIconSource({ id: pluginId, iconPath: pluginIconPath })}
             />
             {pluginName} / {tool?.name}
           </DialogTitle>

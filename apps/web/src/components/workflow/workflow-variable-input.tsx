@@ -20,7 +20,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { getNodeDefinition } from '@/lib/workflow-nodes';
 import { pluginApi, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { FIELD_TYPES } from './workflow-properties-utils';
@@ -118,9 +118,7 @@ function getVariableBadgeIcon(
     const plugin = plugins.find((item) => item.id === configMatch[1]);
     return {
       groupIcon: 'plugin',
-      pluginIconSource: plugin?.iconPath
-        ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-        : { type: 'builtin', variant: 'local' },
+      pluginIconSource: pluginIconSource(plugin),
     };
   }
 
@@ -467,9 +465,7 @@ function buildVariableSuggestionItems({
         category: 'plugin-config',
         type: field.type,
         groupIcon: 'plugin',
-        pluginIconSource: plugin.iconPath
-          ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-          : { type: 'builtin', variant: 'local' },
+        pluginIconSource: pluginIconSource(plugin),
       });
     }
   }

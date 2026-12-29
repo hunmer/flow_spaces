@@ -13,7 +13,7 @@ import {
   writeMiniAppWorkflowConfig,
   type MiniAppWorkflowConfig,
 } from '@/lib/mini-app-workflow-config';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 
 type EditingPlugin = {
   plugin: WorkflowPlugin;
@@ -110,9 +110,7 @@ export function MiniAppWorkflowConfigDialog({
               return (
                 <div key={plugin.id} className="flex min-w-0 items-center gap-2 rounded-md border p-2">
                   <PluginIcon
-                    source={plugin.iconPath
-                      ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-                      : { type: 'builtin', variant: 'local' }}
+                    source={pluginIconSource(plugin)}
                     className="h-7 w-7 shrink-0"
                   />
                   <div className="min-w-0 flex-1">

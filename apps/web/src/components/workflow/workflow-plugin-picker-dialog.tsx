@@ -18,7 +18,7 @@ import { pluginApi, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import {
   Layers, Loader2, Search, Tag, User, Wrench,
 } from 'lucide-react';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { PluginIcon } from './workflow-plugin-icon';
 
 type PickerPlugin = WorkflowPlugin & {
@@ -162,9 +162,7 @@ export function WorkflowPluginPickerDialog({
             )}
             {!loading && filtered.map((plugin) => {
               const enabled = enabledSet.has(plugin.id);
-              const iconSource = plugin.iconPath
-                ? { type: 'url' as const, url: resolveServerAssetUrl(`/api/plugins/${encodeURIComponent(plugin.id)}/icon`) }
-                : { type: 'builtin' as const, variant: 'local' as const };
+              const iconSource = pluginIconSource(plugin);
               return (
                 <HoverCard key={plugin.id} openDelay={400} closeDelay={150}>
                   <HoverCardTrigger>

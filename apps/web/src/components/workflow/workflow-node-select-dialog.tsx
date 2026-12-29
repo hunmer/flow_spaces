@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { NodeTypeDefinition, Workflow } from '@flow-spaces/shared';
 import { getAllNodeDefinitions, useLocalizedNodeDefinitionsByCategory, useLocalizedSearchNodeDefinitions } from '@/lib/workflow-nodes';
 import { toPinyinSearchKey } from '@/lib/utils';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -90,7 +90,7 @@ export function WorkflowNodeSelectDialog({
     if (pluginId) {
       return (
         <PluginIcon
-          source={{ type: 'url', url: resolveServerAssetUrl(`/api/plugins/${encodeURIComponent(pluginId)}/icon`) }}
+          source={pluginIconSource({ id: pluginId, iconPath: pluginNode?.pluginIconPath })}
           className="h-3.5 w-3.5 shrink-0"
         />
       );

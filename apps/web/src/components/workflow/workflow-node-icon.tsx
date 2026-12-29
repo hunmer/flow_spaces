@@ -2,7 +2,7 @@
 
 import * as LucideIcons from 'lucide-react';
 import type { ComponentType } from 'react';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { PluginIcon } from './workflow-plugin-icon';
 
 type IconComponent = ComponentType<{ className?: string }>;
@@ -23,10 +23,7 @@ export function WorkflowNodeDefinitionIcon({
   if (definition?.pluginId && definition.pluginIconPath) {
     return (
       <PluginIcon
-        source={{
-          type: 'url',
-          url: resolveServerAssetUrl(`/api/plugins/${encodeURIComponent(definition.pluginId)}/icon`),
-        }}
+        source={pluginIconSource({ id: definition.pluginId, iconPath: definition.pluginIconPath })}
         className={className}
       />
     );

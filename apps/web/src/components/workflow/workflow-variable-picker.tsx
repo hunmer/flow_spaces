@@ -16,7 +16,7 @@ import { Braces } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { getNodeDefinition } from '@/lib/workflow-nodes';
 import { pluginApi, pluginConfigSchemeApi, type WorkflowPlugin } from '@/lib/workflow-plugin-api';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import { isStructuredOutputFieldType } from './workflow-properties-utils';
 import { PluginIcon } from './workflow-plugin-icon';
 import { getFieldsForVariableExpression } from './workflow-variable-path';
@@ -681,9 +681,7 @@ export function WorkflowVariablePicker({
                   <DropdownMenuSubTrigger className="text-xs">
                     <PluginIcon
                       className="h-4 w-4 shrink-0"
-                      source={plugin.iconPath
-                        ? { type: 'url', url: resolveServerAssetUrl(`/api/plugins/${plugin.id}/icon`) }
-                        : { type: 'builtin', variant: 'local' }}
+                      source={pluginIconSource(plugin)}
                     />
                     <span className="truncate">{plugin.name}</span>
                   </DropdownMenuSubTrigger>

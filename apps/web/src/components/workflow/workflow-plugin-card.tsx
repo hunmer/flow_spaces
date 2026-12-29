@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
 import { Button } from '@/components/ui/button';
 import { resolveStoreUrl } from '@/lib/agent-store';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { pluginIconSource } from '@/lib/plugin-icon';
 import type { StoreWorkflowPlugin, WorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -60,10 +60,7 @@ export function LocalPluginCard({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const canShowTools = Boolean(projectId && enabledPlugins && onEnabledPluginsChange);
-  const iconPath = plugin.iconPath || '';
-  const iconSrc = plugin.iconPath
-    ? { type: 'url' as const, url: /^(?:[a-z][a-z\d+\-.]*:)?\/\//i.test(iconPath) ? iconPath : resolveServerAssetUrl(`/api/plugins/${encodeURIComponent(plugin.id)}/icon`) }
-    : { type: 'builtin' as const, variant: 'local' as const };
+  const iconSrc = pluginIconSource(plugin);
 
   return (
     <>

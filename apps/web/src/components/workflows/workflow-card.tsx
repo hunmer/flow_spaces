@@ -6,14 +6,13 @@ import type { WorkflowTemplate } from '@flow-spaces/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Chip } from '@/components/base/badges/chip';
-import { Avatar } from '@/components/base/avatar/avatar';
 import { Pencil, Copy, Trash2, MoreVertical, Download, Globe, Lock, Eye, Clock } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { nativeNavigate } from '@/lib/navigate';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Checkbox } from '@/components/ui/checkbox';
-import { resolveServerAssetUrl } from '@/lib/server';
+import { PluginAvatar } from '@/components/workflow/workflow-plugin-icon';
 
 interface WorkflowCardProps {
   workflow: WorkflowTemplate;
@@ -39,12 +38,7 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
     const ids = workflow.enabledPlugins;
     if (!ids?.length || !allPlugins?.length) return [];
     const enabledSet = new Set(ids);
-    return allPlugins
-      .filter(p => enabledSet.has(p.id))
-      .map(p => ({
-        imageUrl: p.iconPath ? resolveServerAssetUrl(`/api/plugins/${p.id}/icon`) : '',
-        name: p.name,
-      }));
+    return allPlugins.filter(p => enabledSet.has(p.id));
   }, [workflow.enabledPlugins, allPlugins]);
 
   const createdText = useMemo(() => {
@@ -154,15 +148,8 @@ export function WorkflowCard({ workflow, onEdit, onDuplicate, onDelete, onExport
           )}
           {enabledPluginAvatars.length > 0 && (
             <div className="flex -space-x-2">
-              {enabledPluginAvatars.map(avatar => (
-                <Avatar
-                  key={avatar.name}
-                  size="xs"
-                  src={avatar.imageUrl || undefined}
-                  alt={avatar.name}
-                  initials={avatar.name.charAt(0).toUpperCase()}
-                  className="rounded-full ring-2 ring-background-primary-default"
-                />
+              {enabledPluginAvatars.map(plugin => (
+                <PluginAvatar key={plugin.id} plugin={plugin} />
               ))}
             </div>
           )}
