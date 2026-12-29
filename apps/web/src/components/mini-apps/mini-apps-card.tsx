@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RiComputerLine } from '@remixicon/react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -17,6 +17,7 @@ import { FeatureCard } from '@/components/ui/feature-card';
 import { sdk } from '@/lib/sdk';
 import { resolveServerAssetUrl } from '@/lib/server';
 import { miniAppPreviewUrl } from '@/lib/mini-app-preview';
+import { loadMiniAppBackground } from '@/lib/mini-app-background';
 import { miniAppShortcutIcon } from '@/lib/mini-app-shortcut-icon';
 import { Avatar } from '@/components/base/avatar/avatar';
 
@@ -82,10 +83,14 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
       }));
   }, [project.enabledPlugins, allPlugins]);
 
-  const hasBackground = !!project.backgroundUrl;
-  const backgroundUrl = project.backgroundUrl
-    ? sdk.miniApp.getBackgroundUrl(project.id, project.dirName)
-    : undefined;
+  const [loadedBackground, setLoadedBackground] = useState<string>();
+  const [backgroundPreview, setBackgroundPreview] = useState<string>();
+  useEffect(() => {
+    setBackgroundPreview(undefined);
+    return loadMiniAppBackground(project, setLoadedBackground);
+  }, [project]);
+  const backgroundUrl = backgroundPreview ?? loadedBackground;
+  const hasBackground = !!backgroundUrl;
 
   return (
     <>
@@ -230,7 +235,14 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
 
       {/* Dialogs */}
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={project.requireLogin} />
-      <MiniAppEditDialog project={project} open={editOpen} onOpenChange={setEditOpen} onUpdated={onUpdated} />
+      <MiniAppEditDialog
+        project={project}
+        backgroundUrl={backgroundUrl}
+        onBackgroundChange={setBackgroundPreview}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onUpdated={onUpdated}
+      />
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

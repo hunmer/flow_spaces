@@ -25,19 +25,20 @@ const DEVICE_OPTIONS: Array<{ value: string; label: string; icon: typeof Smartph
 
 interface MiniAppEditDialogProps {
   project: MiniAppProject | null;
+  backgroundUrl?: string;
+  onBackgroundChange: (url: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdated?: (project: MiniAppProject) => void;
 }
 
-export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: MiniAppEditDialogProps) {
+export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, open, onOpenChange, onUpdated }: MiniAppEditDialogProps) {
   const t = useTranslations('mini-apps');
   const [requireLogin, setRequireLogin] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [backgroundUrl, setBackgroundUrl] = useState('');
   const [devices, setDevices] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -56,7 +57,6 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
       setDescription(project.description ?? '');
       setIcon(project.icon ?? '');
       setAvatarUrl(project.avatarUrl ? `${sdk.miniApp.getAvatarUrl(project.id)}?t=${Date.now()}` : '');
-      setBackgroundUrl(project.backgroundUrl ? `${sdk.miniApp.getBackgroundUrl(project.id)}?t=${Date.now()}` : '');
       setDevices(Array.isArray(project.devices) ? project.devices : []);
     }
   }, [project, open]);
@@ -78,7 +78,7 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
     if (!project) return;
     try {
       await sdk.miniApp.uploadBackground(project.id, dataUrl);
-      setBackgroundUrl(`${sdk.miniApp.getBackgroundUrl(project.id)}?t=${Date.now()}`);
+      onBackgroundChange(dataUrl);
     } catch {
       // Upload failed silently
     }
@@ -88,7 +88,7 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
     if (!project) return;
     // Clear via update API
     sdk.miniApp.update(project.id, { backgroundUrl: '' }).then((updated) => {
-      setBackgroundUrl('');
+      onBackgroundChange('');
       onUpdated?.(updated);
     });
   };
