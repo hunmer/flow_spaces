@@ -15,7 +15,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
   if (user.username && req.path === '/account/profile' && ['GET', 'PUT'].includes(req.method)) return next();
   if (req.method === 'GET') {
     if (/^\/shares\/assets\/[a-f0-9]{48}\//.test(req.path)) return next();
-    if (/^\/shares\/[a-f0-9]{48}$/.test(req.path)) return next();
+    if (/^\/shares\/[a-f0-9]{48}(?:\/stats)?$/.test(req.path)) return next();
     if (/^\/(account|mini-apps\/[^/]+)\/avatar$/.test(req.path)) return next();
   }
   res.status(user.role === 'guest' ? 401 : 403).json({ error: '需要 root 权限' });

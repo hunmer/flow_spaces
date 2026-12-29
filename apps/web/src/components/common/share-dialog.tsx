@@ -11,9 +11,10 @@ interface ShareDialogProps {
   title: string;
   kind: 'workflow' | 'miniapp';
   id: string;
+  requireLogin?: boolean;
 }
 
-export function ShareDialog({ open, onOpenChange, title, kind, id }: ShareDialogProps) {
+export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin }: ShareDialogProps) {
   const path = '/api/shares/manage/' + kind + '/' + encodeURIComponent(id);
   const [link, setLink] = useState<{ role: string; key: string } | null>(null);
   const [role, setRole] = useState('user');
@@ -53,7 +54,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id }: ShareDialog
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>分享「{title}」</DialogTitle></DialogHeader>
-        <p className="text-body-regular text-text-secondary">最低查看等级 · guest 无需登录</p>
+        <p className="text-body-regular text-text-secondary">最低查看等级 · {requireLogin ? "本应用需要登录认证，guest 链接也需登录" : "guest 无需登录"}</p>
         <div className="flex flex-wrap gap-2">
           {['guest', 'user', 'admin', 'root'].map(value =>
             <Button key={value} variant={role === value ? 'primary' : 'secondary'} aria-pressed={role === value}
@@ -62,7 +63,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id }: ShareDialog
         <p className="text-caption-1-regular text-text-tertiary">{kind === 'workflow'
           ? '仅展示节点和连线，取消发布后链接失效。'
           : '访问者可获取前端代码和资源。仅分享可信且不含密钥的应用。'}</p>
-        {link && <p className="text-body-regular">当前最低等级为 {link.role}</p>}
+        {link && <p className="text-body-regular">当前最低等级为 {requireLogin && link.role === 'guest' ? 'user' : link.role}</p>}
         {link && link.role === role && <CopyButton value={url} />}
         {error && <p role="alert" className="text-text-error-primary">{error}</p>}
         <div className="flex justify-end gap-2">

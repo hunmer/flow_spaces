@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Identity } from './accounts.js';
 import chokidar from 'chokidar';
 import { getProjectDir } from '../storage/mini-app-store.js';
 import * as miniAppStore from '../storage/mini-app-store.js';
@@ -11,6 +12,7 @@ import { BUILTIN_PLUGIN_ID, executeWorkflowSyncForMiniApp, type MiniAppWorkflowC
 export type ServiceHandler = (payload: any, ctx: MiniAppServiceContext) => unknown | Promise<unknown>;
 
 export interface MiniAppServiceContext {
+  readonly user?: Readonly<Identity>;
   projectId: string;
   /** 当前 mini-app 根目录，供服务读取随应用分发的程序文件。 */
   readonly projectDir: string;
@@ -81,10 +83,11 @@ function loadRegistry(projectId: string): Map<string, ServiceHandler> {
   return registry;
 }
 
-function makeContext(projectId: string): MiniAppServiceContext {
+function makeContext(projectId: string, user?: Identity): MiniAppServiceContext {
   const controlKey = (taskId: string) => JSON.stringify([projectId, taskId]);
   return {
     projectId,
+    user,
     projectDir: getProjectDir(projectId),
     readConfig: (path) => miniAppStore.readConfig(projectId, path),
     writeConfig: (path, value) => {
@@ -138,11 +141,11 @@ function makeContext(projectId: string): MiniAppServiceContext {
 }
 
 /** 调用某项目的 service handler。handler 不存在则抛错。 */
-export async function invokeService(projectId: string, name: string, payload: unknown): Promise<unknown> {
+export async function invokeService(projectId: string, name: string, payload: unknown, user?: Identity): Promise<unknown> {
   const registry = loadRegistry(projectId);
   const handler = registry.get(name);
   if (!handler) throw new Error(`Service handler not found: ${name}`);
-  const ctx = makeContext(projectId);
+  const ctx = makeContext(projectId, user);
   return await handler(payload, ctx);
 }
 

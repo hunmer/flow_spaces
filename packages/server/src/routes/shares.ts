@@ -69,7 +69,7 @@ router.get('/assets/:ticket/*file', (req, res) => {
   if (!project) return void res.sendStatus(404);
   if (ticket.link) {
     const share = shares().find(s => s.key === ticket.link && s.createdAt === project.createdAt);
-    if (!share || !allowed(role, share.role)) return void res.sendStatus(403);
+    if (!share || !allowed(role, share.role) || (project.requireLogin && role === 'guest')) return void res.sendStatus(403);
   } else if (role !== 'root') return void res.sendStatus(403);
   try {
     res.set('Content-Security-Policy', 'sandbox');
@@ -77,13 +77,16 @@ router.get('/assets/:ticket/*file', (req, res) => {
   } catch { res.sendStatus(404); }
 });
 
-router.get('/:key', (req, res) => {
+router.get(['/:key', '/:key/stats'], async (req, res) => {
   const share = shares().find(s => s.key === req.params.key);
   if (!share) return void res.sendStatus(404);
   const role = res.locals.user.role;
-  if (!allowed(role, share.role)) return void res.status(role === 'guest' ? 401 : 403).json({ minimum: share.role });
+  const stats = req.path.endsWith('/stats');
+  const deny = () => res.status(role === 'guest' ? 401 : 403).json({ minimum: share.role });
   const { kind, id, createdAt } = share;
   if (kind === 'workflow') {
+    if (stats) return void res.sendStatus(404);
+    if (!allowed(role, share.role)) return void deny();
     const wf = getWorkflow(id);
     if (!wf?.published || wf.createdAt !== createdAt) return void res.sendStatus(404);
     res.json({ kind, name: wf.name,
@@ -93,6 +96,24 @@ router.get('/:key', (req, res) => {
   }
   const app = apps.getProject(id);
   if (!app || app.createdAt !== createdAt) return void res.sendStatus(404);
+  if (app.requireLogin && role === 'guest') {
+    return void res.status(401).json({ minimum: share.role === 'guest' ? 'user' : share.role, requireLogin: true });
+  }
+  if (!allowed(role, share.role)) return void deny();
+  if (stats) {
+    // A signed-in viewer may query only the app's opt-in personal report.
+    // Never proxy arbitrary workspace service calls or accept a caller-supplied identity.
+    if (!app.requireLogin) return void res.sendStatus(403);
+    const { start, end } = req.query;
+    if (typeof start !== 'string' || typeof end !== 'string') return void res.sendStatus(400);
+    const { invokeService } = await import('../services/mini-app-services.js');
+    try {
+      const report = await invokeService(id, 'getSharedStats', { start: Number(start), end: Number(end) }, res.locals.user);
+      return void res.json(report);
+    } catch {
+      return void res.sendStatus(400);
+    }
+  }
   const { name, type, mainFile } = app;
   const dist = app.storeDist && apps.readDistBundle(id);
   if (dist) return void res.json({ kind, name, type, compiled: true, sourceCode: dist.code, compiledCss: dist.css });

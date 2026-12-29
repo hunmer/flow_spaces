@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { MiniAppProject } from '@flow-spaces/sdk';
 import { sdk } from '@/lib/sdk';
 import { getApiErrorStatus, readApiErrorMessage } from '@/lib/api-error';
+import { Switch } from '@/components/base/switch/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,6 +32,7 @@ interface MiniAppEditDialogProps {
 
 export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: MiniAppEditDialogProps) {
   const t = useTranslations('mini-apps');
+  const [requireLogin, setRequireLogin] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
@@ -50,13 +52,14 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
   useEffect(() => {
     if (project) {
       setName(project.name);
+      setRequireLogin(!!project.requireLogin);
       setDescription(project.description ?? '');
       setIcon(project.icon ?? '');
       setAvatarUrl(project.avatarUrl ? `${sdk.miniApp.getAvatarUrl(project.id)}?t=${Date.now()}` : '');
       setBackgroundUrl(project.backgroundUrl ? `${sdk.miniApp.getBackgroundUrl(project.id)}?t=${Date.now()}` : '');
       setDevices(Array.isArray(project.devices) ? project.devices : []);
     }
-  }, [project]);
+  }, [project, open]);
 
   const handleAvatarUrlChange = async (url: string) => {
     if (!project) return;
@@ -99,6 +102,7 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
         description: description.trim() || undefined,
         icon: icon || undefined,
         devices,
+        requireLogin,
         ...(avatarCleared ? { avatarUrl: '' } : {}),
       });
       setError('');
@@ -227,6 +231,9 @@ export function MiniAppEditDialog({ project, open, onOpenChange, onUpdated }: Mi
               })}
             </ToggleGroup>
           </div>
+          <Switch size="sm" isSelected={requireLogin} onChange={setRequireLogin} isDisabled={saving}>
+            {t('edit.requireLogin')}
+          </Switch>
         </div>
         <DialogFooter>
           <Button onClick={handleSave} disabled={!name.trim() || saving}>

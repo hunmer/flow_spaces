@@ -158,7 +158,7 @@ test('updating a store app restores declared builtin tools and workflows without
     ...manifest, storeUrl: baseUrl, enabledPlugins: ['workflow.local'], enabledWorkflows: ['old'],
   });
   const published = JSON.stringify({
-    ...manifest, enabledPlugins: ['@flow-spaces/builtin', 'workflow.other'], enabledWorkflows: ['new'],
+    ...manifest, requireLogin: true, enabledPlugins: ['@flow-spaces/builtin', 'workflow.other'], enabledWorkflows: ['new'],
   });
   t.mock.method(globalThis, 'fetch', async () => new Response(published));
   const files = [{ path: 'manifest.json', md5: createHash('md5').update(published).digest('hex') }];
@@ -166,11 +166,13 @@ test('updating a store app restores declared builtin tools and workflows without
     const result = await installFromStore({ id, baseUrl, manifest, files });
     assert.equal(result.downloaded, downloaded);
     assert.deepEqual(result.project.enabledPlugins, ['workflow.local', '@flow-spaces/builtin']);
+    assert.equal(store.getProject(id)?.requireLogin, true);
     assert.deepEqual(store.getProject(id)?.enabledWorkflows, ['new']);
   }
   const rebuilt = store.rebuildIndex().find(app => app.id === id)!;
   assert.equal(rebuilt.createdAt, saved.createdAt);
   assert.deepEqual(rebuilt.enabledPlugins, ['workflow.local', '@flow-spaces/builtin']);
+  assert.equal(rebuilt.requireLogin, true);
   assert.deepEqual(rebuilt.enabledWorkflows, ['new']);
   assert.equal(readFileSync(join(root, id, 'manifest.json'), 'utf8'), published);
 });

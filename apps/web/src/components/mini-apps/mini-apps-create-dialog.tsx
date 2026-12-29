@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { sdk } from '@/lib/sdk';
 import { miniAppPreviewUrl } from '@/lib/mini-app-preview';
 import { getApiErrorStatus, readApiErrorMessage } from '@/lib/api-error';
+import { Switch } from '@/components/base/switch/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -20,6 +21,7 @@ interface MiniAppCreateDialogProps {
 
 export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogProps) {
   const t = useTranslations('mini-apps');
+  const [requireLogin, setRequireLogin] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState<'react' | 'html'>('react');
@@ -31,12 +33,13 @@ export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogP
     if (!trimmed || creating) return;
     setCreating(true);
     try {
-      const project = await sdk.miniApp.create({ name: trimmed, type, description: description.trim() || undefined });
+      const project = await sdk.miniApp.create({ name: trimmed, type, requireLogin, description: description.trim() || undefined });
       setError('');
       onOpenChange(false);
       setName('');
       setDescription('');
       setType('react');
+      setRequireLogin(false);
       window.open(miniAppPreviewUrl(project.id), '_blank');
     } catch (e: unknown) {
       if (getApiErrorStatus(e) === 409) {
@@ -97,6 +100,9 @@ export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogP
               </SelectContent>
             </Select>
           </div>
+          <Switch size="sm" isSelected={requireLogin} onChange={setRequireLogin} isDisabled={creating}>
+            {t('edit.requireLogin')}
+          </Switch>
         </div>
         <DialogFooter>
           <Button onClick={handleCreate} disabled={!name.trim() || creating}>

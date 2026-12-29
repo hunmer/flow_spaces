@@ -52,6 +52,8 @@ test('legacy runtime registration migrates without losing linked apps or image c
     assert.equal(readFileSync(join(root, 'index.json'), 'utf8'), legacy);
     writeFileSync(join(root, 'index.json'), '[]');
     assert.deepEqual(store.listProjects(), [linked]);
+    writeFileSync(join(localPath, 'manifest.json'), JSON.stringify({ ...linked, requireLogin: true }));
+    assert.equal(store.rebuildIndex()[0].requireLogin, true);
   } finally {
     if (previous === undefined) delete process.env.FLOW_SPACES_MINI_APPS_DIR;
     else process.env.FLOW_SPACES_MINI_APPS_DIR = previous;

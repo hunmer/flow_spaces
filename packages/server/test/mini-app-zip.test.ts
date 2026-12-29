@@ -20,7 +20,7 @@ test('ZIP uses manifest ID and bundled artwork, replacing source only after conf
   const chunks: Buffer[] = [];
   zip.on('data', chunk => chunks.push(chunk));
   const id = 'stable-id';
-  zip.append(JSON.stringify({ id, name: '应用', version: '1.2.0', icon: '📷' }), { name: 'app/manifest.json' });
+  zip.append(JSON.stringify({ id, name: '应用', version: '1.2.0', requireLogin: true, icon: '📷' }), { name: 'app/manifest.json' });
   zip.append('picture', { name: 'app/icon.png' });
   zip.append('cover', { name: 'app/cover.jpg' });
   zip.append('new', { name: 'app/src/index.jsx' });
@@ -28,6 +28,7 @@ test('ZIP uses manifest ID and bundled artwork, replacing source only after conf
   const bytes = Buffer.concat(chunks);
   const app = await importZip(bytes, { fallbackName: 'renamed-archive' });
   assert.equal(app.id, id);
+  assert.equal(app.requireLogin, true);
   assert.equal(app.name, '应用');
   assert.equal(app.version, '1.2.0');
   assert.equal(app.avatarUrl, 'icon.png');
@@ -42,7 +43,9 @@ test('ZIP uses manifest ID and bundled artwork, replacing source only after conf
     assert.equal(store.readFile(id, 'index.jsx'), 'edited');
     assert.equal(store.readDistBundle(id)?.code, 'old');
   }
+  store.updateProject(id, { requireLogin: false });
   await importZip(bytes, { overwriteId: id });
+  assert.equal(store.getProject(id)?.requireLogin, true);
   assert.equal(store.listProjects().length, 1);
   assert.equal(store.readFile(id, 'index.jsx'), 'new');
   assert.equal(store.readDistBundle(id), null);

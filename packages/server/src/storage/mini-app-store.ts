@@ -20,6 +20,7 @@ export interface MiniAppProject {
   pluginConfigSchemes?: Record<string, string>;
   agentPermissions?: string[];
   agentConfigId?: string;
+  requireLogin?: boolean;
   enableAgents?: boolean;
   /** Agent Chat 的展示位置；缺省为宿主外层 dock。 */
   agentChatPlacement?: 'dock' | 'mini-app-slot';
@@ -205,7 +206,15 @@ export function rebuildIndex(): MiniAppProject[] {
   if (!existsSync(root)) return [];
 
   const registered = new Map(listProjects().map(project => [project.id, project]));
-  const onDisk: MiniAppProject[] = [...registered.values()].filter(project => !!project.localPath);
+  const onDisk: MiniAppProject[] = [];
+  for (const project of registered.values()) {
+    if (!project.localPath) continue;
+    try {
+      const manifest = readJsonFile<MiniAppProject>(join(project.localPath, 'manifest.json'));
+      if (typeof manifest?.requireLogin === 'boolean') project.requireLogin = manifest.requireLogin;
+    } catch { /* 外部清单写入期间沿用已登记的权限。 */ }
+    onDisk.push(project);
+  }
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || registered.get(entry.name)?.localPath) continue;
     const manifest = readJsonFile<MiniAppProject & { updatedAt?: string }>(manifestPath(entry.name));
@@ -217,7 +226,11 @@ export function rebuildIndex(): MiniAppProject[] {
       const saved = registered.get(entry.name);
       onDisk.push({
         ...stripLegacyTimestamps(manifest),
-        ...(saved?.storeUrl ? { ...mergeDependencies(saved, manifest), createdAt: saved.createdAt } : {}),
+        ...(saved?.storeUrl ? {
+          ...mergeDependencies(saved, manifest),
+          createdAt: saved.createdAt,
+          requireLogin: manifest.requireLogin ?? saved.requireLogin,
+        } : {}),
         storeUrl: saved?.storeUrl ?? manifest.storeUrl,
         storeChecksum: saved?.storeChecksum ?? manifest.storeChecksum,
         storeDevelopment: saved?.storeDevelopment ?? manifest.storeDevelopment,
@@ -399,6 +412,7 @@ export function createProject(input: {
   description?: string;
   type: 'react' | 'html';
   tags?: string[];
+  requireLogin?: boolean;
   mainFile: string;
   files?: Record<string, string>;
 }): MiniAppProject {
@@ -413,6 +427,7 @@ export function createProject(input: {
     version: '1.0.0',
     type: input.type,
     tags: input.tags ?? [],
+    requireLogin: input.requireLogin,
     mainFile: input.mainFile,
     createdAt: now,
   };
@@ -436,7 +451,7 @@ export function createProject(input: {
   return project;
 }
 
-export function updateProject(projectId: string, updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'enableAgents' | 'agentChatPlacement' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): MiniAppProject {
+export function updateProject(projectId: string, updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'enableAgents' | 'agentChatPlacement' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): MiniAppProject {
   if (updates.name !== undefined) assertNameUnique(updates.name, projectId);
   const projects = listProjects();
   const index = projects.findIndex(p => p.id === projectId);
@@ -630,6 +645,7 @@ export function upsertStoreProject(input: {
   version?: string;
   tags?: string[];
   enabledPlugins?: string[];
+  requireLogin?: boolean;
   pagedConfigs?: string[];
   /** 依赖的工作流声明（manifest.enabledWorkflows），随商店安装/导入透传 */
   enabledWorkflows?: string[];
@@ -648,6 +664,7 @@ export function upsertStoreProject(input: {
     const updated: MiniAppProject = {
       ...existing,
       ...mergeDependencies(existing, input),
+      requireLogin: input.requireLogin ?? existing.requireLogin,
       pagedConfigs: input.pagedConfigs ?? existing.pagedConfigs,
       type: input.type ?? existing.type,
       mainFile: input.mainFile ?? existing.mainFile,
@@ -682,6 +699,7 @@ export function upsertStoreProject(input: {
     type: input.type ?? 'react',
     tags: input.tags ?? [],
     enabledPlugins: normalizePluginIds(input.enabledPlugins),
+    requireLogin: input.requireLogin,
     pagedConfigs: input.pagedConfigs,
     enabledWorkflows: input.enabledWorkflows,
     mainFile: input.mainFile ?? 'index.jsx',
@@ -744,6 +762,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
       icon: manifest.icon ?? existing.icon,
       agentPermissions: manifest.agentPermissions ?? existing.agentPermissions,
       agentChatPlacement: manifest.agentChatPlacement ?? existing.agentChatPlacement,
+      requireLogin: manifest.requireLogin ?? existing.requireLogin,
       enableAgents: manifest.enableAgents ?? existing.enableAgents,
       agents: manifest.agents ?? existing.agents,
       storeUrl: manifest.storeUrl ?? existing.storeUrl,
@@ -786,6 +805,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
     enabledWorkflows: manifest.enabledWorkflows,
     agentPermissions: manifest.agentPermissions,
     agentConfigId: manifest.agentConfigId,
+    requireLogin: manifest.requireLogin,
     enableAgents: manifest.enableAgents,
     agentChatPlacement: manifest.agentChatPlacement,
     agents: manifest.agents,

@@ -127,6 +127,7 @@ export function createProject(input: {
   description?: string;
   type: 'react' | 'html';
   tags?: string[];
+  requireLogin?: boolean;
 }): MiniAppProject {
   const mainFile = input.type === 'react' ? 'index.jsx' : 'index.html';
   const claudeMd = `# ${input.name}
@@ -200,7 +201,7 @@ export default App;
 
 export function updateProject(
   projectId: string,
-  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
+  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
 ): MiniAppProject {
   return store.updateProject(projectId, updates);
 }
@@ -398,6 +399,7 @@ export async function importZip(
       enabledPlugins: projectManifest.enabledPlugins,
       pagedConfigs: projectManifest.pagedConfigs,
       enabledWorkflows: projectManifest.enabledWorkflows,
+      requireLogin: projectManifest.requireLogin,
       enableAgents: projectManifest.enableAgents,
       agents: projectManifest.agents,
       agentPermissions: projectManifest.agentPermissions,
@@ -482,6 +484,7 @@ export async function installFromStore(input: {
     /** 依赖的工作流声明（模板 id/name），预览页核查缺失用 */
     pagedConfigs?: string[];
     enabledWorkflows?: string[];
+    requireLogin?: boolean;
     mainFile?: string;
   };
   files: StoreFileEntry[];
@@ -531,6 +534,7 @@ export async function installFromStore(input: {
     description: manifest.description ?? remoteManifest.description,
     version: manifest.version ?? remoteManifest.version,
     tags: manifest.tags ?? remoteManifest.tags,
+    requireLogin: manifest.requireLogin ?? remoteManifest.requireLogin,
     enabledPlugins: existing ? undefined : manifest.enabledPlugins ?? remoteManifest.enabledPlugins,
     pagedConfigs: manifest.pagedConfigs ?? remoteManifest.pagedConfigs,
     enabledWorkflows: existing ? undefined : manifest.enabledWorkflows ?? remoteManifest.enabledWorkflows,
@@ -588,6 +592,7 @@ export async function installFromStore(input: {
     ? JSON.parse(readFileSync(join(projectRoot, 'manifest.json'), 'utf8')) : {};
   const installed = store.upsertStoreProject({
     id: project.id, name: project.name,
+    requireLogin: downloadedManifest.requireLogin ?? manifest.requireLogin,
     enabledPlugins: downloadedManifest.enabledPlugins ?? manifest.enabledPlugins,
     enabledWorkflows: downloadedManifest.enabledWorkflows ?? manifest.enabledWorkflows,
     storeUrl: input.storeUrl ?? base,

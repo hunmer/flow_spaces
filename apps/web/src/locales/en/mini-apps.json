@@ -101,6 +101,7 @@
     "save": "Save",
     "defaultBackground": "Default background",
     "nameExists": "This name already exists. Try another.",
+    "requireLogin": "Require sign-in",
     "devices": "Supported Devices",
     "devicesHint": "Adds a device-frame switcher to the preview toolbar. Leave empty to hide."
   },

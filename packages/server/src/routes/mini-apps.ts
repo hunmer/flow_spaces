@@ -21,10 +21,11 @@ router.get('/', (_req: Request, res: Response) => {
 
 router.post('/', (req: Request, res: Response) => {
   try {
-    const { name, description, type, tags } = req.body;
+    const { name, description, type, tags, requireLogin } = req.body;
+    if (requireLogin !== undefined && typeof requireLogin !== 'boolean') return void res.sendStatus(400);
     if (!name || !type) { res.status(400).json({ error: 'name and type are required' }); return; }
     if (type !== 'react' && type !== 'html') { res.status(400).json({ error: 'type must be "react" or "html"' }); return; }
-    res.json(svc.createProject({ name, description, type, tags }));
+    res.json(svc.createProject({ name, description, type, tags, requireLogin }));
   } catch (error: any) {
     if (error instanceof DuplicateNameError) { res.status(409).json({ error: 'name already exists' }); return; }
     res.status(500).json({ error: error.message });
@@ -84,6 +85,7 @@ router.get('/:id/tools', (req: Request<{ id: string }>, res: Response) => {
 });
 
 router.put('/:id', (req: Request<{ id: string }>, res: Response) => {
+  if (req.body?.requireLogin !== undefined && typeof req.body.requireLogin !== 'boolean') return void res.sendStatus(400);
   try { res.json(svc.updateProject(req.params.id, req.body)); }
   catch (error: any) {
     if (error instanceof DuplicateNameError) { res.status(409).json({ error: 'name already exists' }); return; }
@@ -228,7 +230,7 @@ router.post('/:id/services/invoke', async (req: Request<{ id: string }>, res: Re
   try {
     const { name, payload } = req.body ?? {};
     if (!name) { res.status(400).json({ error: 'name is required' }); return; }
-    const result = await invokeService(req.params.id, name, payload);
+    const result = await invokeService(req.params.id, name, payload, res.locals.user);
     const durationMs = performance.now() - startedAt;
     if (durationMs >= 200) {
       console.warn('[mini-app-services] slow invoke', {

@@ -17,6 +17,7 @@ export interface MiniAppProject {
   pluginConfigSchemes?: Record<string, string>;
   agentPermissions?: string[];
   agentConfigId?: string;
+  requireLogin?: boolean;
   enableAgents?: boolean;
   /** Agent Chat 的展示位置；缺省为宿主外层 dock。 */
   agentChatPlacement?: 'dock' | 'mini-app-slot';
@@ -99,10 +100,10 @@ export function createMiniAppApi(http: HttpClient) {
     markLaunched: (id: string): Promise<{ ok: true; lastLaunchAt: string }> =>
       http.post(`/api/mini-apps/${encodeURIComponent(id)}/launch`),
 
-    create: (data: { name: string; type: 'react' | 'html'; description?: string; tags?: string[] }): Promise<MiniAppProject> =>
+    create: (data: { name: string; type: 'react' | 'html'; description?: string; tags?: string[]; requireLogin?: boolean }): Promise<MiniAppProject> =>
       http.post('/api/mini-apps', data),
 
-    update: (id: string, data: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'agentChatPlacement' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): Promise<MiniAppProject> =>
+    update: (id: string, data: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'agentChatPlacement' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): Promise<MiniAppProject> =>
       http.put(`/api/mini-apps/${encodeURIComponent(id)}`, data),
 
     delete_: (id: string): Promise<void> =>
@@ -176,7 +177,7 @@ export function createMiniAppApi(http: HttpClient) {
     installFromStore: async (data: {
       id: string;
       baseUrl: string;
-      manifest?: { name?: string; type?: 'react' | 'html'; description?: string; version?: string; tags?: string[]; icon?: string; enabledPlugins?: string[]; enabledWorkflows?: string[]; mainFile?: string };
+      manifest?: { name?: string; type?: 'react' | 'html'; description?: string; version?: string; tags?: string[]; icon?: string; enabledPlugins?: string[]; enabledWorkflows?: string[]; requireLogin?: boolean; mainFile?: string };
       files: Array<{ path: string; md5: string }>;
       development?: Array<{ path: string; md5: string }>;
       installDevelopment?: boolean;

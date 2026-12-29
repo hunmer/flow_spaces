@@ -229,7 +229,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
       </FeatureCard>
 
       {/* Dialogs */}
-      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} />
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={project.requireLogin} />
       <MiniAppEditDialog project={project} open={editOpen} onOpenChange={setEditOpen} onUpdated={onUpdated} />
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

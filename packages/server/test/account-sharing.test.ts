@@ -10,7 +10,7 @@ import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
 import auth from '../src/routes/auth.js';
 import account from '../src/routes/account.js';
 import shares from '../src/routes/shares.js';
-import { createProject } from '../src/storage/mini-app-store.js';
+import { createProject, updateProject } from '../src/storage/mini-app-store.js';
 import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
 import { onSessionRevoked } from '../src/services/accounts.js';
 
@@ -93,7 +93,9 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   createWorkflow(wf);
   await call('shares/manage/workflow/wf', root, 'PUT', { role: 'guest' }, 409);
   updateWorkflow({ ...wf, published: true });
-  createProject({ name: 'app', mainFile: 'index.html', type: 'html', files: { 'index.html': 'test', 'sub/a.js': 'hello' } });
+  createProject({ name: 'app', mainFile: 'index.html', type: 'html', files: { 'index.html': 'test', 'sub/a.js': 'hello',
+    'services/stats.js': 'export default { getSharedStats: (range, ctx) => ({ ...range, user: ctx.user.id }) }',
+  } });
   for (const resource of ['workflow/wf', 'miniapp/app']) {
     const manage = 'shares/manage/' + resource;
     await call(manage, token, 'PUT', { role: 'guest' }, 403);
@@ -111,6 +113,22 @@ test('anonymous, registered, promoted and root sharing access', async t => {
           asset = 'shares/assets/' + view.ticket + '/sub/a.js';
           assert.equal(await call(asset), 'hello');
         }
+      }
+      if (asset && level === 0) {
+        updateProject('app', { requireLogin: true });
+        assert.equal((await call(path, '', 'GET', undefined, 401)).requireLogin, true);
+        await call(asset, '', 'GET', undefined, 403);
+        const stats = path + '/stats?start=1&end=5&user=root&name=videoQueue';
+        await call(stats, '', 'GET', undefined, 401);
+        assert.deepEqual(await call(stats, token), { start: 1, end: 5, user: 'alice' });
+        const signed = await call(path, token);
+        assert.equal(await call('shares/assets/' + signed.ticket + '/sub/a.js'), 'hello');
+        await call(manage, root, 'PUT', { role: 'admin' });
+        await call(stats, token, 'GET', undefined, 403);
+        await call(manage, root, 'PUT', { role: 'guest' });
+        updateProject('app', { requireLogin: false });
+        await call(stats, token, 'GET', undefined, 403);
+        await call(path);
       }
       if (asset && level > 0) await call(asset, '', 'GET', undefined, 403);
     }
