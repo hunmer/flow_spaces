@@ -6,6 +6,7 @@
   "description": "Flow Spaces — workflow visual editor & mini-apps, migrated from flow-spaces (Next.js) to Vite + React 19",
   "scripts": {
     "preflight": "git diff --cached --exit-code --stat",
+    "release:nas": "node scripts/release-nas.mjs",
     "context:audit": "node scripts/context-audit.mjs",
     "context:score": "node scripts/context-eval.mjs score scripts/fixtures/context-runs.json && node scripts/context-eval.mjs review scripts/fixtures/context-cards.json",
     "check:contracts": "pnpm build:packages && node scripts/check-locale-parity.mjs && node packages/templates/generate-index.mjs --check && node --test scripts/*.test.mjs && pnpm test:flows && node scripts/boardui.mjs",

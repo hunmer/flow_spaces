@@ -2,7 +2,18 @@
 
 适用平台为 Linux amd64，需安装 Docker 和支持 `--wait` 的 Docker Compose v2 或更新版本。Windows 请使用 Docker Desktop 的 Linux 容器模式。镜像标签为 `flow-spaces:0.1.3`，应用「关于」页显示独立的服务端版本 `0.4.10`。
 
-本版支持按账号分享小应用和工作流。开启小应用助手后，各账号的会话独立保存。
+## 一键发布到现有 NAS
+
+在 Windows 仓库根目录执行，使用 Node.js 22+、pnpm、Git for Windows、PowerShell 7、系统 tar 和 Docker Desktop。先安装依赖，确认本机已信任 NAS 的 SSH 主机密钥。脚本使用 `admin@192.168.1.200`、`~/flow-spaces` 和现有 Compose 配置。登录密码优先读取进程环境变量 `FLOW_NAS_PASSWORD`，其次读取同名 Windows 用户环境变量。用户环境变量以明文保存，请勿写入仓库或离线包。
+
+```powershell
+pnpm release:nas --dry-run
+pnpm release:nas
+```
+
+预演检查干净的 master、远端历史、Docker 和 NAS 服务。正式发布会同时递增两个补丁版本，提交并推送 master（含尚未推送的本地提交），然后运行契约测试、前后端构建、镜像构建和导出回载。TAR 与离线 ZIP 输出到 `dist/`。
+
+上传后校验 SHA-256 和镜像版本，短暂停服备份配置及两个数据卷到 NAS 项目下的 `backup-before-版本-时间戳/`，再切换镜像并检查健康状态。失败时尝试恢复旧配置和镜像，数据恢复需手动进行。测试或部署失败不会撤销已推送的提交。若 HEAD 仍为脚本创建的发布提交且 NAS 尚未升级，运行 `pnpm release:nas --resume` 可重试同一版本。
 
 ## 首次离线安装
 

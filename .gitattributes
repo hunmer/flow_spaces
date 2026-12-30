@@ -1,3 +1,5 @@
+scripts/deploy-nas.sh text eol=lf
+scripts/nas-askpass.sh text eol=lf
 # Keep Git's whitespace checks on legacy CRLF files without renormalizing blobs.
 *.ts  whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 *.tsx whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
