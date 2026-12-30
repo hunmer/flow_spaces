@@ -1,5 +1,6 @@
 # 工作流开发
 
+- [调用工作流：SSE 事件、断线回查与防止重复提交](calling-workflows.md)
 - 新增[内置节点](builtin-workflow-node-registration.md)、[输出字段](workflow-output-field-types.md)或[交互视图](interactive-nodes.md)
 - 设计[组合节点](compound-workflow-nodes.md)，维护[循环画布](loop-loop-body-implementation.md)和[断点](workflow-node-state-breakpoint.md)
 - 编写[插件](plugin-guide.md)并[本地测试](plugin-local-testing.md)
