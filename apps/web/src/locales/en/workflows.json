@@ -531,6 +531,13 @@
     "cancel": "Cancel",
     "save": "Save",
     "publishedLabel": "Publish",
+    "parallelLabel": "Concurrent run limit",
+    "parallelHint": "Extra runs wait in order until a slot opens.",
+    "intervalLabel": "Start interval",
+    "intervalHint": "Space out start times even when runs overlap.",
+    "runs": "runs",
+    "seconds": "sec",
+    "invalidLimit": "Enter a positive whole number.",
     "publishedHint": "Once published, the workflow is accessible via its share link. When private, opening the share page shows a placeholder.",
     "smartCreateLabel": "Smart Create",
     "smartCreateHint": "After saving, jump to the workflow editor and let an agent auto-generate a multi-agent collaboration structure from the notes/title"

@@ -34,6 +34,7 @@ import { getWorkflowSettings } from '../storage/workflow-settings-store.js';
 import * as pluginService from './plugin.js';
 import { getNestedValue, normalizeVariablePath, setNestedValue } from './execution-value-access.js';
 import { sleep } from '../utils.js';
+import { WorkflowRunQueue } from './workflow-run-queue.js';
 import {
   clone,
   normalizeNodeResult,
@@ -279,6 +280,12 @@ function normalizeExecutionSnapshotNodes(
 }
 
 export class ExecutionManager {
+  private readonly runQueue = new WorkflowRunQueue();
+
+  updateRunLimits(workflow: Workflow) {
+    this.runQueue.update(workflow);
+  }
+
   private sessions = new Map<string, ExecutionSession>();
   private finishedRecoveries = new Map<string, FinishedExecutionRecovery>();
   private loopWorkerState = new AsyncLocalStorage<LoopWorkerState>();
@@ -363,11 +370,20 @@ export class ExecutionManager {
     session.context.__config__ = this.loadPluginConfigs(session, workflow, session.nodes, session.pluginConfigs);
 
     this.sessions.set(executionId, session);
-    // Stamp last-run timestamp so the workflows page can sort by "last run".
-    try {
-      workflowStore.updateWorkflow({ ...workflow, lastRunAt: Date.now() });
-    } catch { /* non-critical: ignore write errors */ }
-    void this.run(session);
+    // 排队也立即返回可查询、可停止的执行 ID，保持现有调用方的 running 协议。
+    session.status = 'running';
+    const waiting = this.runQueue.enter(workflow, executionId, session);
+    const start = () => {
+      if (session.stopRequested) return;
+      try {
+        // 排队期间用户可能已修改或删除工作流。
+        const current = waiting ? workflowStore.getWorkflow(workflow.id) : workflow;
+        if (current) workflowStore.updateWorkflow({ ...current, lastRunAt: Date.now() });
+      } catch { /* non-critical: ignore write errors */ }
+      void this.run(session);
+    };
+    if (waiting) void waiting.then(start);
+    else start();
     return { executionId, status: 'running' };
   }
 
@@ -463,6 +479,7 @@ export class ExecutionManager {
     }
 
     session.stopRequested = true;
+    for (const cancel of session.pendingStarts?.values() ?? []) cancel();
     this.deps.interactionManager.cancelExecution(executionId, 'Execution stopped');
     this.deps.clientNodeManager.cancelExecution(executionId, 'Execution stopped');
 
@@ -1675,13 +1692,32 @@ export class ExecutionManager {
   ): Promise<unknown> {
     const workflowId = typeof resolvedData.workflowId === 'string' ? resolvedData.workflowId : '';
     if (!workflowId) throw new Error('sub_workflow missing workflowId');
-    if (workflowId === session.workflow.id) throw new Error('sub_workflow cannot call itself');
+    const parentScope = this.subWorkflowExecutionScope.getStore() ?? [];
+    if (workflowId === session.workflow.id || this.subWorkflowExecutions.get(session.id)?.some(
+      item => parentScope.includes(item.id) && item.workflow.id === workflowId,
+    )) throw new Error('sub_workflow cannot call itself');
 
     const target = workflowStore.getWorkflow(workflowId);
     if (!target) throw new Error(`sub_workflow target not found: ${workflowId}`);
 
+    const id = randomUUID();
+    const waiting = this.runQueue.enter(target, id, session);
+    if (waiting) await waiting;
+    try {
+      if (session.stopRequested || session.status === 'error') throw new Error('Execution stopped');
+      return await this.runSubWorkflow(session, node, resolvedData, appendLog, target, id);
+    } finally {
+      this.runQueue.leave(target.id, id);
+    }
+  }
+
+  private async runSubWorkflow(
+    session: ExecutionSession, node: WorkflowNode, resolvedData: Record<string, any>,
+    appendLog: (level: ExecutionLogEntry['level'], message: string) => void,
+    target: Workflow, id: string,
+  ): Promise<unknown> {
     const execution: SubWorkflowExecutionContext = {
-      id: randomUUID(),
+      id,
       workflow: target,
       startedAt: Date.now(),
       status: 'running',
@@ -2344,6 +2380,7 @@ export class ExecutionManager {
   // ---- Private: Persistence & recovery ----
 
   private persistAndCleanup(session: ExecutionSession): void {
+    this.runQueue.leave(session.workflow.id, session.id);
     if (!session.persisted) {
       workflowStore.addExecutionLog(session.workflow.id, this.currentLog(session));
       session.persisted = true;
@@ -2361,6 +2398,7 @@ export class ExecutionManager {
   private createRecoveryState(session: ExecutionSession, active: boolean): NonNullable<ExecutionRecoveryResponse['execution']> {
     return {
       executionId: session.id, workflowId: session.workflow.id, status: session.status,
+      ...(session.pendingStarts && { queueWaitMs: this.runQueue.waited(session) }),
       currentNodeId: session.pauseNodeId || session.executionOrder[session.currentIndex]?.id,
       pauseReason: session.pauseReason, updatedAt: session.lastUpdatedAt, active,
       log: this.currentLog(session), context: this.currentContext(session),

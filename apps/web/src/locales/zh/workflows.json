@@ -531,6 +531,13 @@
     "cancel": "取消",
     "save": "保存",
     "publishedLabel": "发布状态",
+    "parallelLabel": "并行数量限制",
+    "parallelHint": "达到上限后，后续任务按顺序排队。",
+    "intervalLabel": "并行运行间隔",
+    "intervalHint": "两次启动至少间隔指定秒数，无需等上次完成。",
+    "runs": "个",
+    "seconds": "秒",
+    "invalidLimit": "请输入大于 0 的整数。",
     "publishedHint": "发布后可通过分享链接访问，未发布时打开分享页将提示暂未开放",
     "smartCreateLabel": "智能创建",
     "smartCreateHint": "保存后自动跳转工作流编辑器，由 agent 根据注释/标题自动生成多 agent 协作结构"

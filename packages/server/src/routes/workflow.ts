@@ -151,6 +151,7 @@ router.post('/', (req: Request, res: Response) => {
 router.put('/:workflowId', (req: Request<{ workflowId: string }>, res: Response) => {
   try {
     const workflow = ws.updateWorkflow(req.params.workflowId, req.body);
+    if (req.body.executionLimits !== undefined) workflowExecutionManager?.updateRunLimits(workflow);
     reloadWorkflowTriggers(workflow.id);
     res.json(workflow);
   } catch (error: any) {

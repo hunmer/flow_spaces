@@ -243,9 +243,20 @@ export function getWorkflow(workflowId: string): Workflow | null {
   return workflow && withBuiltinStatus(workflow);
 }
 
+function validateExecutionLimits(limits: Workflow['executionLimits']) {
+  if (limits === undefined) return;
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits)) throw new Error('Invalid execution limits');
+  for (const value of [limits.maxConcurrentRuns, limits.startIntervalSeconds]) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
+      throw new Error('Workflow execution limits must be positive integers');
+    }
+  }
+}
+
 export function createWorkflow(
-  input: { id?: string; name: string; type?: 'normal' | 'workspace'; description?: string; folderId?: string | null; icon?: string; tags?: string[]; nodes?: WorkflowNode[]; edges?: WorkflowEdge[]; triggers?: WorkflowTrigger[]; groups?: any[]; published?: boolean }
+  input: { id?: string; name: string; type?: 'normal' | 'workspace'; description?: string; folderId?: string | null; icon?: string; tags?: string[]; nodes?: WorkflowNode[]; edges?: WorkflowEdge[]; triggers?: WorkflowTrigger[]; groups?: any[]; published?: boolean; executionLimits?: Workflow['executionLimits'] }
 ): Workflow {
+  validateExecutionLimits(input.executionLimits);
   if (input.id !== undefined && (typeof input.id !== 'string' ||
       !/^[\p{L}\p{N}_-]{1,128}$/u.test(input.id) ||
       /^(folders|active-executions|con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(input.id))) {
@@ -277,6 +288,7 @@ export function createWorkflow(
     groups: input.groups,
     // 默认不发布；仅当显式传入 true 时才标记为已发布
     published: input.published === true,
+    executionLimits: input.executionLimits,
   };
 
   const error = validateDAG(workflow);
@@ -288,8 +300,9 @@ export function createWorkflow(
 
 export function updateWorkflow(
   workflowId: string,
-  updates: Partial<Pick<Workflow, 'name' | 'type' | 'description' | 'folderId' | 'icon' | 'tags' | 'nodes' | 'edges' | 'triggers' | 'groups' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfig' | 'layoutSnapshot' | 'published'>>
+  updates: Partial<Pick<Workflow, 'name' | 'type' | 'description' | 'folderId' | 'icon' | 'tags' | 'nodes' | 'edges' | 'triggers' | 'groups' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfig' | 'layoutSnapshot' | 'published' | 'executionLimits'>>
 ): Workflow {
+  validateExecutionLimits(updates.executionLimits);
   const existing = store.getWorkflow(workflowId);
   if (!existing) throw new Error('Workflow not found');
 

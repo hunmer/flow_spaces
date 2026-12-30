@@ -337,11 +337,12 @@ async function executeWorkflowSync(input: unknown) {
   let log: ExecutionLog | null = null;
   let status = result.status;
 
-  while (Date.now() - startedAt < timeoutMs) {
+  while (true) {
     const recovery = manager.getExecutionRecovery({ workflowId, executionId: result.executionId }, 'agent-tools');
     log = recovery.execution?.log ?? workflowService.getExecutionLog(workflowId, result.executionId);
     status = log?.status ?? recovery.execution?.status ?? status;
     if (status !== 'running') break;
+    if (Date.now() - startedAt >= timeoutMs + (recovery.execution?.queueWaitMs ?? 0)) break;
     await sleep(POLL_INTERVAL_MS);
   }
 

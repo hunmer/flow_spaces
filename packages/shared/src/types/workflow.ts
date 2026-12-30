@@ -177,6 +177,11 @@ export interface Workflow {
   variables?: OutputField[]
   /** 是否已发布（开放访问）。默认 false，未发布时 share 页面展示占位提示。 */
   published?: boolean
+  /** 同一工作流共享的启动限制。未设置的项不限制。 */
+  executionLimits?: {
+    maxConcurrentRuns?: number
+    startIntervalSeconds?: number
+  }
 }
 
 // ---- Node Property Definition (for editor) ----

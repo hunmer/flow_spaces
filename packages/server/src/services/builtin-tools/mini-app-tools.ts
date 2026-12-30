@@ -466,7 +466,7 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
   let lastProgress = '';
   const nodeIds = new Set(workflow.nodes.map(node => node.id));
 
-  while (Date.now() < deadline) {
+  while (true) {
     const recovery = manager.getExecutionRecovery({ workflowId, executionId: result.executionId }, 'mini-app');
     log = recovery.execution?.log ?? workflowService.getExecutionLog(workflowId, result.executionId);
     status = log?.status ?? recovery.execution?.status ?? status;
@@ -504,6 +504,7 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
       continue;
     }
     if (status !== 'running') break;
+    if (Date.now() >= deadline + (recovery.execution?.queueWaitMs ?? 0)) break;
     if (control?.action === 'pause' && !pauseRequested) {
       manager.pause(result.executionId);
       pauseRequested = true;

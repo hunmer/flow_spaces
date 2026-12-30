@@ -83,11 +83,12 @@ export function createDryRunTool(deps: ToolDeps): AgentFunctionTool {
       const startedAt = Date.now();
       let status = result.status;
       let log = manager.getExecutionRecovery({ workflowId: draft.current.id, executionId: result.executionId }, 'workflow-editor-dry-run').execution?.log;
-      while (Date.now() - startedAt < timeoutMs) {
+      while (true) {
         const recovery = manager.getExecutionRecovery({ workflowId: draft.current.id, executionId: result.executionId }, 'workflow-editor-dry-run');
         log = recovery.execution?.log ?? workflowService.getExecutionLog(draft.current.id, result.executionId) ?? log;
         status = log?.status ?? recovery.execution?.status ?? status;
         if (status !== 'running') break;
+        if (Date.now() - startedAt >= timeoutMs + (recovery.execution?.queueWaitMs ?? 0)) break;
         await sleep(DRY_RUN_POLL_INTERVAL_MS);
       }
 

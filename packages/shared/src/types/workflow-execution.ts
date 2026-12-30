@@ -126,6 +126,8 @@ export interface ExecutionRecoveryRequest {
 
 export interface ExecutionRecoveryState {
   executionId: string
+  /** 含当前仍在等待的时间，供同步调用扣除调度等待。 */
+  queueWaitMs?: number
   workflowId: string
   status: EngineStatus
   currentNodeId?: string

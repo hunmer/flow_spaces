@@ -50,6 +50,9 @@ export interface ExecutionSession {
   pauseNodeId?: string
   pauseBreakpoint?: 'start' | 'end'
   stopRequested: boolean
+  pendingStarts?: Map<string, () => void>
+  queuedAt?: number
+  queueWaitMs?: number
   startedAt: number
   finishedAt?: number
   steps: ExecutionStep[]
