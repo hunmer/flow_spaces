@@ -462,8 +462,8 @@ router.get('/:id/data/file', (req: Request<{ id: string }>, res: Response) => {
       res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(basename(abs))}"`);
     }
     res.setHeader('Content-Type', mime);
-    res.setHeader('Content-Length', stat.size);
-    createReadStream(abs).pipe(res);
+    // 由 Express 处理 Range / If-Range，支持播放器跳转及断点下载。
+    res.sendFile(abs, { cacheControl: false, dotfiles: 'allow' });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
