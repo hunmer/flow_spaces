@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import type { MiniAppAgentConfig } from '@flow-spaces/sdk';
 import type { WorkflowAgentTimelineItem, AgentUsageRecord, AgentUsageSessionDetail, AgentUsageSessionMessage } from '@flow-spaces/shared';
+import type { SharedAgent } from '@/lib/shared-mini-app-agent';
 import { sdk } from '@/lib/sdk';
 import type { ChatMessage, ChatPanelMentionFile } from '@/components/ui/chat-panel';
 import { type AgentPreset } from '@/components/sidebar/agent-shared';
@@ -17,7 +18,7 @@ import {
 } from './agent-chat-utils';
 
 /** Mini-app Agent 对话逻辑（popover 与 dock 共享同一份会话状态）。 */
-export function useMiniAppAgentChat(projectId: string) {
+export function useMiniAppAgentChat(projectId: string, shared?: SharedAgent) {
   const t = useTranslations('mini-apps');
   const searchParams = useSearchParams();
   const route = searchParams.get('route') ?? '/';
@@ -28,12 +29,15 @@ export function useMiniAppAgentChat(projectId: string) {
     if (typeof window === 'undefined' || !projectId) return '';
     try { return window.localStorage.getItem(`mini-app-agent:${projectId}`) ?? ''; } catch { return ''; }
   });
+  const api = useMemo(() => shared?.forAgent(agentId) ?? sdk.miniApp, [shared, agentId]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [agentFilesEnabled, setAgentFilesEnabled] = useState(false);
   const [agentFileMentions, setAgentFileMentions] = useState<ChatPanelMentionFile[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { if (shared) abortRef.current?.abort(); }, [shared]);
 
   // 完成时桌面通知开关（持久化到 localStorage，按项目隔离）
   const notifyOnCompleteRef = useRef(false);
@@ -89,16 +93,23 @@ export function useMiniAppAgentChat(projectId: string) {
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
 
   // 加载 agents 清单
+  const [assistantError, setAssistantError] = useState('');
   useEffect(() => {
     if (!projectId) return;
-    sdk.miniApp.listAgents(projectId).then((r) => {
+    let active = true;
+    api.listAgents(projectId).then((r) => {
+      if (!active) return;
+      if (shared && !r.agents.length) setAssistantError('此应用暂无可用的助手');
       setAgents(r.agents);
       // 恢复的 agentId 可能已失效（被删除），不在列表里则回退到第一个
       if (r.agents.length && (!agentId || !r.agents.some((a) => a.id === agentId))) {
         setAgentId(r.agents[0].id);
       }
-    }).catch(() => {});
-  }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => {
+      if (shared && active) setAssistantError('助手不可用，请刷新页面并检查分享权限');
+    });
+    return () => { active = false; };
+  }, [projectId, shared]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 持久化 agentId：记录该项目上次选中的 agent
   useEffect(() => {
@@ -119,7 +130,7 @@ export function useMiniAppAgentChat(projectId: string) {
   }, [projectId, agentId, sessionId]);
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || shared) return;
     sdk.miniApp.get(projectId)
       .then((project) => setAgentFilesEnabled(project.agentPermissions?.includes('Files') === true))
       .catch(() => setAgentFilesEnabled(false));
@@ -146,7 +157,7 @@ export function useMiniAppAgentChat(projectId: string) {
     const aid = currentAgentId ?? agentId;
     if (!projectId || !aid) return;
     try {
-      const { sessions: list } = await sdk.miniApp.listAgentSessions(projectId, aid);
+      const { sessions: list } = await api.listAgentSessions(projectId, aid);
       setSessions(list);
       // 若当前 session 不在新列表中（agent 切换），自动选最近一条或新建草稿。
       // 注意：不能把选择逻辑放进 setSessionId 的 updater —— updater 在重渲染时才执行，
@@ -157,7 +168,7 @@ export function useMiniAppAgentChat(projectId: string) {
       setSessionId(nextId);
       // 自动选中后拉历史（若选中了已有会话）
       if (nextId) {
-        const { messages: hist } = await sdk.miniApp.agentHistory(projectId, nextId, aid);
+        const { messages: hist } = await api.agentHistory(projectId, nextId, aid);
         setMessages(hist.map((m) => miniAppMessageToChatMessage(m, nextId)));
       }
     } catch { /* ignore */ }
@@ -175,7 +186,7 @@ export function useMiniAppAgentChat(projectId: string) {
     const sid = sessionIdRef.current;
     if (!projectId || !agentId || !sid) { setMessages([]); return; }
     try {
-      const { messages: hist } = await sdk.miniApp.agentHistory(projectId, sid, agentId);
+      const { messages: hist } = await api.agentHistory(projectId, sid, agentId);
       setMessages(hist.map((m) => miniAppMessageToChatMessage(m, sid)));
     } catch { /* ignore */ }
   }, [projectId, agentId]);
@@ -186,7 +197,7 @@ export function useMiniAppAgentChat(projectId: string) {
     setSessionId(id);
     setMessages([]);
     // 切换后异步拉历史
-    sdk.miniApp.agentHistory(projectId, id, agentId)
+    api.agentHistory(projectId, id, agentId)
       .then(({ messages: hist }) => {
         setMessages(hist.map((m) => miniAppMessageToChatMessage(m, id)));
       })
@@ -203,7 +214,7 @@ export function useMiniAppAgentChat(projectId: string) {
   const handleDeleteSession = useCallback(async (id: string) => {
     if (!projectId || !agentId) return;
     try {
-      await sdk.miniApp.clearAgentHistory(projectId, id, agentId);
+      await api.clearAgentHistory(projectId, id, agentId);
       setSessions((prev) => prev.filter((s) => s.id !== id));
       if (sessionIdRef.current === id) {
         sessionIdRef.current = '';
@@ -216,23 +227,23 @@ export function useMiniAppAgentChat(projectId: string) {
   const handleRenameSession = useCallback(async (id: string, title: string) => {
     if (!projectId) return;
     try {
-      const { session } = await sdk.miniApp.renameAgentSession(projectId, id, title);
+      const { session } = await api.renameAgentSession(projectId, id, title);
       setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: session.title, updatedAt: session.updatedAt } : s)));
     } catch { /* ignore */ }
-  }, [projectId]);
+  }, [projectId, api]);
 
   const handleBranchMessage = useCallback(async (message: ChatMessage) => {
     const sourceSessionId = sessionIdRef.current;
     if (!projectId || !sourceSessionId || sending) return;
     try {
-      const { session } = await sdk.miniApp.branchAgentSession(projectId, sourceSessionId, message.id);
+      const { session } = await api.branchAgentSession(projectId, sourceSessionId, message.id);
       sessionIdRef.current = session.id;
       setSessionId(session.id);
       setMessages(session.messages.map((item) => miniAppMessageToChatMessage(item, session.id)));
       setSessions((prev) => [session, ...prev.filter((item) => item.id !== session.id)]);
       setInput('');
     } catch { /* 保持当前会话不变 */ }
-  }, [projectId, sending]);
+  }, [projectId, sending, api]);
 
   const current = agents.find((a) => a.id === agentId);
   const suggestions = current?.suggestions ?? [];
@@ -257,10 +268,14 @@ export function useMiniAppAgentChat(projectId: string) {
     abortRef.current = ac;
     let agentText = ''; // 累积 agent 回复纯文本，用于完成时桌面通知预览
     try {
-      const res = await sdk.miniApp.agentChat(projectId, agentId, { sessionId: activeSessionId, message: text, route }, { signal: ac.signal });
+      const res = await api.agentChat(projectId, agentId, { sessionId: activeSessionId, message: text, route }, { signal: ac.signal });
       await consumeSse(res, (event, data) => {
         const d = data as Record<string, unknown>;
-        if (event === 'text' && typeof d.line === 'string') {
+        if (event === 'client_request' && shared) {
+          shared.dispatch(d);
+        } else if (event === 'error' && shared) {
+          setMessages(prev => prev.map(m => m.id === agentMsgId ? { ...m, content: String(d.message || '助手调用失败') } : m));
+        } else if (event === 'text' && typeof d.line === 'string') {
           const line = d.line;
           agentText += line;
           setMessages((prev) => prev.map((m) => {
@@ -308,7 +323,12 @@ export function useMiniAppAgentChat(projectId: string) {
           loadSessions(agentId);
         }
       });
-    } catch { /* aborted or error */ }
+    } catch (error) {
+      if (shared && !ac.signal.aborted) {
+        setMessages(prev => prev.map(m => m.id === agentMsgId
+          ? { ...m, content: error instanceof Error ? error.message : '助手调用失败' } : m));
+      }
+    }
     finally {
       setSending(false);
       abortRef.current = null;
@@ -330,7 +350,7 @@ export function useMiniAppAgentChat(projectId: string) {
     answer: string,
   ) => {
     if (!projectId || !agentId || item.name !== 'askUserQuestions') return;
-    await sdk.miniApp.answerAgentQuestion(projectId, agentId, item.id, answer);
+    await api.answerAgentQuestion(projectId, agentId, item.id, answer);
     setMessages((prev) => prev.map((m) => (
       m.id === message.id ? { ...m, timeline: markAskUserQuestionAnswered(m.timeline, item.id, answer) } : m
     )));
@@ -386,7 +406,7 @@ export function useMiniAppAgentChat(projectId: string) {
     const sid = sessionIdRef.current;
     if (!projectId || !sid) return;
     try {
-      await sdk.miniApp.deleteAgentMessage(projectId, sid, messageId);
+      await api.deleteAgentMessage(projectId, sid, messageId);
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
       // 同步刷新会话列表（标题可能因首条 user 消息变化）
       loadSessions(agentId);
@@ -399,7 +419,7 @@ export function useMiniAppAgentChat(projectId: string) {
     const sid = sessionIdRef.current;
     if (!sid) return;
     try {
-      await sdk.miniApp.deleteAgentMessage(projectId, sid, message.id);
+      await api.deleteAgentMessage(projectId, sid, message.id);
       setMessages((prev) => {
         const idx = prev.findIndex((m) => m.id === message.id);
         if (idx < 0) return prev;
@@ -456,7 +476,7 @@ export function useMiniAppAgentChat(projectId: string) {
   const handleClear = useCallback(async () => {
     if (!projectId || !agentId || !sessionId) return;
     try {
-      await sdk.miniApp.clearAgentHistory(projectId, sessionId, agentId);
+      await api.clearAgentHistory(projectId, sessionId, agentId);
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       setSessionId('');
       setMessages([]);
@@ -512,7 +532,7 @@ export function useMiniAppAgentChat(projectId: string) {
     settingsOpen, setSettingsOpen, settingsLoading, settingsDraft, originalConfig,
     openSettings, handleSettingsSaved,
     current, suggestions,
-    projectId,
+    projectId, shared, assistantError,
     agentFilesEnabled,
     agentFileMentions,
     loadHistory,

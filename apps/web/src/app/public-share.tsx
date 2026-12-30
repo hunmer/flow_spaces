@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslations } from 'next-intl';
 import { ReactFlow, Background, Controls, type Node, type Edge } from '@xyflow/react';
@@ -6,6 +6,9 @@ import '@xyflow/react/dist/style.css';
 import { MiniAppPreviewHeader } from '@/components/mini-apps/mini-app-preview/header';
 import { useMiniAppTheme } from '@/stores/mini-app-theme';
 import { MiniAppRenderer } from '@/components/mini-apps/mini-app-renderer';
+import { RiSparklingLine } from '@remixicon/react';
+import { Button } from '@/components/ui/button';
+import { createSharedAgent } from '@/lib/shared-mini-app-agent';
 import { ButtonLink } from '@/components/base/buttons/button';
 import { authHeaders, fetchWithAuth } from '@/lib/auth';
 import { loginHrefWithRef } from '@/lib/routes';
@@ -13,14 +16,18 @@ import { resolveServerAssetUrl } from '@/lib/server';
 import { createSharedApi } from '@/lib/shared-mini-app';
 import { sdk } from '@/lib/sdk';
 
+const AgentDock = lazy(() => import('@/components/mini-apps/mini-app-preview/agent-chat-ui')
+  .then(module => ({ default: module.MiniAppAgentDock })));
+
 type Content = { name: string } & (
   | { kind: 'workflow'; nodes: Node[]; edges: Edge[] }
-  | ({ kind: 'miniapp'; workspaceTicket?: string } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
+  | ({ kind: 'miniapp'; workspaceTicket?: string; allowAssistant?: boolean } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
 );
 
 export default function PublicShare({ shareKey }: { shareKey: string }) {
   const navigate = useNavigate();
-  const disabledMessage = useTranslations('mini-apps')('preview.disabled');
+  const t = useTranslations('mini-apps');
+  const disabledMessage = t('preview.disabled');
   const componentProps = useMemo(() => ({
     async getSharedStats({ start, end }: { start: number; end: number }) {
       const range = new URLSearchParams({ start: String(start), end: String(end) });
@@ -33,7 +40,12 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
   const [revision, setRevision] = useState(0);
   const theme = useMiniAppTheme('share:' + shareKey);
   const ticket = content?.kind === 'miniapp' && content.workspaceTicket;
-  const sharedApi = useMemo(() => ticket ? createSharedApi(shareKey, ticket) : undefined, [shareKey, ticket]);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const enabled = content?.kind === 'miniapp' && content.allowAssistant;
+  const assistant = useMemo(() => enabled ? createSharedAgent(shareKey) : undefined, [enabled, shareKey]);
+  const sharedApi = useMemo(() => ticket || assistant ? {
+    ...(ticket && createSharedApi(shareKey, ticket)), ...assistant?.host,
+  } : undefined, [shareKey, ticket, assistant]);
   const [username, setUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -71,6 +83,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
         onReload={() => {
           setError(null);
           setContent(undefined);
+          setAssistantOpen(false);
           setRevision(value => value + 1);
         }}
         start={
@@ -79,17 +92,31 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
           </ButtonLink>
         }
       >
+        {assistant && <Button variant="ghost" size="icon" className="size-7"
+          aria-label={t('agent.open')} title={t('agent.open')} aria-expanded={assistantOpen}
+          onClick={() => setAssistantOpen(open => !open)}>
+          <RiSparklingLine className="size-4" />
+        </Button>}
         <ButtonLink variant="secondary" size="small" href={loginHrefWithRef()}>{username ? '切换账号' : '登录 / 注册'}</ButtonLink>
       </MiniAppPreviewHeader>
       {error && <p role="alert" className="p-6 text-center text-body-regular">{error}</p>}
-      <div className="min-h-0 flex-1">
-        {content?.kind === 'workflow' && <ReactFlow nodes={content.nodes} edges={content.edges} fitView
-          nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} deleteKeyCode={null}>
-          <Background /><Controls showInteractive={false} />
-        </ReactFlow>}
-        {content?.kind === 'miniapp' && <MiniAppRenderer {...content}
-          themeOverride={theme.mode === 'follow' ? undefined : theme.mode}
-          sharedApi={sharedApi} componentProps={sharedApi ? undefined : componentProps} onError={setError} />}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          {content?.kind === 'workflow' && <ReactFlow nodes={content.nodes} edges={content.edges} fitView
+            nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} deleteKeyCode={null}>
+            <Background /><Controls showInteractive={false} />
+          </ReactFlow>}
+          {content?.kind === 'miniapp' && <MiniAppRenderer {...content}
+            themeOverride={theme.mode === 'follow' ? undefined : theme.mode}
+            sharedApi={sharedApi} componentProps={ticket ? undefined : componentProps} onError={setError} />}
+        </div>
+        {assistant && assistantOpen && (
+          <aside className="w-96 max-w-full shrink-0 max-md:absolute max-md:inset-y-0 max-md:end-0 max-md:z-30">
+            <Suspense fallback={<p role="status" className="p-4">{t('agent.loading')}</p>}>
+              <AgentDock projectId={'share:' + shareKey} shared={assistant} onClose={() => setAssistantOpen(false)} />
+            </Suspense>
+          </aside>
+        )}
       </div>
     </main>
   );

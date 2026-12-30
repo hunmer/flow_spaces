@@ -1,3 +1,4 @@
+import { previewAgents, streamAgentChat } from './mini-app-chat.js';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import multer from 'multer';
@@ -7,8 +8,8 @@ import { randomUUID } from 'crypto';
 import { exec } from 'node:child_process';
 import * as svc from '../services/mini-apps.js';
 import { invokeService } from '../services/mini-app-services.js';
-import { getProject, readAgentsConfig, readAgentConfig, upsertAgentConfig, listAgentChats, clearAgentChats, listChatSessions, getChatSessionDirectory, renameChatSession, branchChatSession, deleteChatMessage, resetAgentsConfig, DuplicateNameError, findScanAssetFile } from '../storage/mini-app-store.js';
-import { answerMiniAppAgentQuestion, getRegisteredMiniAppTools, rerunMiniAppAgentTool, runMiniAppAgent } from '../services/mini-app-agent.js';
+import { getProject, readAgentConfig, upsertAgentConfig, listAgentChats, clearAgentChats, listChatSessions, getChatSessionDirectory, renameChatSession, branchChatSession, deleteChatMessage, resetAgentsConfig, DuplicateNameError, findScanAssetFile } from '../storage/mini-app-store.js';
+import { answerMiniAppAgentQuestion, getRegisteredMiniAppTools, rerunMiniAppAgentTool } from '../services/mini-app-agent.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 500 * 1024 * 1024 } });
@@ -770,27 +771,7 @@ router.get('/:id/agents', (req: Request<{ id: string }>, res: Response) => {
   try {
     const project = getProject(req.params.id);
     if (!project) { res.status(404).json({ error: 'Project not found' }); return; }
-    const configs = readAgentsConfig(req.params.id) ?? [];
-    // 预览聊天只展示 manifest.agents 声明的 agent；agents.json 可能包含
-    // 运行期间或历史上额外注册的 agent，不能把它们暴露到 mini-app UI。
-    const manifestAgentIds = new Set(
-      (Array.isArray(project.agents) ? project.agents : [])
-        .filter((agent): agent is Record<string, unknown> => !!agent && typeof agent === 'object' && !Array.isArray(agent))
-        .map((agent) => typeof agent.id === 'string' ? agent.id : '')
-        .filter(Boolean),
-    );
-    const agents = configs
-      .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
-      .filter((c) => manifestAgentIds.has(String(c.id)))
-      .map((c) => ({
-        id: String(c.id),
-        name: String(c.name ?? c.id),
-        avatar: typeof c.avatar === 'string' ? c.avatar : undefined,
-        introduction: typeof c.introduction === 'string' ? c.introduction : undefined,
-        suggestions: Array.isArray(c.suggestions)
-          ? c.suggestions.filter((s): s is string => typeof s === 'string')
-          : [],
-      }));
+    const agents = previewAgents(project);
     res.json({ enableAgents: project.enableAgents === true, agents });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
@@ -915,54 +896,7 @@ router.post('/:id/agents/:agentId/chat', (req: Request<{ id: string; agentId: st
     res.status(400).json({ error: 'message is required' }); return;
   }
 
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders?.();
-
-  const ac = new AbortController();
-  let completed = false;
-  let closed = false;
-
-  res.on('close', () => {
-    closed = true;
-    if (!completed && !res.writableEnded) ac.abort();
-  });
-
-  const write = (event: string, data: unknown) => {
-    if (closed || res.writableEnded) return;
-    res.write(`event: ${event}\n`);
-    res.write(`data: ${JSON.stringify(data)}\n\n`);
-  };
-
-  runMiniAppAgent({
-    user: res.locals.user,
-    projectId: req.params.id,
-    agentId: req.params.agentId,
-    sessionId,
-    message,
-    route,
-    stopSignal: ac.signal,
-    onEvent: (event) => {
-      if (event.type === 'reasoning') write('reasoning', { text: event.text, status: event.status });
-      else if (event.type === 'tool_use') write('tool_use', { id: event.id, name: event.name, input: event.input });
-      else if (event.type === 'tool_result') write('tool_result', { toolUseId: event.toolUseId, result: event.result });
-      else if (event.type === 'output') write('text', { line: event.line });
-    },
-  })
-    .then(({ userMessage, agentMessage }) => {
-      completed = true;
-      write('message_saved', { userMessage, agentMessage });
-      if (!closed && !res.writableEnded) {
-        res.write('event: done\ndata: {}\n\n');
-        res.end();
-      }
-    })
-    .catch((error: any) => {
-      completed = true;
-      write('error', { message: error?.message ?? String(error) });
-      if (!closed && !res.writableEnded) res.end();
-    });
+  streamAgentChat(res, { projectId: req.params.id, agentId: req.params.agentId, sessionId, message, route });
 });
 
 router.post('/:id/agents/:agentId/questions/:questionId/answer', (req: Request<{ id: string; agentId: string; questionId: string }>, res: Response) => {

@@ -16,11 +16,13 @@ interface ShareDialogProps {
   kind: 'workflow' | 'miniapp';
   id: string;
   requireLogin?: boolean;
+  enableAgents?: boolean;
 }
 
-export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin }: ShareDialogProps) {
+export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin, enableAgents }: ShareDialogProps) {
   const path = '/api/shares/manage/' + kind + '/' + encodeURIComponent(id);
-  const [link, setLink] = useState<{ role: string; key: string; userIds?: string[] } | null>(null);
+  const [link, setLink] = useState<{ role: string; key: string; userIds?: string[]; allowAssistant?: boolean } | null>(null);
+  const [allowAssistant, setAllowAssistant] = useState(false);
   const [role, setRole] = useState('user');
   const [specific, setSpecific] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -36,6 +38,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
     setBusy(true);
     setError('');
     setLink(null);
+    setAllowAssistant(false);
     setLoaded(false);
     setSpecific(false);
     setAccounts(undefined);
@@ -45,6 +48,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
       const data = await res.json();
       if (!active) return;
       setLink(data);
+      setAllowAssistant(!!enableAgents && data?.allowAssistant === true);
       setRole(data?.role ?? 'user');
       setSpecific(!!data?.userIds);
       setSelected(data?.userIds ?? []);
@@ -52,7 +56,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
     }).catch(() => { if (active) setError('无法读取分享设置'); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [open, path]);
+  }, [open, path, enableAgents]);
 
   useEffect(() => {
     if (!open || !specific || accounts) return;
@@ -68,20 +72,24 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
     setError('');
     try {
       const res = await fetchWithAuth(path, {
-        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(specific ? { userIds: selected } : { role }),
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          ...(specific ? { userIds: selected } : { role }),
+          ...(kind === 'miniapp' && enableAgents && { allowAssistant }),
+        }),
       });
-      if (res.status === 409) return setError('请先在工作流信息中开启发布');
+      if (res.status === 409) return setError(kind === 'workflow' ? '请先在工作流信息中开启发布' : '请先在应用中启用 AI 助手');
       if (res.status === 400 && specific) return setError('所选账号已变更，请重新打开分享设置');
       if (!res.ok) throw Error();
+      if (method === 'DELETE') setAllowAssistant(false);
       setLink(method === 'DELETE' ? null : await res.json());
     } catch { setError('无法更新分享设置'); }
     finally { setBusy(false); }
   }
   const base = loadActiveId() === 'default' ? window.location.origin : getActiveServerUrl();
   const url = link ? base + '/share/' + link.key : '';
-  const unchanged = specific
+  const unchanged = !!link?.allowAssistant === allowAssistant && (specific
     ? link?.userIds?.length === selected.length && selected.every(id => link.userIds?.includes(id))
-    : !link?.userIds && link?.role === role;
+    : !link?.userIds && link?.role === role);
   const keyword = query.trim().toLowerCase();
   const matches = accounts?.filter(user => user.id && [user.username, user.displayName].some(v => v?.toLowerCase().includes(keyword)));
   const removed = accounts ? selected.filter(id => !accounts.some(user => user.id === id)) : [];
@@ -123,6 +131,14 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
                 disabled={disabled} onClick={() => setRole(value)}>{value}</Button>)}
           </div>
         </>}
+        {kind === 'miniapp' && enableAgents && (
+          <div className="grid gap-2">
+            <Checkbox isDisabled={disabled} isSelected={allowAssistant} onChange={setAllowAssistant}>
+              开放 AI 助手
+            </Checkbox>
+            <p className="text-caption-1-regular text-text-tertiary">仅已登录的授权用户可用。助手可操作当前应用，调用模型可能产生费用。</p>
+          </div>
+        )}
         <p className="text-caption-1-regular text-text-tertiary">{kind === 'workflow'
           ? '仅展示节点和连线，取消发布后链接失效。'
           : id === 'video_storyboard' ? '授权用户可编辑共享项目、使用素材和生成队列。生成会产生费用。'

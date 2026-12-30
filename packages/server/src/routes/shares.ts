@@ -8,8 +8,14 @@ import { getWorkflow } from '../storage/workflow-store.js';
 import { currentUser, listAccounts, roles, type Identity, type Role } from '../services/accounts.js';
 
 const router = Router();
-type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role; userIds?: string[] };
+type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role; userIds?: string[]; allowAssistant?: boolean };
 const path = () => join(getDataDir(), 'shares.json');
+const activeChats = new Set<() => void>();
+function saveShares(items: Share[]) {
+  writeJsonFile(path(), items);
+  for (const recheck of activeChats) recheck();
+}
+
 const shares = () => readJsonFile<Share[]>(path()) ?? [];
 const key = () => randomBytes(24).toString('hex');
 const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
@@ -86,11 +92,11 @@ router.get('/mini-apps/:id/:asset', (req, res) => {
 // Bind links to the original resource, even if a deleted ID is later reused.
 router.all('/manage/:kind/:id', (req, res) => {
   const { kind, id } = req.params;
-  if (!['miniapp', 'workflow'].includes(kind) || /[\\/:]/.test(id) || /^\.+$/.test(id)) return void res.sendStatus(400);
+  if ((kind !== 'miniapp' && kind !== 'workflow') || /[\\/:]/.test(id) || /^\.+$/.test(id)) return void res.sendStatus(400);
   const items = shares();
   const other = items.filter(s => s.kind !== kind || s.id !== id);
   if (req.method === 'DELETE') {
-    writeJsonFile(path(), other);
+    saveShares(other);
     return void res.json({ ok: true });
   }
   const workflow = kind === 'workflow' ? getWorkflow(id) : null;
@@ -110,8 +116,12 @@ router.all('/manage/:kind/:id', (req, res) => {
     userIds = [...new Set<string>(ids)];
   } else if (!roles.includes(req.body?.role)) return void res.sendStatus(400);
   if (workflow && !workflow.published) return void res.status(409).json({ error: '请先在工作流信息中开启发布' });
-  const share = { kind, id, createdAt, key: existing?.key ?? key(), role: userIds ? 'user' : req.body.role, userIds };
-  writeJsonFile(path(), [...other, share]);
+  const allowAssistant = kind === 'miniapp' && req.body?.allowAssistant === true;
+  if (allowAssistant && !apps.getProject(id)?.enableAgents) {
+    return void res.status(409).json({ error: '请先在应用中启用 AI 助手' });
+  }
+  const share: Share = { kind, id, createdAt, ...(allowAssistant && { allowAssistant }), key: existing?.key ?? key(), role: userIds ? 'user' : req.body.role, userIds };
+  saveShares([...other, share]);
   res.json(share);
 });
 
@@ -183,9 +193,10 @@ router.get('/media/:ticket', async (req, res) => {
   } catch { res.sendStatus(404); }
 });
 
-router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
+router.all(['/:key', '/:key/stats', '/:key/workspace', '/:key/assistant'], async (req, res) => {
   const workspace = req.path.endsWith('/workspace');
-  if (workspace ? req.method !== 'POST' : req.method !== 'GET') return void res.sendStatus(405);
+  const assistant = req.path.endsWith('/assistant');
+  if ((workspace || assistant) ? req.method !== 'POST' : req.method !== 'GET') return void res.sendStatus(405);
   const share = shares().find(s => s.key === req.params.key);
   if (!share) return void res.sendStatus(404);
   const role = res.locals.user.role;
@@ -194,7 +205,7 @@ router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
     ? { restricted: true, requireLogin: role === 'guest' } : { minimum: share.role });
   const { kind, id, createdAt } = share;
   if (kind === 'workflow') {
-    if (stats || workspace) return void res.sendStatus(404);
+    if (stats || workspace || assistant) return void res.sendStatus(404);
     if (!canView(res.locals.user, share)) return void deny();
     const wf = getWorkflow(id);
     if (!wf?.published || wf.createdAt !== createdAt) return void res.sendStatus(404);
@@ -210,6 +221,26 @@ router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
     return void res.status(401).json({ minimum: share.role === 'guest' ? 'user' : share.role, requireLogin: true });
   }
   if (!canView(res.locals.user, share)) return void deny();
+  const allowAssistant = !!res.locals.user.id && share.allowAssistant === true && app.enableAgents === true;
+  if (assistant) {
+    if (!allowAssistant) return void res.sendStatus(403);
+    const { sharedAssistant } = await import('./shared-assistant.js');
+    const authorized = () => {
+      const link = shares().find(s => s.key === share.key && s.id === id && s.createdAt === createdAt);
+      const user = currentUser(res.locals.token);
+      const current = apps.getProject(id);
+      return !!link?.allowAssistant && user.id === res.locals.user.id && canView(user, link)
+        && current?.createdAt === createdAt && current.enabled !== false && current.enableAgents === true;
+    };
+    if (!authorized()) return void res.sendStatus(403);
+    const stop = sharedAssistant(app, share.key, req.body, res, authorized);
+    if (stop) {
+      const recheck = () => { if (!authorized()) stop(); };
+      activeChats.add(recheck);
+      res.once('close', () => activeChats.delete(recheck));
+    }
+    return;
+  }
   if (workspace) {
     if (!app.requireLogin || app.type !== 'react') return void res.sendStatus(403);
     const { invokeService, hasService } = await import('../services/mini-app-services.js');
@@ -246,7 +277,7 @@ router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
     (await import('../services/mini-app-services.js')).hasService(id, 'sharedWorkspace')
     ? issueTicket(id, res.locals.token, share.key) : undefined;
   const dist = app.storeDist && apps.readDistBundle(id);
-  if (dist) return void res.json({ kind, name, type, workspaceTicket, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
+  if (dist) return void res.json({ kind, name, type, allowAssistant, workspaceTicket, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
   const files: Record<string, string> = Object.create(null);
   for (const file of type === 'html' ? [mainFile] : apps.getFileTree(id)) {
     if (file === app.adminView?.file) continue;
@@ -254,7 +285,7 @@ router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
     source(id, file);
     files[file] = apps.readFile(id, file) ?? '';
   }
-  res.json({ kind, name, type, workspaceTicket, mainFile, files, sourceCode: files[mainFile],
+  res.json({ kind, name, type, allowAssistant, workspaceTicket, mainFile, files, sourceCode: files[mainFile],
     ticket: type === 'html' ? issueTicket(id, role === 'guest' ? '' : res.locals.token, share.key) : undefined });
 });
 export default router;

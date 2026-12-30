@@ -287,7 +287,7 @@ export function MiniAppCard(props: MiniAppCardProps) {
             onClose={() => setDetailOpen(false)}
           />
         )}
-        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={workspace.project.requireLogin} />
+        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={workspace.project.requireLogin} enableAgents={workspace.project.enableAgents} />
         <MiniAppEditDialog
           project={workspace.project}
           backgroundUrl={backgroundUrl}

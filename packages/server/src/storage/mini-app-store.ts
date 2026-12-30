@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync, writeFileSync, existsSync, rmSync, readdirSync, renameSync, statSync, realpathSync } from 'node:fs';
 import { join, dirname, resolve, sep, isAbsolute, basename } from 'node:path';
 import type { WorkflowAgentTimelineItem } from '@flow-spaces/shared';
@@ -1015,8 +1016,18 @@ export interface MiniAppChatSession {
   updatedAt: string;
 }
 
+// Scope all session operations, including asynchronous history reads and saves in the agent runtime.
+const sharedChat = new AsyncLocalStorage<string>();
+
+export function withSharedChat<T>(scope: string, run: () => T): T {
+  if (!/^[a-f0-9]{64}$/.test(scope)) throw Error('Invalid chat scope');
+  return sharedChat.run(scope, run);
+}
+
 function chatRootDir(projectId: string): string {
-  return join(projectDir(projectId), 'chat');
+  const scope = sharedChat.getStore();
+  const root = join(projectDir(projectId), 'chat');
+  return scope ? join(root, 'shared', scope) : root;
 }
 
 function chatSessionFile(projectId: string, sessionId: string): string {

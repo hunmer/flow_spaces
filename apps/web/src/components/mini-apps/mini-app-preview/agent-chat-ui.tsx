@@ -19,6 +19,7 @@ import { CommonCodeEditor } from '@/components/editor/common-code-editor';
 import { type OpenFile } from '@/stores/editor';
 import { Copy, Loader2, Sparkles, Settings2, Eraser, FilesIcon, Trash2, RotateCcw, MessageSquareText, UploadIcon, Bell, BellOff } from 'lucide-react';
 import { miniAppConfigToAgentPreset, agentPresetToMiniAppConfig } from '../mini-app-agent-adapter';
+import type { SharedAgent } from '@/lib/shared-mini-app-agent';
 import { useMiniAppAgentChat } from './use-agent-chat';
 
 /** 该模块共享的 chat hook 返回类型。 */
@@ -33,7 +34,7 @@ export function MiniAppAgentDialogs({ projectId, chat }: { projectId: string; ch
   } = chat;
   return (
     <>
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+      {!chat.shared && <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="flex max-h-[86vh] min-w-[60vw] flex-col overflow-hidden p-0">
           <DialogHeader className="border-b px-5 py-4">
             <DialogTitle>{t('agent.settingsTitle')}</DialogTitle>
@@ -60,7 +61,7 @@ export function MiniAppAgentDialogs({ projectId, chat }: { projectId: string; ch
             </div>
           )}
         </DialogContent>
-      </Dialog>
+      </Dialog>}
       <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -335,7 +336,7 @@ export function MiniAppAgentHeaderActions({ chat }: { chat: MiniAppAgentChat }) 
       >
         {notifyOnComplete ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
       </Button>
-      <Button
+      {!chat.shared && <Button
         type="button"
         variant="ghost"
         size="icon"
@@ -346,7 +347,7 @@ export function MiniAppAgentHeaderActions({ chat }: { chat: MiniAppAgentChat }) 
         aria-label={t('agent.settings')}
       >
         <Settings2 className="h-4 w-4" />
-      </Button>
+      </Button>}
     </>
   );
 }
@@ -370,16 +371,20 @@ export function MiniAppAgentMenu({ chat }: { chat: MiniAppAgentChat }) {
       toast.error(t('agent.sessionDirectoryCopyFailed'));
     }
   }, [projectId, sessionId, t]);
+  const clear = (
+    <DropdownMenuItem
+      disabled={clearDisabled}
+      closeOnClick={false}
+      onClick={() => setClearOpen(true)}
+    >
+      <Eraser className="mr-2 h-4 w-4" />
+      {t('agent.clear')}
+    </DropdownMenuItem>
+  );
+  if (chat.shared) return clear;
   return (
     <>
-      <DropdownMenuItem
-        disabled={clearDisabled}
-        closeOnClick={false}
-        onClick={() => setClearOpen(true)}
-      >
-        <Eraser className="mr-2 h-4 w-4" />
-        {t('agent.clear')}
-      </DropdownMenuItem>
+      {clear}
       {agentFilesEnabled ? (
         <DropdownMenuItem closeOnClick={false} onClick={() => setFilesOpen(true)}>
           <FilesIcon className="mr-2 h-4 w-4" />
@@ -482,9 +487,9 @@ export function MiniAppAgentPopover({ projectId }: { projectId: string }) {
 }
 
 /** AI 助手 Dock 形态（右侧固定侧栏 ChatPanel）。 */
-export function MiniAppAgentDock({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+export function MiniAppAgentDock({ projectId, onClose, shared }: { projectId: string; onClose: () => void; shared?: SharedAgent }) {
   const t = useTranslations('mini-apps');
-  const chat = useMiniAppAgentChat(projectId);
+  const chat = useMiniAppAgentChat(projectId, shared);
 
   // dock 常驻：仅在 mount 时拉一次历史（agent 切换由 hook 内部 effect 处理）
   const loadHistoryRef = useRef(chat.loadHistory);
@@ -497,6 +502,7 @@ export function MiniAppAgentDock({ projectId, onClose }: { projectId: string; on
 
   return (
     <div className="flex h-full w-full flex-col border-l bg-background">
+      {chat.assistantError && <p role="alert" className="p-4 text-body-regular text-text-error-primary">{chat.assistantError}</p>}
         <ChatPanel
           onClose={onClose}
           fillContainer
@@ -516,7 +522,7 @@ export function MiniAppAgentDock({ projectId, onClose }: { projectId: string; on
         onSend={handleSend}
         onStop={handleStop}
         onAnswerAskUserQuestion={handleAnswerAskUserQuestion}
-        onRerunTool={handleRerunTool}
+        onRerunTool={chat.shared ? undefined : handleRerunTool}
         onDeleteMessage={handleDeleteMessage}
         onRegenerateMessage={handleRegenerateMessage}
         onBranchMessage={handleBranchMessage}

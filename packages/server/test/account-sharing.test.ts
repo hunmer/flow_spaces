@@ -10,7 +10,7 @@ import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
 import auth from '../src/routes/auth.js';
 import account from '../src/routes/account.js';
 import shares from '../src/routes/shares.js';
-import { createProject, getProjectDir, updateProject } from '../src/storage/mini-app-store.js';
+import { createProject, getProjectDir, updateProject, writeAgentsConfig, listChatSessions } from '../src/storage/mini-app-store.js';
 import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
 import { onSessionRevoked } from '../src/services/accounts.js';
 
@@ -237,7 +237,14 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   const shareUrl = 'shares/' + settingsLink.key;
   const rpc = shareUrl + '/workspace';
   await call(rpc, token, 'POST', {}, 403);
-  updateProject('settings', { requireLogin: true });
+  const agentId = 'storyboard-assistant';
+  const assistantUrl = shareUrl + '/assistant';
+  const agentSettings = { requireLogin: true, enableAgents: true, agents: [{ id: agentId }], agentPermissions: ['Files'] };
+  updateProject('settings', agentSettings);
+  writeAgentsConfig('settings', [{ id: agentId, name: '分镜助手', apiKey: 'private', tools: { api: true, plugin: true } },
+    { id: 'undeclared', name: '隐藏助手' }]);
+  writeFileSync(join(getProjectDir('settings'), 'src', 'api.js'),
+    "export default { get_storyboard: (input, ctx) => ctx.requestClient('video_storyboard', input, 3000), read: (_, ctx) => ctx.readConfig('hidden') }");
   await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['alice'] });
   await call(rpc, '', 'POST', {}, 401);
   await call(rpc, bob, 'POST', {}, 403);
@@ -247,6 +254,62 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   writeFileSync(join(getProjectDir('settings'), 'data', 'test.txt'), 'ok');
   assert.equal(await call(media + 'test.txt'), 'ok');
   await call(media + '../src/admin.html', '', 'GET', undefined, 404);
+  const assistant = (session: string, action: string, args = {}, status = 200) =>
+    call(assistantUrl, session, 'POST', { action, agentId, sessionId: 'test', ...args }, status);
+  assert.equal((await call(shareUrl, token)).allowAssistant, false);
+  await assistant(token, 'list', {}, 403);
+  await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['alice'], allowAssistant: true });
+  assert.equal((await call(shareUrl, token)).allowAssistant, true);
+  await assistant('', 'list', {}, 401);
+  await assistant(bob, 'list', {}, 403);
+  assert.deepEqual((await assistant(token, 'list')).agents, [{ id: agentId, name: '分镜助手', suggestions: [] }]);
+  await assistant(token, 'chat', { agentId: 'undeclared', message: 'hello' }, 403);
+  await assistant(token, 'reset', {}, 400);
+  await call('mini-apps/settings/agents/' + agentId, token, 'GET', undefined, 403);
+  await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['alice', 'bob'], allowAssistant: true });
+  const { LangChainRuntime } = await import('../src/adapters/agent-runtime.js');
+  const mock = t.mock.method(LangChainRuntime.prototype, 'execute', async (_prompt, _cwd, options) => {
+    const tools = options.functionTools;
+    assert.deepEqual(tools.map(tool => tool.name), ['askUserQuestions', 'get_mini_app_tools', 'get_storyboard', 'read']);
+    assert.equal((await tools[1].execute({ projectId: 'other' })).projectId, 'settings');
+    await assert.rejects(tools[3].execute({}), /无权/);
+    const result = await tools[2].execute({ clip: 1 });
+    options.onEvent({ type: 'output', line: result.title });
+    return { success: true, summary: 'ok', output: [], artifacts: [] };
+  });
+  const sendChat = () => fetch('http://127.0.0.1:' + addr.port + '/api/' + assistantUrl, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agentId, action: 'chat', message: '读取分镜', sessionId: 'test' }),
+  });
+  const stream = await sendChat();
+  const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let events = '';
+  while (!events.includes('\n\n')) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    events += chunk.value;
+  }
+  assert.match(events, /^event: client_request/);
+  const { requestId } = JSON.parse(events.split('data: ')[1]);
+  const reply = { requestId, ok: true, result: { title: '当前分镜' } };
+  await assistant(bob, 'respond', reply, 404);
+  await assistant(token, 'respond', reply);
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    events += chunk.value;
+  }
+  assert.match(events, /event: done/);
+  assert.equal((await assistant(token, 'history')).messages[1].content, '当前分镜');
+  assert.deepEqual((await assistant(bob, 'sessions')).sessions, []);
+  assert.deepEqual((await assistant(bob, 'history')).messages, []);
+  assert.deepEqual(listChatSessions('settings'), []);
+  const running = await sendChat();
+  await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['alice'], allowAssistant: false });
+  assert.match(await running.text(), /助手授权已失效/);
+  mock.mock.restore();
+  await assistant(token, 'history', {}, 403);
+  await assistant(token, 'chat', { message: 'hi' }, 403);
   await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['bob'] });
   await call(rpc, token, 'POST', {}, 403);
   await call(media + 'test.txt', '', 'GET', undefined, 403);

@@ -135,7 +135,7 @@ export function MiniAppInfoDialog({ open, onOpenChange, projectId, shareUrl }: {
         </DialogContent>
       </Dialog>
       {shareUrl && project && (
-        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={project.requireLogin} />
+        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={project.requireLogin} enableAgents={project.enableAgents} />
       )}
     </>
   );

@@ -249,12 +249,12 @@ export function MiniAppRenderer({
     const taskEventListeners = taskEventListenersRef.current;
     const api = {
       ...(previousAgentSpaces && typeof previousAgentSpaces === 'object' ? previousAgentSpaces : {}),
-      ...sharedApi,
       getCurrentUser: sdk.auth.me,
       onTaskEvent: (listener: (event: string, data: unknown) => void) => {
         taskEventListeners.add(listener);
         return () => taskEventListeners.delete(listener);
       },
+      ...sharedApi,
     };
     (window as any).AgentSpaces = api;
     (window as any).AgentSpacesAPI = {

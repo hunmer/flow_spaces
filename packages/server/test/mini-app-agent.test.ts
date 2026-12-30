@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { rmSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -168,13 +168,29 @@ export default {
   });
 });
 
-test('createMiniAppToolsCatalogTool queries registered mini-app tools by project id', async () => {
-  const projectId = 'wui_1781192646059_cb4df369';
-  registerMiniAppTools(projectId);
-  const catalogTool = createMiniAppToolsCatalogTool(projectId);
+test('catalog resolves requested projects but shared assistants stay in the current app', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-app-catalog-'));
+  const original = process.env.FLOW_SPACES_MINI_APPS_DIR;
+  process.env.FLOW_SPACES_MINI_APPS_DIR = root;
+  t.after(() => {
+    if (original === undefined) delete process.env.FLOW_SPACES_MINI_APPS_DIR;
+    else process.env.FLOW_SPACES_MINI_APPS_DIR = original;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const projectId = 'catalog_music';
+  for (const [id, name] of [[projectId, 'generate_music'], ['catalog_board', 'get_storyboard']]) {
+    const src = join(root, id, 'src');
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, 'tools.js'), 'export default ' + JSON.stringify([{ name }]));
+    registerMiniAppTools(id);
+  }
+  const catalogTool = createMiniAppToolsCatalogTool('catalog_board');
   const result = await catalogTool.execute({ projectId }) as any;
   assert.equal(result.projectId, projectId);
   assert.ok(result.tools.some((tool: any) => tool.name === 'generate_music'));
+  const shared = await createMiniAppToolsCatalogTool('catalog_board', true).execute({ projectId }) as any;
+  assert.equal(shared.projectId, 'catalog_board');
+  assert.deepEqual(shared.tools.map(tool => tool.name), ['get_storyboard']);
 });
 
 test('resolveAgentCredentials: agentId resolves preset creds, local fields override', () => {

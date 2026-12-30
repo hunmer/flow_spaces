@@ -338,7 +338,7 @@ export function buildApiFunctionTools(
   });
 }
 
-export function createMiniAppToolsCatalogTool(currentProjectId: string): AgentFunctionTool {
+export function createMiniAppToolsCatalogTool(currentProjectId: string, currentOnly = false): AgentFunctionTool {
   return {
     name: 'get_mini_app_tools',
     description: 'Query the project-defined mini-app api.js tool metadata from src/tools.js by mini-app id.',
@@ -355,7 +355,7 @@ export function createMiniAppToolsCatalogTool(currentProjectId: string): AgentFu
       const record = input && typeof input === 'object' && !Array.isArray(input)
         ? input as Record<string, unknown>
         : {};
-      const projectId = typeof record.projectId === 'string' && record.projectId.trim()
+      const projectId = !currentOnly && typeof record.projectId === 'string' && record.projectId.trim()
         ? record.projectId.trim()
         : currentProjectId;
       const tools = Object.values(getRegisteredMiniAppTools(projectId));
@@ -365,10 +365,11 @@ export function createMiniAppToolsCatalogTool(currentProjectId: string): AgentFu
 }
 
 export function answerMiniAppAgentQuestion(projectId: string, questionId: string, answer: string): boolean {
-  const pending = askUserQuestionRuns.get(questionId);
+  const key = JSON.stringify([projectId, questionId]);
+  const pending = askUserQuestionRuns.get(key);
   if (!pending || pending.projectId !== projectId) return false;
   clearTimeout(pending.timeout);
-  askUserQuestionRuns.delete(questionId);
+  askUserQuestionRuns.delete(key);
   pending.resolve(answer);
   return true;
 }
@@ -410,14 +411,15 @@ function createAskUserQuestionsTool(projectId: string, stopSignal?: AbortSignal)
       throw new Error('askUserQuestions requires a tool call id');
     },
     executeWithToolUseId: async (input, toolUseId) => {
+      const key = JSON.stringify([projectId, toolUseId]);
       const answer = await new Promise<string>((resolve, reject) => {
         const timeout = setTimeout(() => {
-          askUserQuestionRuns.delete(toolUseId);
+          askUserQuestionRuns.delete(key);
           reject(new Error('Timed out waiting for user answer.'));
         }, 10 * 60 * 1000);
         const onAbort = () => {
           clearTimeout(timeout);
-          askUserQuestionRuns.delete(toolUseId);
+          askUserQuestionRuns.delete(key);
           reject(new Error('Stopped while waiting for user answer.'));
         };
         if (stopSignal?.aborted) {
@@ -425,7 +427,7 @@ function createAskUserQuestionsTool(projectId: string, stopSignal?: AbortSignal)
           return;
         }
         stopSignal?.addEventListener('abort', onAbort, { once: true });
-        askUserQuestionRuns.set(toolUseId, {
+        askUserQuestionRuns.set(key, {
           projectId,
           resolve: (answer) => {
             stopSignal?.removeEventListener('abort', onAbort);
@@ -517,6 +519,7 @@ function resolveProvider(providerId?: string, apiBase?: string, apiKey?: string)
 }
 
 export interface MiniAppAgentRunInput {
+  shared?: { scope: string; requestClient: ApiCtx['requestClient'] };
   user?: Identity;
   projectId: string;
   agentId: string;
@@ -548,12 +551,13 @@ function createMiniAppAgentFunctionTools(
   entry: MiniAppAgentEntry,
   stopSignal?: AbortSignal,
   user?: Identity,
+  shared?: MiniAppAgentRunInput['shared'],
 ): { functionTools: AgentFunctionTool[]; apiMethodNames: string[]; hasAgentFilePermission: boolean } {
-  const functionTools: AgentFunctionTool[] = [createAskUserQuestionsTool(projectId, stopSignal)];
+  const functionTools: AgentFunctionTool[] = [createAskUserQuestionsTool(shared?.scope ?? projectId, stopSignal)];
   const toolsCfg = entry.tools ?? { api: true, plugin: true };
-  const hasAgentFilePermission = project.agentPermissions?.includes('Files') === true;
+  const hasAgentFilePermission = !shared && project.agentPermissions?.includes('Files') === true;
 
-  if (toolsCfg.plugin) {
+  if (!shared && toolsCfg.plugin) {
     functionTools.push(...createMiniAppFunctionTools({
       origin: { project, user },
       enabledPlugins: project.enabledPlugins ?? [],
@@ -580,9 +584,14 @@ function createMiniAppAgentFunctionTools(
     const apiMethods = loadApiJs(projectId);
     const apiToolSpecs = getRegisteredMiniAppTools(projectId);
     apiMethodNames = Object.keys(apiMethods);
-    functionTools.push(createMiniAppToolsCatalogTool(projectId));
+    functionTools.push(createMiniAppToolsCatalogTool(projectId, !!shared));
     if (apiMethodNames.length) {
-      functionTools.push(...buildApiFunctionTools(apiMethods, () => makeApiCtx(projectId), apiToolSpecs));
+      const denied = (): never => { throw Error('分享助手无权访问宿主配置、插件或其他窗口'); };
+      const context = (): ApiCtx => shared ? {
+        projectId, requestClient: shared.requestClient, broadcast: denied, callPluginTool: denied,
+        readConfig: denied, writeConfig: denied,
+      } : makeApiCtx(projectId);
+      functionTools.push(...buildApiFunctionTools(apiMethods, context, apiToolSpecs));
     }
   }
 
@@ -730,6 +739,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
     entry,
     stopSignal,
     input.user,
+    input.shared,
   );
 
   // 拼 systemPrompt
@@ -745,7 +755,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
       `Call get_mini_app_tools with the current mini-app id only if you are unsure about the purpose or parameters of a project api.js method.`,
     ].join(' '));
   }
-  if (toolsCfg.plugin && project.enabledPlugins?.length) {
+  if (!input.shared && toolsCfg.plugin && project.enabledPlugins?.length) {
     sections.push(`Enabled plugins: ${project.enabledPlugins.join(', ')}. ` +
       `Use list_plugin_tools / get_plugin_tool_detail / execute_plugin_tool.`);
   }
@@ -826,7 +836,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
   };
   const agentContent = result.success
     ? (output.join('').trim() || result.summary)
-    : `Error: ${result.error ?? result.summary}`;
+    : input.shared ? '助手调用失败，请联系管理员检查模型配置' : `Error: ${result.error ?? result.summary}`;
   const agentMessage: miniAppStore.MiniAppChatMessage = {
     id: randomUUID(), sessionId, agentId, role: 'agent',
     content: agentContent, route, timestamp: new Date().toISOString(),
