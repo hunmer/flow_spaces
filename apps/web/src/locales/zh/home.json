@@ -148,6 +148,10 @@
     "title": "工作流执行",
     "refresh": "刷新",
     "empty": "暂无工作流执行记录",
+    "allSources": "全部来源",
+    "allCallers": "全部调用人",
+    "unknownCaller": "未记录调用人",
+    "noMatches": "没有符合筛选条件的执行记录",
     "stats": {
       "totalRuns": "总执行次数",
       "running": "运行中",
@@ -161,6 +165,7 @@
       "error": "失败"
     },
     "sources": {
+      "unknown": "未知来源",
       "web": "网页",
       "api": "API",
       "hook": "Webhook",

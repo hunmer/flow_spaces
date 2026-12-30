@@ -42,7 +42,7 @@ test('执行摘要通过 MiniApp 服务和内置工具记录应用，仅要求�
   const miniApp = { id, name: project.name, icon: project.icon, hasAvatar: true };
   await invokeService(id, 'run', workflowId, user);
   assert.deepEqual(listAllExecutionLogs(1, true)[0].invocation, {
-    source: 'mini-app', miniApp, caller: { name: '小艾', avatarUrl },
+    source: 'mini-app', miniApp, caller: { name: '小艾', username: 'alice', avatarUrl },
   });
 
   const runTool = async (requireLogin: boolean) => {
@@ -51,7 +51,7 @@ test('执行摘要通过 MiniApp 服务和内置工具记录应用，仅要求�
       { project: { ...project, requireLogin }, user: { ...user, displayName: null } });
     return listAllExecutionLogs(10, true).find(row => row.id === executionId).invocation;
   };
-  assert.deepEqual(await runTool(true), { source: 'mini-app', miniApp, caller: { name: 'alice', avatarUrl } });
+  assert.deepEqual(await runTool(true), { source: 'mini-app', miniApp, caller: { name: 'alice', username: 'alice', avatarUrl } });
   assert.deepEqual(await runTool(false), { source: 'mini-app', miniApp });
 });
 

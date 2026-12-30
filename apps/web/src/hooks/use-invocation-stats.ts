@@ -12,12 +12,13 @@
  * 桶结构固定（24 / 7 / 12 个点，计数可为 0）；加载完成前返回 null。
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { ExecutionLog } from "@flow-spaces/shared";
+import type { ActiveWorkflowExecution, ExecutionLog } from "@flow-spaces/shared";
 import { sdk } from "@/lib/sdk";
+import { mergeExecutions } from "@/lib/dashboard-executions";
 
-/** 统计最近 2000 条，表格只展示最新 20 条。 */
+/** 历史记录先筛选，再由卡片限制展示条数。 */
 const LIST_LIMIT = 2000;
 
 export type UsagePoint = {
@@ -89,18 +90,48 @@ export type ExecutionSummary = Pick<ExecutionLog, "id" | "workflowId" | "started
 };
 
 export function useInvocationStats() {
-  const [data, setData] = useState<{ stats: InvocationStats; recent: ExecutionSummary[] } | null>(null);
-  const pending = useRef<Promise<ExecutionSummary[]> | null>(null);
+  const [history, setHistory] = useState<ExecutionSummary[] | null>(null);
+  const [active, setActive] = useState<ActiveWorkflowExecution[]>([]);
+  const polling = useRef(false);
+  const lastHistory = useRef(0);
+  const previousIds = useRef<string[]>([]);
 
-  const refresh = useCallback(() => {
-    if (pending.current) return;
-    pending.current = sdk.http.get<ExecutionSummary[]>(`/api/workflows/execution-logs/all?limit=${LIST_LIMIT}&view=summary`);
-    pending.current
-      .then((logs) => setData({ stats: aggregate(logs), recent: logs.slice(0, 20) }))
-      .catch(() => setData((prev) => prev ?? { stats: aggregate([]), recent: [] }))
-      .finally(() => { pending.current = null; });
+  const poll = useCallback(async (force = false) => {
+    if (polling.current) return;
+    polling.current = true;
+    try {
+      const live = await sdk.workflow.listActiveExecutions().catch(() => null);
+      if (live) {
+        const ids = new Set(live.map(row => row.executionId));
+        if (previousIds.current.some(id => !ids.has(id))) lastHistory.current = 0;
+        if (live.length || previousIds.current.length) setActive(live);
+        previousIds.current = [...ids];
+      }
+      // 活跃会话只读内存。执行结束时立即补拉历史，定期补齐轮询间隔内结束的短任务。
+      if (force || Date.now() - lastHistory.current >= 60_000) {
+        const logs = await sdk.http.get<ExecutionSummary[]>(`/api/workflows/execution-logs/all?limit=${LIST_LIMIT}&view=summary`);
+        setHistory(logs);
+        lastHistory.current = Date.now();
+      }
+    } catch {
+      setHistory(prev => prev ?? []);
+    } finally {
+      polling.current = false;
+    }
   }, []);
 
-  useEffect(refresh, [refresh]);
-  return { usage: data?.stats, recent: data?.recent ?? null, refresh };
+  const refresh = useCallback(() => { void poll(true); }, [poll]);
+  useEffect(() => {
+    refresh();
+    const tick = () => { if (!document.hidden) void poll(); };
+    const timer = window.setInterval(tick, 3000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [poll, refresh]);
+  const recent = useMemo(() => history || active.length ? mergeExecutions(history ?? [], active) : null, [history, active]);
+  const usage = useMemo(() => recent ? aggregate(recent) : undefined, [recent]);
+  return { usage, recent, refresh };
 }

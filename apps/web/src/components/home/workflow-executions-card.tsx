@@ -7,11 +7,14 @@
  * 文案：locales/{en,zh}/home.json 的 workflowExecutions 命名空间。
  */
 
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslations } from "next-intl";
 import { RiFlowChart, RiRefreshLine } from "@remixicon/react";
 
 import { AgentIcon } from "@/components/common/agent-icon";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { executionTable } from "@/lib/dashboard-executions";
 import { formatDurationHms } from "@/lib/format";
 import { sdk } from "@/lib/sdk";
 import type { ExecutionSummary } from "@/hooks/use-invocation-stats";
@@ -64,14 +67,16 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
   refresh: () => void;
 }) {
   const t = useTranslations("home.workflowExecutions");
-  const finished = logs ?? [];
-  const runningCount = finished.filter((l) => l.status === "running").length;
-  const completedCount = finished.filter((l) => l.status === "completed").length;
-  const failedCount = finished.filter((l) => l.status === "error").length;
+  const [source, setSource] = useState("all");
+  const [caller, setCaller] = useState("all");
+  const { apps, sources, callers, rows } = executionTable(logs ?? [], source, caller);
+  const runningCount = rows.filter((l) => l.status === "running").length;
+  const completedCount = rows.filter((l) => l.status === "completed").length;
+  const failedCount = rows.filter((l) => l.status === "error").length;
   const doneCount = completedCount + failedCount;
 
   const stats = [
-    { label: t("stats.totalRuns"), value: String(finished.length) },
+    { label: t("stats.totalRuns"), value: String(rows.length) },
     { label: t("stats.running"), value: String(runningCount) },
     {
       label: t("stats.successRate"),
@@ -82,8 +87,20 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
 
   return (
     <section className="flex w-full flex-col rounded-3xl border border-border-button-default bg-background-primary-default">
-      <header className="flex items-center justify-between gap-3 border-b border-separator-border px-5 py-4">
-        <h2 className="text-headline-medium text-text-primary">{t("title")}</h2>
+      <header className="flex flex-wrap items-center gap-3 border-b border-separator-border px-5 py-4">
+        <h2 className="me-auto text-headline-medium text-text-primary">{t("title")}</h2>
+        <Select size="sm" aria-label={t("table.source")} className="max-w-48"
+          selectedKey={source} onSelectionChange={key => setSource(String(key))}>
+          <SelectItem id="all">{t("allSources")}</SelectItem>
+          {[...sources].map(kind => <SelectItem key={kind} id={kind}>{t(`sources.${kind}`)}</SelectItem>)}
+          {[...apps].map(([id, name]) => <SelectItem key={id} id={id} textValue={name}><bdi className="truncate">{name}</bdi></SelectItem>)}
+        </Select>
+        <Select size="sm" aria-label={t("table.caller")} className="max-w-48"
+          selectedKey={caller} onSelectionChange={key => setCaller(String(key))}>
+          <SelectItem id="all">{t("allCallers")}</SelectItem>
+          <SelectItem id="unknown">{t("unknownCaller")}</SelectItem>
+          {[...callers].map(([id, name]) => <SelectItem key={id} id={id} textValue={name}><bdi className="truncate">{name}</bdi></SelectItem>)}
+        </Select>
         <button
           type="button"
           onClick={refresh}
@@ -107,9 +124,9 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
       {/* 记录表 */}
       {logs === null ? (
         <div className="px-5 py-8 text-center text-body-regular text-text-tertiary">…</div>
-      ) : finished.length === 0 ? (
+      ) : rows.length === 0 ? (
         <div className="px-5 py-8 text-center text-body-regular text-text-tertiary">
-          {t("empty")}
+          {t(logs.length ? "noMatches" : "empty")}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -126,11 +143,11 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
               </tr>
             </thead>
             <tbody>
-              {finished.map((log) => (
+              {rows.map((log) => (
                 <tr key={`${log.workflowId}/${log.id}`} className="border-b border-border-table last:border-b-0">
                   <td className="max-w-64 px-5 py-2.5">
                     <Link
-                      to={`/workflows/${log.workflowId}?logId=${log.id}`}
+                      to={`/workflows/${log.workflowId}${log.status === "running" || log.status === "paused" ? "" : `?logId=${log.id}`}`}
                       className="inline-flex min-w-0 max-w-full items-center gap-2 hover:text-text-primary hover:underline"
                     >
                       <RiFlowChart className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden="true" />
@@ -154,9 +171,8 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-text-tertiary">
                     {formatExecDuration(
-                      typeof log.finishedAt === "number" && typeof log.startedAt === "number"
-                        ? log.finishedAt - log.startedAt
-                        : undefined,
+                      log.status === "running" ? Date.now() - log.startedAt
+                        : log.finishedAt ? log.finishedAt - log.startedAt : undefined,
                     ) ?? t("timePlaceholder")}
                   </td>
                   <td className="px-5 py-2.5 text-end text-text-tertiary">

@@ -358,7 +358,7 @@ export interface ExecutionStep {
 export interface WorkflowInvocation {
   source: 'web' | 'api' | 'hook' | 'cron' | 'agent-tools' | 'mini-app' | 'dry-run'
   miniApp?: { id: string; name: string; icon?: string; hasAvatar: boolean }
-  caller?: { name: string; avatarUrl?: string }
+  caller?: { name: string; username?: string; avatarUrl?: string }
 }
 
 export interface ExecutionLog {
@@ -382,6 +382,8 @@ export interface ExecutionLog {
 /** 正在进行中的执行会话摘要（GET /api/workflows/active-executions），供首页等处展示"正在运行"。 */
 export interface ActiveWorkflowExecution {
   executionId: string
+  invocation?: WorkflowInvocation
+  stepCount?: number
   workflowId: string
   workflowName: string
   status: 'running' | 'paused'

@@ -148,6 +148,10 @@
     "title": "Workflow Executions",
     "refresh": "Refresh",
     "empty": "No workflow executions yet",
+    "allSources": "All sources",
+    "allCallers": "All callers",
+    "unknownCaller": "No recorded caller",
+    "noMatches": "No executions match these filters",
     "stats": {
       "totalRuns": "Total Runs",
       "running": "Running",
@@ -161,6 +165,7 @@
       "error": "Error"
     },
     "sources": {
+      "unknown": "Unknown source",
       "web": "Web",
       "api": "API",
       "hook": "Webhook",

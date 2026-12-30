@@ -59,6 +59,9 @@ test('间隔独立于并发数，跨调用方按 0、15、30 秒启动，其他�
   await tick(14_999);
   assert.deepEqual(starts, [[first, 0], [other, 0]]);
   const waiting = manager.getExecutionRecovery({ workflowId, executionId: second }, 'mini-app').execution!;
+  const active = manager.listActiveExecutions().find(row => row.executionId === second);
+  assert.equal(active?.invocation?.source, 'mini-app');
+  assert.equal(active?.stepCount, 0);
   assert.equal(waiting.log.status, 'running');
   assert.equal(waiting.queueWaitMs, 14_999);
   assert.deepEqual(waiting.log.steps, []);

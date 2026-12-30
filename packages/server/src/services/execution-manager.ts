@@ -326,6 +326,8 @@ export class ExecutionManager {
         executionId: session.id,
         workflowId: session.workflow.id,
         workflowName: session.workflow.name,
+        invocation: session.invocation,
+        stepCount: session.steps.length,
         status: session.status,
         startedAt: session.startedAt,
         lastUpdatedAt: session.lastUpdatedAt,

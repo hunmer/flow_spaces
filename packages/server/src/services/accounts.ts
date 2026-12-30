@@ -31,7 +31,7 @@ export function listAccounts() {
 export function executionCaller(user?: Identity) {
   if (!user?.username || user.role === 'guest') return;
   const { avatarUrl } = getProfile(avatarKey(user.username));
-  return { name: user.displayName || user.username, avatarUrl: avatarUrl ?? undefined };
+  return { name: user.displayName || user.username, username: user.username, avatarUrl: avatarUrl ?? undefined };
 }
 
 export function setDisplayName(username: string, name: string) {
