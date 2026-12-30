@@ -13,10 +13,11 @@
  *   app/login/page.tsx              → 账号登录与注册
  */
 import { sdk } from "@/lib/sdk";
-import { loginHrefWithRef } from "@/lib/routes";
+import { isMiniAppPreviewPath, loginHrefWithRef } from "@/lib/routes";
+import { PreviewLoading } from "@/components/mini-apps/preview-loading";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { NotFoundPage, MiniAppPreviewEmptyState } from "@/app/placeholders";
 import { SidebarRail } from "@/components/sidebar-rail/SidebarRail";
 import { MarketingHome } from "@/components/home/marketing-home";
@@ -36,6 +37,11 @@ function ShareRoute() {
   return <PublicShare key={key} shareKey={key} />;
 }
 
+function RouteFallback() {
+  const { pathname } = useLocation();
+  return isMiniAppPreviewPath(pathname) ? <PreviewLoading /> : <Skeleton className="size-full" />;
+}
+
 function WorkspaceGuard() {
   const [role, setRole] = useState<string>();
   useEffect(() => {
@@ -44,7 +50,7 @@ function WorkspaceGuard() {
       .catch(() => { if (active) setRole('guest'); });
     return () => { active = false; };
   }, []);
-  if (!role) return <Skeleton className="size-full" />;
+  if (!role) return <RouteFallback />;
   if (role === 'root') return <Outlet />;
   return <Navigate to={role === 'guest' ? loginHrefWithRef() : '/account'} replace />;
 }
@@ -66,7 +72,7 @@ function MiniAppPreviewRoute() {
 
 export function AppRoutes() {
   return (
-    <Suspense fallback={<Skeleton className="size-full" />}>
+    <Suspense fallback={<RouteFallback />}>
       <Routes>
         {/* 默认落地 /home（uiarc metrics-dashboard 占位首页） */}
         <Route path="/" element={<Navigate to="/home" replace />} />

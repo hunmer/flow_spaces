@@ -91,6 +91,38 @@ test("aborted/subframe loads preserve loader; main frame failure fades it", asyn
   assert.ok(views[0].closed);
 });
 
+test("preview keeps the global loader until the main frame is ready", async () => {
+  for (const path of ["/mini-apps-preview?id=test", "/mini-apps-preview/test"]) {
+    const { win, views } = setup();
+    const contents = win.webContents;
+    contents.mainFrame = {};
+    contents.getURL = () => "http://app" + path;
+    contents.emit("did-start-navigation", {}, contents.getURL(), false, true);
+    contents.emit("did-finish-load");
+    contents.emit("ipc-message", { senderFrame: {} }, "windowControls:previewReady");
+    await settle();
+    assert.equal(views[0].script, undefined);
+    contents.emit("ipc-message", { senderFrame: contents.mainFrame }, "windowControls:previewReady");
+    await settle();
+    views[0].finishFade();
+    await settle();
+    assert.ok(views[0].closed);
+  }
+});
+
+test("redirecting away from a pending preview releases the loader", async () => {
+  const { win, views } = setup();
+  const contents = win.webContents;
+  contents.getURL = () => "http://app/mini-apps-preview?id=test";
+  contents.emit("did-start-navigation", {}, contents.getURL(), false, true);
+  contents.emit("did-finish-load");
+  contents.emit("did-start-navigation", {}, "http://app/login", true, true);
+  await settle();
+  views[0].finishFade();
+  await settle();
+  assert.ok(views[0].closed);
+});
+
 test("closing during a fade disposes native contents and removes listeners", async () => {
   const { win, views } = setup();
   win.webContents.emit("did-finish-load");
@@ -101,6 +133,7 @@ test("closing during a fade disposes native contents and removes listeners", asy
   win.emit("closed");
   assert.ok(views[0].closed);
   assert.equal(contents.listenerCount("did-start-navigation"), 0);
+  assert.equal(contents.listenerCount("ipc-message"), 0);
   assert.equal(win.listenerCount("resize"), 0);
   views[0].finishFade();
   await settle();

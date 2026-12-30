@@ -11,7 +11,7 @@ import { useMiniAppHostApi } from '@/components/mini-apps/use-mini-app-host-api'
 import { isSkippableAsset } from '@/lib/utils';
 import { loadMiniAppDist, type MiniAppDistBundle } from '@/lib/mini-app-dist';
 import { useMiniAppFastLoading } from '@/stores/mini-app-loading';
-import { Loader2 } from 'lucide-react';
+import { PreviewLoading, usePreviewReady } from '@/components/mini-apps/preview-loading';
 
 const MINI_APP_RUNTIME_INIT_SOURCE = 'flow-spaces:mini-app-runtime:init';
 const MINI_APP_RUNTIME_EVENT = 'flow-spaces:mini-app-runtime';
@@ -216,20 +216,13 @@ export default function MiniAppPreviewPageClient() {
     window.dispatchEvent(new CustomEvent(MINI_APP_RUNTIME_EVENT, { detail: runtimeContext }));
   }, [runtimeContext]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-[calc(var(--app-content-height)-var(--electron-titlebar-height,0px))]">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const hasDeclaredDeps = Boolean(project?.enabledPlugins?.length || project?.enabledWorkflows?.length);
+  usePreviewReady(!loading && (depsReady || !hasDeclaredDeps));
+  if (loading) return <PreviewLoading />;
 
   if (!project) {
     return <div className="flex items-center justify-center h-[calc(var(--app-content-height)-var(--electron-titlebar-height,0px))] text-muted-foreground">Project not found</div>;
   }
-
-  // 声明了插件/工作流依赖才走守卫核查；未声明的项目直接渲染（避免多一帧核查 loading）
-  const hasDeclaredDeps = Boolean(project.enabledPlugins?.length || project.enabledWorkflows?.length);
 
   return (
     <div className={`h-[calc(var(--app-content-height)-var(--electron-titlebar-height,0px))] flex flex-col ${embedded ? 'overflow-auto' : 'overflow-hidden'}`}>

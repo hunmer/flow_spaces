@@ -14,6 +14,7 @@ import { fetchStoreIndex, resolveStoreUrl } from '@/lib/agent-store';
 import { pluginApi, type StoreWorkflowPlugin } from '@/lib/workflow-plugin-api';
 import { installWorkflowTemplateFromStore } from '@/lib/workflow-template-install';
 import { useLocale } from '@/components/layout/locale-provider';
+import { PreviewLoading, usePreviewReady } from './preview-loading';
 import type { WorkflowIndexItem } from '@/components/workflows/workflow-template-card';
 
 /** 内置插件随宿主分发，永不缺失（与 MiniAppPreview 的工具栏警示逻辑口径一致） */
@@ -142,13 +143,8 @@ export function MiniAppDependencyGuard({ project, onPass }: {
     }
   }
 
-  if (phase === 'checking') {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  usePreviewReady(phase === 'missing');
+  if (phase === 'checking') return <PreviewLoading />;
 
   const totalMissing = missingPlugins.length + missingWorkflows.length;
 

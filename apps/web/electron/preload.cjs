@@ -14,6 +14,7 @@ const clientPlugins = {
 
 // 自定义标题栏（无边框窗口）窗口控制 API
 const windowControls = {
+  previewReady: () => ipcRenderer.send("windowControls:previewReady"),
   minimize: () => ipcRenderer.send("windowControls:minimize"),
   toggleMaximize: () => ipcRenderer.send("windowControls:toggleMaximize"),
   close: () => ipcRenderer.send("windowControls:close"),
