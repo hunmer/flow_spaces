@@ -47,9 +47,21 @@ export function changeRole(username: string, role: Account['role']) {
   return true;
 }
 
-export async function register(username: string, password: string, displayName: string) {
+const rootPasswordPath = () => join(getDataDir(), 'root-password.json');
+type Credentials = Pick<Account, 'salt' | 'hash'>;
+function credentialsFor(username: string) {
+  return username === 'root' ? readJsonFile<Credentials>(rootPasswordPath())
+    : accounts().find(a => a.username === username);
+}
+
+async function hashPassword(password: string): Promise<Credentials> {
   const salt = randomBytes(16).toString('hex');
   const hash = (await derive(password, salt, 64) as Buffer).toString('hex');
+  return { salt, hash };
+}
+
+export async function register(username: string, password: string, displayName: string) {
+  const { salt, hash } = await hashPassword(password);
   // Re-read after the asynchronous hash to serialize competing registrations.
   const rows = accounts();
   if (rows.some(a => a.username === username)) return false;
@@ -59,10 +71,31 @@ export async function register(username: string, password: string, displayName: 
 }
 
 export async function authenticate(username: string, password: string) {
-  if (username === 'root') return password !== '' && password === getPassword();
-  const row = accounts().find(a => a.username === username);
+  const row = credentialsFor(username);
+  if (username === 'root' && (process.env.FLOW_SPACES_PASSWORD || !row)) {
+    return password !== '' && password === getPassword();
+  }
   const hash = await derive(password, row?.salt ?? 'unknown', 64) as Buffer;
   return !!row && timingSafeEqual(hash, Buffer.from(row.hash, 'hex'));
+}
+
+export async function changePassword(username: string, current: string, next: string) {
+  const previous = credentialsFor(username);
+  if (!await authenticate(username, current)) return false;
+  const credentials = await hashPassword(next);
+  // Reject concurrent changes and preserve unrelated profile edits.
+  if (credentialsFor(username)?.hash !== previous?.hash) return false;
+  if (username === 'root') {
+    if (process.env.FLOW_SPACES_PASSWORD) return false;
+    writeJsonFile(rootPasswordPath(), credentials);
+  } else {
+    const rows = accounts();
+    const row = rows.find(a => a.username === username);
+    if (!row) return false;
+    Object.assign(row, credentials);
+    writeJsonFile(accountsPath(), rows);
+  }
+  return true;
 }
 
 export function startSession(username: string) {

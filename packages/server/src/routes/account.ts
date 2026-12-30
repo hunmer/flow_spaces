@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { createHash } from 'node:crypto';
 import multer from 'multer';
 import { getProfile, setAvatarFromBuffer, removeAvatar, readAvatarFile } from '../services/user-profile-store.js';
 import { setDisplayName, type Identity } from '../services/accounts.js';
@@ -31,11 +32,15 @@ function withAvatarUpload(req: Request, res: Response, next: NextFunction) {
   });
 }
 
+function avatarKey(user: Identity) {
+  return user.username === 'root' ? '' : createHash('sha256').update(user.username!).digest('hex');
+}
+
 function profile(user: Identity) {
   return {
     name: user.displayName || user.username,
     displayName: user.displayName,
-    avatarUrl: user.username === 'root' ? getProfile().avatarUrl : null,
+    avatarUrl: getProfile(avatarKey(user)).avatarUrl,
   };
 }
 
@@ -54,7 +59,7 @@ router.put('/profile', (req, res) => {
   res.json(profile({ ...res.locals.user, displayName: displayName || null }));
 });
 
-router.post('/avatar', withAvatarUpload, (req, res) => {
+router.post('/avatar', withAvatarUpload, async (req, res) => {
   const file = req.file;
   if (!file) {
     res.status(400).json({ error: 'file is required' });
@@ -65,22 +70,30 @@ router.post('/avatar', withAvatarUpload, (req, res) => {
     res.status(400).json({ error: 'Unsupported avatar image type (png/jpg/jpeg/webp/gif only)' });
     return;
   }
-  const url = setAvatarFromBuffer(file.buffer, ext);
+  const sharp = (await import('sharp')).default;
+  const metadata = await sharp(file.buffer).metadata().catch(() => null);
+  if (metadata?.format !== (ext === 'jpg' ? 'jpeg' : ext)) {
+    return void res.status(400).json({ error: 'Invalid avatar image' });
+  }
+  const url = setAvatarFromBuffer(file.buffer, ext, avatarKey(res.locals.user));
   res.json({ url });
 });
 
 router.delete('/avatar', (_req, res) => {
-  removeAvatar();
+  removeAvatar(avatarKey(res.locals.user));
   res.json({ ok: true });
 });
 
 // 静态头像：免鉴权放行（见 middleware/auth.ts openPaths），供 <img src> 直接引用
-router.get('/avatar', (_req, res) => {
-  const avatar = readAvatarFile();
+router.get('/avatar', (req, res) => {
+  const id = req.query.id ?? '';
+  if (typeof id !== 'string' || (id && !/^[a-f0-9]{64}$/.test(id))) return void res.sendStatus(404);
+  const avatar = readAvatarFile(id);
   if (!avatar) {
     res.status(404).json({ error: 'Avatar not found' });
     return;
   }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Type', avatar.contentType);
   res.setHeader('Cache-Control', 'no-cache');
   res.end(avatar.data);

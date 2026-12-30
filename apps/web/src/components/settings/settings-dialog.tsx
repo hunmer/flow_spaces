@@ -6,7 +6,7 @@
  * 其余 Tab：【通用】语言与 Mini App 加载设置、【模型】服务商与模型列表、
  * 【商店源】plugins / workflows / mini-app 商店地址、【账号】个人资料与头像、【关于】软件信息与更新检查。
  * 各面板实现在同目录独立文件：appearance-panel / general-panel /
- * model-settings-panel / store-sources-panel / account-panel / about-panel。
+ * model-settings-panel / store-sources-panel / about-panel。
  */
 
 import { useTranslations } from 'next-intl';
@@ -33,7 +33,8 @@ import { ThemePanel, ThemeColorPanel, CursorPanel } from './appearance-panel';
 import { GeneralPanel } from './general-panel';
 import { ModelSettingsPanel } from './model-settings-panel';
 import { StoreSourcesPanel } from './store-sources-panel';
-import { AccountPanel } from './account-panel';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/base/buttons/button';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -42,6 +43,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const t = useTranslations('settings');
+  const navigate = useNavigate();
   const aboutFade = useScrollFade();
   const appearanceFade = useScrollFade();
 
@@ -112,7 +114,9 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
             <StoreSourcesPanel />
           </TabPanel>
           <TabPanel id="account" className="min-w-0 flex-1 p-6">
-            <AccountPanel />
+            <Button onClick={() => { onOpenChange(false); navigate('/account'); }}>
+              {t('accountTab')}
+            </Button>
           </TabPanel>
           <TabPanel id="about" className="relative min-h-0 min-w-0 flex-1">
             <div className="h-full overflow-y-auto p-6" onScroll={aboutFade.onScroll}><AboutPanel /></div>

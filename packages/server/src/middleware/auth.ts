@@ -13,7 +13,10 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
   if (req.path.startsWith('/auth/') || req.path.startsWith('/shares/')) res.set('Cache-Control', 'no-store');
   if (open.has(req.path) || user.role === 'root') return next();
   if (user.username && req.path === '/account/profile' && ['GET', 'PUT'].includes(req.method)) return next();
+  if (user.username && req.path === '/account/avatar' && ['POST', 'DELETE'].includes(req.method)) return next();
+  if (user.username && req.path === '/auth/password' && req.method === 'PUT') return next();
   if (req.method === 'GET') {
+    if (user.username && req.path === '/shares/mini-apps') return next();
     if (/^\/shares\/assets\/[a-f0-9]{48}\//.test(req.path)) return next();
     if (/^\/shares\/[a-f0-9]{48}(?:\/stats)?$/.test(req.path)) return next();
     if (/^\/(account|mini-apps\/[^/]+)\/avatar$/.test(req.path)) return next();

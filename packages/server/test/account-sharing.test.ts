@@ -87,6 +87,27 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   await call('auth/users/bob', root, 'PUT', { role: 'admin' });
   assert.equal(verifyToken(bob), false);
   await call('auth/users/alice', bob, 'PUT', { role: 'admin' }, 403);
+  await call('account/avatar', '', 'DELETE', undefined, 401);
+  const avatar = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+  async function uploadImage(data: Buffer) {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), 'avatar.png');
+    return fetch('http://127.0.0.1:' + addr.port + '/api/account/avatar', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form,
+    });
+  }
+  assert.equal((await uploadImage(Buffer.from('invalid'))).status, 400);
+  const upload = await uploadImage(avatar);
+  assert.equal(upload.status, 200);
+  const { url } = await upload.json();
+  assert.equal((await call('account/profile', token)).avatarUrl, url);
+  assert.equal((await call('account/profile', root)).avatarUrl, null);
+  await call('account/avatar', bob, 'DELETE');
+  assert.equal(await call(url.slice(5)), avatar.toString());
+  await call('account/avatar', token, 'DELETE');
+  await call(url.slice(5), '', 'GET', undefined, 404);
+  assert.equal((await call('account/profile', token)).avatarUrl, null);
+  await call('shares/mini-apps', '', 'GET', undefined, 401);
   const wf = { id: 'wf', name: 'test', nodes: [{ id: 'one', type: 'test', label: 'start',
     position: { x: 0, y: 0 }, data: { secret: 'hidden' } }], edges: [], folderId: null,
     createdAt: 1, updatedAt: 1, published: false };
@@ -96,6 +117,8 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   createProject({ name: 'app', mainFile: 'index.html', type: 'html', files: { 'index.html': 'test', 'sub/a.js': 'hello',
     'services/stats.js': 'export default { getSharedStats: (range, ctx) => ({ ...range, user: ctx.user.id }) }',
   } });
+  assert.deepEqual(await call('shares/mini-apps', root), [{ name: 'app', href: '/mini-apps-preview/app' }]);
+  assert.deepEqual(await call('shares/mini-apps', token), []);
   for (const resource of ['workflow/wf', 'miniapp/app']) {
     const manage = 'shares/manage/' + resource;
     await call(manage, token, 'PUT', { role: 'guest' }, 403);
@@ -109,6 +132,10 @@ test('anonymous, registered, promoted and root sharing access', async t => {
       for (const [rank, session] of ['', token, bob, root].entries()) {
         const view = await call(path, session, 'GET', undefined, rank >= level ? 200 : rank ? 403 : 401);
         assert.equal(JSON.stringify(view).includes('hidden'), false);
+        if (session && session !== root && resource === 'miniapp/app') {
+          assert.deepEqual(await call('shares/mini-apps', session),
+            rank >= level ? [{ name: 'app', href: '/share/' + link.key }] : []);
+        }
         if (view.ticket && rank === 0) {
           asset = 'shares/assets/' + view.ticket + '/sub/a.js';
           assert.equal(await call(asset), 'hello');
@@ -116,6 +143,8 @@ test('anonymous, registered, promoted and root sharing access', async t => {
       }
       if (asset && level === 0) {
         updateProject('app', { enabled: false });
+        assert.deepEqual(await call('shares/mini-apps', token), []);
+        assert.deepEqual(await call('shares/mini-apps', root), []);
         assert.deepEqual(await call(path, '', 'GET', undefined, 403), { disabled: true });
         await call(asset, '', 'GET', undefined, 403);
         await call('shares/preview/app', root, 'POST', {}, 403);
@@ -145,6 +174,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
     await call(manage, root, 'DELETE');
     await call(path, root, 'GET', undefined, 404);
   }
+  assert.deepEqual(await call('shares/mini-apps', bob), []);
   await call('auth/users/alice', root, 'PUT', { role: 'root' });
   assert.equal(verifyToken(token), true);
   let closed = false;
@@ -155,5 +185,19 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   await call('auth/logout', token, 'POST', {}, 204);
   assert.deepEqual(checkSession(), guest);
   assert.equal((await call('auth/me', token)).role, 'guest');
-  assert.equal((await call('auth/login', '', 'POST', credentials)).user.role, 'user');
+  const login = await call('auth/login', '', 'POST', credentials);
+  assert.equal(login.user.role, 'user');
+  const change = { currentPassword: credentials.password, newPassword: 'changed-password', username: 'bob' };
+  await call('auth/password', '', 'PUT', change, 401);
+  await call('auth/password', login.token, 'PUT', { ...change, newPassword: 'short' }, 400);
+  await call('auth/password', login.token, 'PUT', { ...change, currentPassword: 'wrong' }, 403);
+  await call('auth/password', login.token, 'PUT', change, 204);
+  await call('auth/login', '', 'POST', credentials, 403);
+  await call('auth/login', '', 'POST', { ...credentials, password: change.newPassword });
+  await call('auth/login', '', 'POST', { ...credentials, username: 'bob' });
+  await call('auth/password', root, 'PUT', change, 409);
+  process.env.FLOW_SPACES_PASSWORD = '';
+  await call('auth/password', root, 'PUT', { ...change, currentPassword: 'admin123' }, 204);
+  await call('auth/login', '', 'POST', { password: 'admin123' }, 403);
+  await call('auth/login', '', 'POST', { password: change.newPassword });
 });

@@ -1,15 +1,34 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { getSecret, setSecret, getPassword, getAccessToken } from '../services/auth-store.js';
-import { authenticate, changeRole, currentUser, listAccounts, logout, register, startSession } from '../services/accounts.js';
+import { authenticate, changePassword, changeRole, currentUser, listAccounts, logout, register, startSession } from '../services/accounts.js';
 
 const router = Router();
 const attempts = new Map<string, number>();
 setInterval(() => attempts.clear(), 60_000).unref();
-router.post(['/login', '/register'], async (req, res) => {
+const limitAttempts: RequestHandler = (req, res, next) => {
   const ip = req.ip ?? 'unknown';
   const count = (attempts.get(ip) ?? 0) + 1;
   if (count > 30) return void res.status(429).json({ error: '请求过于频繁，请稍后重试' });
   attempts.set(ip, count);
+  next();
+};
+router.put('/password', limitAttempts, async (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {};
+  const { username } = res.locals.user;
+  if (username === 'root' && process.env.FLOW_SPACES_PASSWORD) {
+    return void res.status(409).json({ error: 'root 密码由环境变量 FLOW_SPACES_PASSWORD 管理' });
+  }
+  if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 1024 ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 1024) {
+    return void res.status(400).json({ error: '请输入当前密码，新密码需为 8–1024 位' });
+  }
+  if (!await changePassword(username, currentPassword, newPassword)) {
+    return void res.status(403).json({ error: '当前密码错误' });
+  }
+  res.sendStatus(204);
+});
+
+router.post(['/login', '/register'], limitAttempts, async (req, res) => {
   const signup = req.path.toLowerCase().startsWith('/register');
   const name = req.body?.username ?? (signup ? '' : 'root');
   const username = typeof name === 'string' ? name.trim().toLowerCase() : '';

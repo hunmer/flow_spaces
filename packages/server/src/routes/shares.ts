@@ -14,6 +14,17 @@ const shares = () => readJsonFile<Share[]>(path()) ?? [];
 const key = () => randomBytes(24).toString('hex');
 const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
 
+router.get('/mini-apps', (_req, res) => {
+  const role = res.locals.user.role;
+  const links = new Map(shares().filter(s => s.kind === 'miniapp' && allowed(role, s.role)).map(s => [s.id, s]));
+  res.json(apps.listProjects().flatMap(({ id, name, enabled, createdAt }) => {
+    if (enabled === false) return [];
+    if (role === 'root') return [{ name, href: '/mini-apps-preview/' + encodeURIComponent(id) }];
+    const link = links.get(id);
+    return link && link.createdAt === createdAt ? [{ name, href: '/share/' + link.key }] : [];
+  }));
+});
+
 // Bind links to the original resource, even if a deleted ID is later reused.
 router.all('/manage/:kind/:id', (req, res) => {
   const { kind, id } = req.params;
