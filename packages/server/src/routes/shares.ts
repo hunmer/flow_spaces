@@ -120,7 +120,7 @@ router.all('/manage/:kind/:id', (req, res) => {
 const tickets = new Map<string, { id: string; token: string; link?: string; expires: number }>();
 function issueTicket(id: string, token: string, link?: string) {
   const now = Date.now();
-  // Expiry order follows insertion order.
+  // Workspace requests move renewed tickets to the end.
   for (const [k, t] of tickets) {
     if (t.expires > now && tickets.size < 4096) break;
     tickets.delete(k);
@@ -161,7 +161,31 @@ router.get('/assets/:ticket/*file', (req, res) => {
   } catch { res.sendStatus(404); }
 });
 
-router.get(['/:key', '/:key/stats'], async (req, res) => {
+// Media elements cannot set Authorization. Recheck the session and grant on every request.
+router.get('/media/:ticket', async (req, res) => {
+  const ticket = tickets.get(req.params.ticket);
+  if (!ticket?.link || ticket.expires <= Date.now()) return void res.sendStatus(404);
+  const user = currentUser(ticket.token);
+  const app = apps.getProject(ticket.id);
+  const link = shares().find(s => s.key === ticket.link && s.kind === 'miniapp' && s.id === ticket.id);
+  if (!app?.requireLogin || app.enabled === false || !link || app.createdAt !== link.createdAt ||
+      !user.id || !canView(user, link)) return void res.sendStatus(403);
+  try {
+    const { invokeService } = await import('../services/mini-app-services.js');
+    const path = await invokeService(ticket.id, 'sharedMedia', req.query.path, user);
+    if (typeof path !== 'string') return void res.sendStatus(404);
+    const dir = realpathSync(join(apps.getProjectDir(ticket.id), 'data'));
+    const file = realpathSync(apps.resolveDataPath(ticket.id, path));
+    if (!file.startsWith(dir + sep)) return void res.sendStatus(404);
+    res.set('Content-Security-Policy', 'sandbox');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.sendFile(file, { cacheControl: false });
+  } catch { res.sendStatus(404); }
+});
+
+router.all(['/:key', '/:key/stats', '/:key/workspace'], async (req, res) => {
+  const workspace = req.path.endsWith('/workspace');
+  if (workspace ? req.method !== 'POST' : req.method !== 'GET') return void res.sendStatus(405);
   const share = shares().find(s => s.key === req.params.key);
   if (!share) return void res.sendStatus(404);
   const role = res.locals.user.role;
@@ -170,7 +194,7 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
     ? { restricted: true, requireLogin: role === 'guest' } : { minimum: share.role });
   const { kind, id, createdAt } = share;
   if (kind === 'workflow') {
-    if (stats) return void res.sendStatus(404);
+    if (stats || workspace) return void res.sendStatus(404);
     if (!canView(res.locals.user, share)) return void deny();
     const wf = getWorkflow(id);
     if (!wf?.published || wf.createdAt !== createdAt) return void res.sendStatus(404);
@@ -186,6 +210,23 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
     return void res.status(401).json({ minimum: share.role === 'guest' ? 'user' : share.role, requireLogin: true });
   }
   if (!canView(res.locals.user, share)) return void deny();
+  if (workspace) {
+    if (!app.requireLogin || app.type !== 'react') return void res.sendStatus(403);
+    const { invokeService, hasService } = await import('../services/mini-app-services.js');
+    if (!hasService(id, 'sharedWorkspace')) return void res.sendStatus(403);
+    const token = req.get('X-Share-Ticket') || '';
+    const ticket = tickets.get(token);
+    if (ticket?.link === share.key && ticket.token === res.locals.token) {
+      tickets.delete(token);
+      tickets.set(token, { ...ticket, expires: Date.now() + 3600000 });
+    }
+    try {
+      const result = await invokeService(id, 'sharedWorkspace', req.body, res.locals.user);
+      return void res.json({ result });
+    } catch (error) {
+      return void res.status(400).json({ error: error instanceof Error ? error.message : '操作失败' });
+    }
+  }
   if (stats) {
     // A signed-in viewer may query only the app's opt-in personal report.
     // Never proxy arbitrary workspace service calls or accept a caller-supplied identity.
@@ -201,8 +242,11 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
     }
   }
   const { name, type, mainFile } = app;
+  const workspaceTicket = app.requireLogin && type === 'react' &&
+    (await import('../services/mini-app-services.js')).hasService(id, 'sharedWorkspace')
+    ? issueTicket(id, res.locals.token, share.key) : undefined;
   const dist = app.storeDist && apps.readDistBundle(id);
-  if (dist) return void res.json({ kind, name, type, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
+  if (dist) return void res.json({ kind, name, type, workspaceTicket, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
   const files: Record<string, string> = Object.create(null);
   for (const file of type === 'html' ? [mainFile] : apps.getFileTree(id)) {
     if (file === app.adminView?.file) continue;
@@ -210,7 +254,7 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
     source(id, file);
     files[file] = apps.readFile(id, file) ?? '';
   }
-  res.json({ kind, name, type, mainFile, files, sourceCode: files[mainFile],
+  res.json({ kind, name, type, workspaceTicket, mainFile, files, sourceCode: files[mainFile],
     ticket: type === 'html' ? issueTicket(id, role === 'guest' ? '' : res.locals.token, share.key) : undefined });
 });
 export default router;

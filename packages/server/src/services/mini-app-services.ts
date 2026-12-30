@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Identity } from './accounts.js';
 import chokidar from 'chokidar';
 import { getWorkflow } from '../storage/workflow-store.js';
+import { executeDb } from '../storage/mini-app-db.js';
 import { getProjectDir } from '../storage/mini-app-store.js';
 import * as miniAppStore from '../storage/mini-app-store.js';
 import { getMiniAppsDir } from '../storage/json-store.js';
@@ -17,6 +18,8 @@ export interface MiniAppServiceContext {
   projectId: string;
   /** 当前 mini-app 根目录，供服务读取随应用分发的程序文件。 */
   readonly projectDir: string;
+  db(name: string): Record<'all' | 'get' | 'run' | 'exec', (sql: string, params?: unknown[]) => unknown>;
+  invokeService(name: string, payload: unknown): Promise<unknown>;
   /** 读取 configs/<path>（不广播，读无副作用） */
   readConfig(path: string): unknown | null;
   /** 写 configs/<path>，随后广播 miniApp.configChanged 给该频道所有客户端 */
@@ -92,6 +95,12 @@ function makeContext(projectId: string, user?: Identity): MiniAppServiceContext 
     projectId,
     user: user && { ...user },
     projectDir: getProjectDir(projectId),
+    invokeService: (name, payload) => invokeService(projectId, name, payload, user),
+    db(name) {
+      const query = (mode: 'all' | 'get' | 'run' | 'exec') =>
+        (sql: string, params?: unknown[]) => executeDb(projectId, name, mode, sql, params);
+      return { all: query('all'), get: query('get'), run: query('run'), exec: query('exec') };
+    },
     readConfig: (path) => miniAppStore.readConfig(projectId, path),
     writeConfig: (path, value) => {
       miniAppStore.writeConfig(projectId, path, value);
@@ -148,6 +157,10 @@ function makeContext(projectId: string, user?: Identity): MiniAppServiceContext 
     },
     broadcast: (event, data) => broadcastToWorkspace(projectId, event, data),
   };
+}
+
+export function hasService(projectId: string, name: string) {
+  return loadRegistry(projectId).has(name);
 }
 
 /** 调用某项目的 service handler。handler 不存在则抛错。 */

@@ -8,11 +8,12 @@ import { ButtonLink } from '@/components/base/buttons/button';
 import { authHeaders, fetchWithAuth } from '@/lib/auth';
 import { loginHrefWithRef } from '@/lib/routes';
 import { resolveServerAssetUrl } from '@/lib/server';
+import { createSharedApi } from '@/lib/shared-mini-app';
 import { sdk } from '@/lib/sdk';
 
 type Content = { name: string } & (
   | { kind: 'workflow'; nodes: Node[]; edges: Edge[] }
-  | ({ kind: 'miniapp' } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
+  | ({ kind: 'miniapp'; workspaceTicket?: string } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
 );
 
 export default function PublicShare({ shareKey }: { shareKey: string }) {
@@ -27,6 +28,8 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
     },
   }), [shareKey]);
   const [content, setContent] = useState<Content>();
+  const ticket = content?.kind === 'miniapp' && content.workspaceTicket;
+  const sharedApi = useMemo(() => ticket ? createSharedApi(shareKey, ticket) : undefined, [shareKey, ticket]);
   const [username, setUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -67,7 +70,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
           nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} deleteKeyCode={null}>
           <Background /><Controls showInteractive={false} />
         </ReactFlow>}
-        {content?.kind === 'miniapp' && <MiniAppRenderer {...content} componentProps={componentProps} onError={setError} />}
+        {content?.kind === 'miniapp' && <MiniAppRenderer {...content} sharedApi={sharedApi} componentProps={sharedApi ? undefined : componentProps} onError={setError} />}
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -221,7 +221,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   createProject({ name: 'settings', type: 'react', mainFile: 'index.jsx',
     adminView: { file: 'admin.html', actions: ['save'] },
     files: { 'index.jsx': 'test', 'admin.html': '<b>settings</b>',
-      'services/actions.js': 'export default { save: (args, ctx) => ctx.user.role, other: () => 1 }' } });
+      'services/actions.js': 'export default { save: (args, ctx) => ctx.user.role, other: () => 1, sharedWorkspace: (_, ctx) => ctx.user.id, sharedMedia: path => path }' } });
   const viewPath = 'shares/mini-apps/settings/admin-view';
   await call(viewPath, bob, 'POST', {}, 404);
   const settingsLink = await call('shares/manage/miniapp/settings', root, 'PUT', { role: 'user' });
@@ -234,7 +234,24 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   assert.deepEqual(await call(viewPath, root, 'POST', { action: 'save' }), { result: 'root' });
   assert.deepEqual(await call(viewPath, bob, 'POST', { action: 'save', params: { role: 'root' } }), { result: 'admin' });
   await call(viewPath, bob, 'POST', { action: 'other' }, 403);
+  const shareUrl = 'shares/' + settingsLink.key;
+  const rpc = shareUrl + '/workspace';
+  await call(rpc, token, 'POST', {}, 403);
+  updateProject('settings', { requireLogin: true });
+  await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['alice'] });
+  await call(rpc, '', 'POST', {}, 401);
+  await call(rpc, bob, 'POST', {}, 403);
+  assert.deepEqual(await call(rpc, token, 'POST', { action: 'save', user: { id: 'root' } }), { result: 'alice' });
+  const media = 'shares/media/' + (await call(shareUrl, token)).workspaceTicket + '?path=';
+  mkdirSync(join(getProjectDir('settings'), 'data'), { recursive: true });
+  writeFileSync(join(getProjectDir('settings'), 'data', 'test.txt'), 'ok');
+  assert.equal(await call(media + 'test.txt'), 'ok');
+  await call(media + '../src/admin.html', '', 'GET', undefined, 404);
+  await call('shares/manage/miniapp/settings', root, 'PUT', { userIds: ['bob'] });
+  await call(rpc, token, 'POST', {}, 403);
+  await call(media + 'test.txt', '', 'GET', undefined, 403);
   await call('shares/manage/miniapp/settings', root, 'DELETE');
+  await call(rpc, bob, 'POST', {}, 404);
   await call(viewPath, bob, 'POST', { action: 'save' }, 404);
   await call('auth/users/alice', '', 'DELETE', undefined, 401);
   await call('auth/users/bob', token, 'DELETE', undefined, 403);

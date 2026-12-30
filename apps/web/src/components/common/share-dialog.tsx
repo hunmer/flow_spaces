@@ -88,9 +88,9 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
   const disabled = busy || !loaded;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>分享「{title}」</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="查看范围">
+      <DialogContent className="gap-5 overflow-y-auto sm:max-w-lg sm:p-8">
+        <DialogHeader className="pb-0"><DialogTitle>分享「{title}」</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-3" role="group" aria-label="查看范围">
           {[false, true].map(mode => <Button key={String(mode)} variant={specific === mode ? 'primary' : 'secondary'}
             aria-pressed={specific === mode} disabled={disabled}
             onClick={() => { setSpecific(mode); setError(''); fade.reset(); }}>{mode ? '指定用户' : '按等级'}</Button>)}
@@ -99,12 +99,12 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
           <p className="text-body-regular text-text-secondary">仅选中的账号登录后可查看 · 已选 {selected.length} 人</p>
           <Input aria-label="搜索账号或昵称" placeholder="搜索账号或昵称" value={query}
             onChange={value => { setQuery(value); fade.reset(); }} />
-          <div className="relative min-h-0">
-            <div key={query} onScroll={fade.onScroll} className="grid max-h-[30vh] gap-2 overflow-y-auto p-1">
+          <div className="relative shrink-0">
+            <div key={query} onScroll={fade.onScroll} className="grid max-h-[30vh] gap-3 overflow-y-auto p-1">
               {!accounts && !error && <p role="status">正在读取账号…</p>}
               {matches?.length === 0 && <p className="text-body-regular text-text-secondary">没有匹配的账号</p>}
               {matches?.map(({ id, displayName, role: level }) => id && (
-                <Checkbox key={id} className="min-w-0 py-1" isDisabled={busy} isSelected={selected.includes(id)}
+                <Checkbox key={id} className="min-w-0 py-2" isDisabled={busy} isSelected={selected.includes(id)}
                   onChange={checked => setSelected(previous => checked ? [...previous, id] : previous.filter(v => v !== id))}>
                   <bdi className="break-all">{displayName ? displayName + ' @' + id : id}</bdi>
                   <span className="ms-2 text-caption-1-regular text-text-tertiary">{level}</span>
@@ -117,7 +117,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
           </div>
         </> : <>
           <p className="text-body-regular text-text-secondary">最低查看等级 · {requireLogin ? "本应用需要登录认证，guest 链接也需登录" : "guest 无需登录"}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             {['guest', 'user', 'admin', 'root'].map(value =>
               <Button key={value} variant={role === value ? 'primary' : 'secondary'} aria-pressed={role === value}
                 disabled={disabled} onClick={() => setRole(value)}>{value}</Button>)}
@@ -125,11 +125,12 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
         </>}
         <p className="text-caption-1-regular text-text-tertiary">{kind === 'workflow'
           ? '仅展示节点和连线，取消发布后链接失效。'
+          : id === 'video_storyboard' ? '授权用户可编辑共享项目、使用素材和生成队列。生成会产生费用。'
           : '访问者可获取前端代码和资源。仅分享可信且不含密钥的应用。'}</p>
         {link && !unchanged && <p className="text-body-regular">保存后，原链接将按新范围生效。</p>}
         {link && unchanged && <CopyButton value={url} />}
         {error && <p role="alert" className="text-text-error-primary">{error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-3 border-t border-separator-border pt-5">
           {link && <Button variant="danger" disabled={busy} onClick={() => save('DELETE')}>撤销链接</Button>}
           <Button disabled={disabled || unchanged || (specific && (!accounts || !selected.length || !!removed.length))}
             onClick={() => save('PUT')}>{link ? '保存设置' : '创建链接'}</Button>

@@ -19,6 +19,7 @@ interface MiniAppRendererProps {
   type: MiniAppRenderType;
   sourceCode: string;
   onError: (error: string | null) => void;
+  sharedApi?: Record<string, unknown>;
   componentProps?: Record<string, unknown>;
   className?: string;
   taskEvents?: MiniAppTaskEvent[];
@@ -193,6 +194,7 @@ export function MiniAppRenderer({
   sourceCode,
   onError,
   componentProps,
+  sharedApi,
   className,
   taskEvents,
   files,
@@ -247,6 +249,7 @@ export function MiniAppRenderer({
     const taskEventListeners = taskEventListenersRef.current;
     const api = {
       ...(previousAgentSpaces && typeof previousAgentSpaces === 'object' ? previousAgentSpaces : {}),
+      ...sharedApi,
       getCurrentUser: sdk.auth.me,
       onTaskEvent: (listener: (event: string, data: unknown) => void) => {
         taskEventListeners.add(listener);
@@ -266,7 +269,7 @@ export function MiniAppRenderer({
       if (previousAgentSpacesApi === undefined) delete (window as any).AgentSpacesAPI;
       else (window as any).AgentSpacesAPI = previousAgentSpacesApi;
     };
-  }, []);
+  }, [sharedApi]);
 
   useEffect(() => {
     const pendingEvents = getTaskEventsSince(taskEvents, lastDispatchedTaskEventRef.current);

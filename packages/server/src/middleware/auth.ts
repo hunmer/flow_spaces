@@ -15,8 +15,10 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
   if (user.username && req.path === '/account/profile' && ['GET', 'PUT'].includes(req.method)) return next();
   if (user.username && req.path === '/account/avatar' && ['POST', 'DELETE'].includes(req.method)) return next();
   if (user.username && req.path === '/auth/password' && req.method === 'PUT') return next();
+  if (user.username && req.method === 'POST' && /^\/shares\/[a-f0-9]{48}\/workspace$/.test(req.path)) return next();
   if (user.role === 'admin' && req.method === 'POST' && /^\/shares\/mini-apps\/[^/]+\/admin-view$/.test(req.path)) return next();
   if (req.method === 'GET') {
+    if (/^\/shares\/media\/[a-f0-9]{48}$/.test(req.path)) return next();
     if (user.username && /^\/shares\/mini-apps(?:\/[^/]+\/(?:avatar|background))?$/.test(req.path)) return next();
     if (/^\/shares\/assets\/[a-f0-9]{48}\//.test(req.path)) return next();
     if (/^\/shares\/[a-f0-9]{48}(?:\/stats)?$/.test(req.path)) return next();
