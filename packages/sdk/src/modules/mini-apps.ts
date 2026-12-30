@@ -14,6 +14,7 @@ export interface MiniAppProject {
   enabledPlugins?: string[];
   /** 依赖的工作流（本地 workflow id 或 name，也支持商店模板 id/name），预览页据此核查缺失并提示一键安装 */
   enabledWorkflows?: string[];
+  adminView?: { file: string; actions: string[] };
   pluginConfigSchemes?: Record<string, string>;
   agentPermissions?: string[];
   agentConfigId?: string;

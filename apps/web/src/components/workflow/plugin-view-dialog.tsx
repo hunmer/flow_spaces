@@ -34,6 +34,15 @@ export function PluginViewDialog({ plugin, onOpenChange }: {
   plugin: WorkflowPlugin;
   onOpenChange: (open: boolean) => void;
 }) {
+  return <SandboxViewDialog id={plugin.id} name={plugin.name} request={pluginApi.view} onOpenChange={onOpenChange} />;
+}
+
+export function SandboxViewDialog({ id: viewId, name, request, onOpenChange }: {
+  id: string;
+  name: string;
+  request: (id: string, action?: string, params?: unknown) => Promise<{ html?: string; result?: unknown }>;
+  onOpenChange: (open: boolean) => void;
+}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,7 +60,7 @@ export function PluginViewDialog({ plugin, onOpenChange }: {
         if (!Number.isInteger(id)) return;
         try {
           if (typeof action !== 'string' || !/^[a-zA-Z][\w-]*$/.test(action)) throw new Error('Invalid action');
-          const { result } = await pluginApi.view(plugin.id, action, params);
+          const { result } = await request(viewId, action, params);
           connection.postMessage({ id, result });
         } catch (err) {
           connection.postMessage({ id, error: String(err) });
@@ -59,22 +68,22 @@ export function PluginViewDialog({ plugin, onOpenChange }: {
       };
     };
     window.addEventListener('message', connect);
-    pluginApi.view(plugin.id).then(({ html }) => {
-      if (!disposed && frame.current) frame.current.srcdoc = bootstrap + html;
+    request(viewId).then(({ html }) => {
+      if (!disposed && frame.current) frame.current.srcdoc = bootstrap + (html ?? '');
     }).catch(err => { if (!disposed) setError(String(err)); });
     return () => {
       disposed = true;
       window.removeEventListener('message', connect);
       port?.close();
     };
-  }, [plugin.id]);
+  }, [viewId, request]);
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
-        <DialogHeader><DialogTitle>{plugin.name}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{name}</DialogTitle></DialogHeader>
         {error ? <p role="alert">{error}</p> : loading && <p role="status">{t('viewLoading')}</p>}
-        <iframe ref={frame} hidden={loading} sandbox="allow-scripts" title={plugin.name}
+        <iframe ref={frame} hidden={loading} sandbox="allow-scripts" title={name}
           referrerPolicy="no-referrer" className="h-[min(60vh,24rem)] w-full border-0" />
       </DialogContent>
     </Dialog>

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Identity } from './accounts.js';
 import chokidar from 'chokidar';
+import { getWorkflow } from '../storage/workflow-store.js';
 import { getProjectDir } from '../storage/mini-app-store.js';
 import * as miniAppStore from '../storage/mini-app-store.js';
 import { getMiniAppsDir } from '../storage/json-store.js';
@@ -24,6 +25,8 @@ export interface MiniAppServiceContext {
   updateConfig(path: string, updater: (prev: unknown) => unknown): unknown;
   /** 当前正在进行的任务（含 executorId），供客户端按发起者过滤显示队列 */
   listRunningTasks(): unknown[];
+  /** 只读取该应用声明的工作流的下拉选项。 */
+  getWorkflowParameterOptions(workflowId: string, key: string): string[];
   /** 仅可执行应用声明的工作流，使用该应用保存的插件配置。 */
   runWorkflow(taskId: string, workflowId: string, input: Record<string, unknown>, onPaused?: () => void,
     onProgress?: MiniAppWorkflowControl['onProgress'], onEvent?: MiniAppWorkflowControl['onEvent']): Promise<unknown>;
@@ -108,6 +111,13 @@ function makeContext(projectId: string, user?: Identity): MiniAppServiceContext 
       control.action = action;
       control.wake?.();
       return true;
+    },
+    getWorkflowParameterOptions(workflowId, key) {
+      if (!miniAppStore.getProject(projectId)?.enabledWorkflows?.includes(workflowId)) return [];
+      const fields = getWorkflow(workflowId)?.nodes.find(node => node.type === 'start')?.data.inputFields;
+      if (!Array.isArray(fields)) return [];
+      const options = fields.find(field => field?.key === key && field.type === 'select')?.options;
+      return Array.isArray(options) ? options.filter((option): option is string => typeof option === 'string') : [];
     },
     runWorkflow: async (taskId, workflowId, input, onPaused, onProgress, onEvent) => {
       const project = miniAppStore.getProject(projectId);

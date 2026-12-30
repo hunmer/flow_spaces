@@ -18,3 +18,22 @@ pnpm mini-app:build "/absolute/path/to/mini-app"
 先将新增文件加入 Git，再生成清单。将 `dist/index.cjs` 与构建生成的 `dist/index.css` 列入 `files`，保留开发源码。检查发布分支上每个文件的 raw 链接可下载，并分别试装普通版和开发版，确认前者能访问资源与服务、后者能编辑源码。
 
 [安装测试](../../packages/server/test/mini-app-store-install.test.ts)覆盖文件选择、增量更新和模式切换。另见[更新检查](mini-app-updates.md)和[快速加载](mini-app-fast-loading.md)。
+
+## 声明管理员界面
+
+在 `manifest.json` 中添加以下字段，将自包含页面放到 `src/admin.html`。
+
+```json
+{
+  "adminView": {
+    "file": "admin.html",
+    "actions": ["readSettings", "saveSettings"]
+  }
+}
+```
+
+文件名支持字母、数字、下划线和连字符，扩展名为 `.html`。root 从应用卡片菜单进入，admin 从有权访问的共享卡片进入。应用禁用或分享权限失效时，服务端拒绝访问。
+
+页面与工作流插件共用沙箱。内联脚本通过 `await flowPlugin.call('readSettings')` 和 `await flowPlugin.call('saveSettings', values)` 调用声明的服务。页面无法直接访问宿主令牌或网络。
+
+在 `src/services/*.js` 默认导出同名函数，接收 `(params, ctx)`。写入前检查 `ctx.user.role` 为 `admin` 或 `root`，校验参数后用 `ctx.writeConfig` 保存。可通过 `ctx.getWorkflowParameterOptions(workflowId, key)` 读取应用已启用工作流的下拉选项。

@@ -32,9 +32,34 @@ router.get('/mini-apps', (_req, res) => {
     const { id, name, icon, tags, avatarUrl, backgroundUrl } = project;
     const base = '/api/shares/mini-apps/' + encodeURIComponent(id);
     return [{ id, name, icon, tags, href,
+      ...(allowed(res.locals.user.role, 'admin') && project.adminView && { hasAdminView: true }),
       avatarUrl: avatarUrl ? base + '/avatar' : undefined,
       backgroundUrl: backgroundUrl ? base + '/background' : undefined }];
   }));
+});
+
+// Expose only the declared view and its actions, never the general workspace RPC.
+router.post('/mini-apps/:id/admin-view', async (req, res) => {
+  const user = res.locals.user;
+  if (!allowed(user.role, 'admin')) return void res.sendStatus(403);
+  const project = apps.getProject(req.params.id);
+  if (!project?.adminView || !visibleAppLink(user.role)(project)) return void res.sendStatus(404);
+  const { file, actions } = project.adminView;
+  const { action, params } = req.body ?? {};
+  if (action === undefined) {
+    try {
+      if (!/^[\w-]+\.html$/.test(file)) return void res.sendStatus(400);
+      source(project.id, file);
+      return void res.json({ html: apps.readFile(project.id, file) });
+    } catch { return void res.sendStatus(404); }
+  }
+  if (typeof action !== 'string' || !Array.isArray(actions) || !actions.includes(action)) return void res.sendStatus(403);
+  try {
+    const { invokeService } = await import('../services/mini-app-services.js');
+    res.json({ result: await invokeService(project.id, action, params, user) });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : '操作失败' });
+  }
 });
 
 router.get('/mini-apps/:id/:asset', (req, res) => {
@@ -115,7 +140,9 @@ router.get('/assets/:ticket/*file', (req, res) => {
   } else if (role !== 'root') return void res.sendStatus(403);
   try {
     res.set('Content-Security-Policy', 'sandbox');
-    res.sendFile(source(ticket.id, req.params.file.join('/')), { cacheControl: false });
+    const file = source(ticket.id, req.params.file.join('/'));
+    if (project.adminView && file === source(ticket.id, project.adminView.file)) return void res.sendStatus(404);
+    res.sendFile(file, { cacheControl: false });
   } catch { res.sendStatus(404); }
 });
 
@@ -162,6 +189,7 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
   if (dist) return void res.json({ kind, name, type, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
   const files: Record<string, string> = Object.create(null);
   for (const file of type === 'html' ? [mainFile] : apps.getFileTree(id)) {
+    if (file === app.adminView?.file) continue;
     if (file !== mainFile && !/\.(?:[cm]?[jt]sx?|css|json|svg|html|txt|md)$/i.test(file)) continue;
     source(id, file);
     files[file] = apps.readFile(id, file) ?? '';

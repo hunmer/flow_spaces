@@ -15,7 +15,7 @@ import { Button as UpdateButton } from '@/components/base/buttons/button';
 import { RiFolderAddLine, RiRefreshLine } from '@remixicon/react';
 import { checkMiniAppUpdates, loadMiniAppUpdate, loadMiniAppFiles, type MiniAppUpdate } from '@/lib/mini-app-updates';
 import { Plus, Upload, FileQuestion, Globe, CheckSquare, Search } from 'lucide-react';
-import { MiniAppCard, type SharedMiniApp } from './mini-apps-card';
+import { MiniAppAdminView, MiniAppCard, type SharedMiniApp } from './mini-apps-card';
 import { MiniAppCreateDialog } from './mini-apps-create-dialog';
 import { MiniAppLocalImportDialog } from './mini-apps-local-import-dialog';
 import { MiniAppGithubImportDialog } from './mini-apps-github-import-dialog';
@@ -74,9 +74,12 @@ function SharedMiniApps() {
   return (
     <div className={appGrid}>
       {apps.map(app => (
-        <Link key={app.href} to={app.href} className="min-w-0 rounded-3xl focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-          <MiniAppCard readOnly project={app} />
-        </Link>
+        <div key={app.href} className="relative min-w-0">
+          <Link to={app.href} className="block rounded-3xl focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+            <MiniAppCard readOnly project={app} />
+          </Link>
+          {app.hasAdminView && <MiniAppAdminView project={app} />}
+        </div>
       ))}
     </div>
   );

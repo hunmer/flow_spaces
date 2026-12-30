@@ -397,6 +397,7 @@ export async function importZip(
       version: projectManifest.version,
       tags: projectManifest.tags,
       enabledPlugins: projectManifest.enabledPlugins,
+      adminView: projectManifest.adminView,
       pagedConfigs: projectManifest.pagedConfigs,
       enabledWorkflows: projectManifest.enabledWorkflows,
       requireLogin: projectManifest.requireLogin,
@@ -592,6 +593,7 @@ export async function installFromStore(input: {
     ? JSON.parse(readFileSync(join(projectRoot, 'manifest.json'), 'utf8')) : {};
   const installed = store.upsertStoreProject({
     id: project.id, name: project.name,
+    adminView: downloadedManifest.adminView,
     requireLogin: downloadedManifest.requireLogin ?? manifest.requireLogin,
     enabledPlugins: downloadedManifest.enabledPlugins ?? manifest.enabledPlugins,
     enabledWorkflows: downloadedManifest.enabledWorkflows ?? manifest.enabledWorkflows,

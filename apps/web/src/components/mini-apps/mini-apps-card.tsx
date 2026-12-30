@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { RiComputerLine, RiEyeLine } from '@remixicon/react';
+import { RiComputerLine, RiEyeLine, RiSettings3Line } from '@remixicon/react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type { MiniAppProject } from '@flow-spaces/sdk';
@@ -15,6 +15,8 @@ import { MiniAppEditDialog } from './mini-apps-edit-dialog';
 import { MiniAppStoreDetailDialog } from './mini-apps-store-detail';
 import { AgentIcon } from '@/components/common/agent-icon';
 import { FeatureCard } from '@/components/ui/feature-card';
+import { SandboxViewDialog } from '@/components/workflow/plugin-view-dialog';
+import { fetchWithAuth } from '@/lib/auth';
 import { sdk } from '@/lib/sdk';
 import { PluginAvatar } from '@/components/workflow/workflow-plugin-icon';
 import { miniAppPreviewUrl } from '@/lib/mini-app-preview';
@@ -22,7 +24,28 @@ import { loadAuthenticatedImage } from '@/lib/authenticated-image';
 import { loadMiniAppBackground } from '@/lib/mini-app-background';
 import { miniAppShortcutIcon } from '@/lib/mini-app-shortcut-icon';
 
-export type SharedMiniApp = Pick<MiniAppProject, 'id' | 'name' | 'icon' | 'tags' | 'avatarUrl' | 'backgroundUrl'> & { href: string };
+export type SharedMiniApp = Pick<MiniAppProject, 'id' | 'name' | 'icon' | 'tags' | 'avatarUrl' | 'backgroundUrl'> & { href: string; hasAdminView?: boolean };
+
+async function requestAdminView(id: string, action?: string, params?: unknown) {
+  const response = await fetchWithAuth('/api/shares/mini-apps/' + encodeURIComponent(id) + '/admin-view', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, params }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || response.statusText);
+  return data;
+}
+
+export function MiniAppAdminView({ project }: { project: { id: string; name: string } }) {
+  const t = useTranslations('workflows.pluginCard');
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" title={t('view')} aria-label={t('view')} onClick={() => setOpen(true)}
+      className="absolute end-2 top-2 z-20 flex size-8 items-center justify-center rounded-lg border border-border-button-default bg-background-primary text-text-secondary hover:bg-background-secondary focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+      <RiSettings3Line className="size-4" />
+    </button>
+    {open && <SandboxViewDialog id={project.id} name={project.name} request={requestAdminView} onOpenChange={setOpen} />}
+  </>;
+}
 
 interface WorkspaceCardProps {
   readOnly?: false;
@@ -45,6 +68,7 @@ export function MiniAppCard(props: MiniAppCardProps) {
   const workspace = readOnly ? undefined : props;
   const { onDuplicate, allPlugins, selectable, selected, onToggleSelect } = workspace ?? {};
   const t = useTranslations('mini-apps');
+  const plugin = useTranslations('workflows.pluginCard');
   const avatarUrl = workspace?.project.avatarUrl
     ? sdk.miniApp.getAvatarUrl(project.id, workspace.project.dirName)
     : undefined;
@@ -66,6 +90,7 @@ export function MiniAppCard(props: MiniAppCardProps) {
       setCreatingShortcut(false);
     }
   };
+  const [viewOpen, setViewOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -155,6 +180,11 @@ export function MiniAppCard(props: MiniAppCardProps) {
               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setDetailOpen(true); }}>
                 <RiEyeLine className="size-3.5 me-2" /> {t('store.viewDetail')}
               </DropdownMenuItem>
+              {workspace.project.adminView && workspace.project.enabled !== false && (
+                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setViewOpen(true); }}>
+                  <RiSettings3Line className="size-3.5 me-2" /> {plugin('view')}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}>
                 <Pencil className="h-3.5 w-3.5 mr-2" /> {t('card.edit')}
               </DropdownMenuItem>
@@ -249,6 +279,7 @@ export function MiniAppCard(props: MiniAppCardProps) {
       </FeatureCard>
 
       {workspace && <>
+        {viewOpen && <SandboxViewDialog id={project.id} name={project.name} request={requestAdminView} onOpenChange={setViewOpen} />}
         {detailOpen && (
           <MiniAppStoreDetailDialog
             item={workspace.project}

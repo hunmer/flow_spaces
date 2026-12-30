@@ -190,6 +190,24 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   }
   assert.deepEqual(await call('shares/mini-apps', bob), []);
   await call(background, bob, 'GET', undefined, 404);
+  createProject({ name: 'settings', type: 'react', mainFile: 'index.jsx',
+    adminView: { file: 'admin.html', actions: ['save'] },
+    files: { 'index.jsx': 'test', 'admin.html': '<b>settings</b>',
+      'services/actions.js': 'export default { save: (args, ctx) => ctx.user.role, other: () => 1 }' } });
+  const viewPath = 'shares/mini-apps/settings/admin-view';
+  await call(viewPath, bob, 'POST', {}, 404);
+  const settingsLink = await call('shares/manage/miniapp/settings', root, 'PUT', { role: 'user' });
+  assert.equal((await call('shares/mini-apps', token))[0].hasAdminView, undefined);
+  assert.equal((await call('shares/mini-apps', bob))[0].hasAdminView, true);
+  assert.equal((await call('shares/' + settingsLink.key, token)).files['admin.html'], undefined);
+  await call(viewPath, token, 'POST', { action: 'save' }, 403);
+  await call(viewPath, '', 'POST', {}, 401);
+  assert.deepEqual(await call(viewPath, bob, 'POST', {}), { html: '<b>settings</b>' });
+  assert.deepEqual(await call(viewPath, root, 'POST', { action: 'save' }), { result: 'root' });
+  assert.deepEqual(await call(viewPath, bob, 'POST', { action: 'save', params: { role: 'root' } }), { result: 'admin' });
+  await call(viewPath, bob, 'POST', { action: 'other' }, 403);
+  await call('shares/manage/miniapp/settings', root, 'DELETE');
+  await call(viewPath, bob, 'POST', { action: 'save' }, 404);
   await call('auth/users/alice', '', 'DELETE', undefined, 401);
   await call('auth/users/bob', token, 'DELETE', undefined, 403);
   await call('auth/users/alice', bob, 'DELETE', undefined, 403);

@@ -14,6 +14,7 @@ export interface MiniAppProject {
   extensions?: 'workspace'[];
   /** 只推送变更标记，由应用服务分页读取的配置文件。 */
   pagedConfigs?: string[];
+  adminView?: { file: string; actions: string[] };
   enabledPlugins?: string[];
   /** 依赖的工作流（本地 workflow id 或 name，也支持商店模板 id/name），预览页据此核查缺失并提示一键安装 */
   enabledWorkflows?: string[];
@@ -220,6 +221,7 @@ export function rebuildIndex(): MiniAppProject[] {
     if (!project.localPath) continue;
     try {
       const manifest = readJsonFile<MiniAppProject>(join(project.localPath, 'manifest.json'));
+      if (manifest) project.adminView = manifest.adminView;
       if (typeof manifest?.requireLogin === 'boolean') project.requireLogin = manifest.requireLogin;
     } catch { /* 外部清单写入期间沿用已登记的权限。 */ }
     onDisk.push(project);
@@ -423,6 +425,7 @@ export function createProject(input: {
   tags?: string[];
   requireLogin?: boolean;
   mainFile: string;
+  adminView?: MiniAppProject['adminView'];
   files?: Record<string, string>;
 }): MiniAppProject {
   assertNameUnique(input.name);
@@ -436,6 +439,7 @@ export function createProject(input: {
     version: '1.0.0',
     type: input.type,
     tags: input.tags ?? [],
+    adminView: input.adminView,
     requireLogin: input.requireLogin,
     mainFile: input.mainFile,
     createdAt: now,
@@ -656,6 +660,7 @@ export function upsertStoreProject(input: {
   enabledPlugins?: string[];
   requireLogin?: boolean;
   pagedConfigs?: string[];
+  adminView?: MiniAppProject['adminView'];
   /** 依赖的工作流声明（manifest.enabledWorkflows），随商店安装/导入透传 */
   enabledWorkflows?: string[];
   mainFile?: string;
@@ -675,6 +680,7 @@ export function upsertStoreProject(input: {
       ...mergeDependencies(existing, input),
       requireLogin: input.requireLogin ?? existing.requireLogin,
       pagedConfigs: input.pagedConfigs ?? existing.pagedConfigs,
+      ...('adminView' in input && { adminView: input.adminView }),
       type: input.type ?? existing.type,
       mainFile: input.mainFile ?? existing.mainFile,
       icon: input.icon ?? existing.icon,
@@ -709,6 +715,7 @@ export function upsertStoreProject(input: {
     tags: input.tags ?? [],
     enabledPlugins: normalizePluginIds(input.enabledPlugins),
     requireLogin: input.requireLogin,
+    adminView: input.adminView,
     pagedConfigs: input.pagedConfigs,
     enabledWorkflows: input.enabledWorkflows,
     mainFile: input.mainFile ?? 'index.jsx',
@@ -765,6 +772,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
       avatarUrl: manifest.avatarUrl ?? existing.avatarUrl,
       backgroundUrl: manifest.backgroundUrl ?? existing.backgroundUrl,
       storeDist: false,
+      adminView: manifest.adminView,
       pagedConfigs: manifest.pagedConfigs,
       type: manifest.type ?? existing.type,
       mainFile: manifest.mainFile ?? existing.mainFile,
@@ -811,6 +819,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
     tags: manifest.tags ?? [],
     enabledPlugins: normalizePluginIds(manifest.enabledPlugins),
     pagedConfigs: manifest.pagedConfigs,
+    adminView: manifest.adminView,
     enabledWorkflows: manifest.enabledWorkflows,
     agentPermissions: manifest.agentPermissions,
     agentConfigId: manifest.agentConfigId,

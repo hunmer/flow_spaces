@@ -26,12 +26,15 @@ test('执行摘要通过 MiniApp 服务和内置工具记录应用，仅要求�
   setWorkflowExecutionManager(manager);
   const { id: workflowId } = createWorkflow({
     name: '测试', nodes: [
-      { id: 'a', type: 'start', label: '开始', data: {}, position: { x: 0, y: 0 } },
+      { id: 'a', type: 'start', label: '开始', data: {
+        inputFields: [{ key: 'model', type: 'select', options: ['a', 'b'] }],
+      }, position: { x: 0, y: 0 } },
       { id: 'b', type: 'end', label: '结束', data: {}, position: { x: 1, y: 0 } },
     ], edges: [{ id: 'edge', source: 'a', target: 'b' }],
   });
   const { id } = store.createProject({ name: '测试应用', type: 'react', mainFile: 'index.jsx', requireLogin: true,
     files: { 'services/test.js': `export default {
+      options: (id, ctx) => ctx.getWorkflowParameterOptions(id, 'model'),
       run: (workflowId, ctx) => ctx.runWorkflow('job', workflowId, { caller: { name: '伪造' } })
     }` } });
   const project = store.updateProject(id, {
@@ -40,6 +43,8 @@ test('执行摘要通过 MiniApp 服务和内置工具记录应用，仅要求�
   const user = { id: 'alice', username: 'alice', displayName: '小艾', role: 'user' as const };
   const avatarUrl = setAvatarFromBuffer(Buffer.from('avatar'), 'png', avatarKey(user.username));
   const miniApp = { id, name: project.name, icon: project.icon, hasAvatar: true };
+  assert.deepEqual(await invokeService(id, 'options', workflowId, user), ['a', 'b']);
+  assert.deepEqual(await invokeService(id, 'options', 'unlisted', user), []);
   await invokeService(id, 'run', workflowId, user);
   assert.deepEqual(listAllExecutionLogs(1, true)[0].invocation, {
     source: 'mini-app', miniApp, caller: { name: '小艾', username: 'alice', avatarUrl },
