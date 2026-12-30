@@ -203,9 +203,10 @@ router.post('/:pluginId/tools/execute', async (req: Request<{ pluginId: string }
 
     // enabledPlugins 白名单权威校验：workspaceId 命中 mini-app 时强制 pluginId ∈ enabledPlugins，
     // 严格模式（未声明/空数组 = 全拒）。非 mini-app 的 workspaceId（getProject 抛 not found）跳过校验，向后兼容。
+    let project: ReturnType<typeof getMiniAppProject> | undefined;
     if (typeof workspaceId === 'string' && workspaceId.length > 0) {
       try {
-        const project = getMiniAppProject(workspaceId);
+        project = getMiniAppProject(workspaceId);
         const allowed = Array.isArray(project.enabledPlugins) ? project.enabledPlugins : [];
         if (!allowed.includes(pluginId)) {
           res.status(403).json({ error: `Plugin "${pluginId}" is not enabled for mini-app "${workspaceId}"` });
@@ -247,14 +248,15 @@ router.post('/:pluginId/tools/execute', async (req: Request<{ pluginId: string }
       let configOverride: Record<string, string> | undefined;
       if (typeof workspaceId === 'string' && workspaceId.length > 0 && pluginId !== BUILTIN_PLUGIN_ID) {
         try {
-          const schemeName = getMiniAppProject(workspaceId).pluginConfigSchemes?.[pluginId];
+          const schemeName = project?.pluginConfigSchemes?.[pluginId];
           if (schemeName) configOverride = pluginService.readPluginConfigScheme(pluginId, schemeName);
         } catch {
           // 非 mini-app workspace 或已删除的方案继续使用插件默认配置。
         }
       }
       const result = pluginId === BUILTIN_PLUGIN_ID
-        ? await executeMiniAppBuiltinTool(name, args ?? {}, typeof workspaceId === 'string' ? workspaceId : undefined, effectiveTaskId ?? undefined)
+        ? await executeMiniAppBuiltinTool(name, args ?? {}, typeof workspaceId === 'string' ? workspaceId : undefined,
+          effectiveTaskId ?? undefined, project ? { project, user: res.locals.user } : undefined)
         : await pluginService.executePluginTool(pluginId, name, args ?? {}, createBuiltinPluginApi({ workspaceId: typeof workspaceId === 'string' ? workspaceId : undefined }), resolveLocale(req), configOverride);
       if (track) {
         finishTask(workspaceId, effectiveTaskId!, result);

@@ -160,8 +160,19 @@
       "paused": "Paused",
       "error": "Error"
     },
+    "sources": {
+      "web": "Web",
+      "api": "API",
+      "hook": "Webhook",
+      "cron": "Scheduled",
+      "agent-tools": "Agent tools",
+      "mini-app": "MiniApp",
+      "dry-run": "Dry run"
+    },
     "table": {
       "workflow": "Workflow",
+      "source": "Source",
+      "caller": "Caller",
       "status": "Status",
       "started": "Started",
       "duration": "Duration",

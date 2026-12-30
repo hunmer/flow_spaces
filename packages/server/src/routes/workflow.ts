@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import * as ws from '../services/workflow.js';
+import { executionCaller } from '../services/accounts.js';
 import { WorkflowIdConflictError } from '../storage/workflow-store.js';
 import type { WorkflowTriggerService } from '../services/workflow-trigger-service.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
@@ -494,6 +495,7 @@ router.post('/:workflowId/execute', async (req: Request<{ workflowId: string }>,
       },
       `sse:${req.ip || 'unknown'}`,         // ownerClientId（与 hook 的 '__hook__' 同性质）
       (channel, payload) => sse(channel, payload),  // eventSink：流式进度
+      undefined, { caller: executionCaller(res.locals.user) },
     );
     sse('workflow:completed', result);
   } catch (err: any) {

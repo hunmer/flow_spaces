@@ -897,7 +897,7 @@ router.post('/:id/agents/:agentId/tools/rerun', async (req: Request<{ id: string
     res.status(400).json({ error: 'name is required' }); return;
   }
   try {
-    const result = await rerunMiniAppAgentTool(req.params.id, req.params.agentId, name, input);
+    const result = await rerunMiniAppAgentTool(req.params.id, req.params.agentId, name, input, res.locals.user);
     res.json({ result });
   } catch (error: any) {
     const message = error?.message ?? String(error);
@@ -936,6 +936,7 @@ router.post('/:id/agents/:agentId/chat', (req: Request<{ id: string; agentId: st
   };
 
   runMiniAppAgent({
+    user: res.locals.user,
     projectId: req.params.id,
     agentId: req.params.agentId,
     sessionId,

@@ -64,7 +64,7 @@ import agentRouter from './routes/agent.js';
 import llmRouter from './routes/llm.js';
 import modelCatalogRouter from './routes/model-catalog.js';
 import sharesRouter from './routes/shares.js';
-import { onSessionRevoked } from './services/accounts.js';
+import { currentUser, onSessionRevoked } from './services/accounts.js';
 import authRouter from './routes/auth.js';
 import accountRouter from './routes/account.js';
 import appInfoRouter from './routes/app-info.js';
@@ -83,7 +83,7 @@ import mcpServerRouter from './routes/mcp-server.js';
 import { getUserSettings, setUserAvatarUrl, removeUserAvatarUrl, getStoreSources, setStoreSources, type StoreSourcesConfig } from './storage/user-settings-store.js';
 import { getDataDir } from './storage/json-store.js';
 import npmSettingsRouter from './routes/npm-settings.js';
-import { authMiddleware, verifyToken } from './middleware/auth.js';
+import { authMiddleware } from './middleware/auth.js';
 import { handleConnection } from './ws/handler.js';
 import { broadcastToAll } from './ws/connection-manager.js';
 import { InteractionManager } from './services/interaction-manager.js';
@@ -485,14 +485,15 @@ wss.on('connection', (ws, req) => {
   }
 
   const token = url.searchParams.get('token');
-  if (!token || !verifyToken(token)) {
+  const user = currentUser(token);
+  if (!token || user.role !== 'root') {
     ws.close(4003, 'Unauthorized');
     return;
   }
 
   const unsubscribe = onSessionRevoked(token, () => ws.terminate());
   ws.once('close', unsubscribe);
-  handleConnection(ws, workspaceId);
+  handleConnection(ws, workspaceId, user);
 });
 
 server.on('upgrade', (req, socket, head) => {

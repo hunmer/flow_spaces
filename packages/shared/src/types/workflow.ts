@@ -355,9 +355,16 @@ export interface ExecutionStep {
   subWorkflowExecutionIds?: string[]
 }
 
+export interface WorkflowInvocation {
+  source: 'web' | 'api' | 'hook' | 'cron' | 'agent-tools' | 'mini-app' | 'dry-run'
+  miniApp?: { id: string; name: string; icon?: string; hasAvatar: boolean }
+  caller?: { name: string; avatarUrl?: string }
+}
+
 export interface ExecutionLog {
   id: string
   workflowId: string
+  invocation?: WorkflowInvocation
   issueId?: string
   issueTitle?: string
   startedAt: number

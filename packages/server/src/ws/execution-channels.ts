@@ -2,11 +2,12 @@
 
 import type { WebSocket } from 'ws';
 import { getClientId } from './connection-manager.js';
+import { executionCaller } from '../services/accounts.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
 import { registerHandler } from './handler.js';
 
 export function registerExecutionChannels(executionManager: ExecutionManager): void {
-  registerHandler('workflow:execute', async (ws, workspaceId, data) => {
+  registerHandler('workflow:execute', async (ws, workspaceId, data, user) => {
     const clientId = getClientId(ws);
     if (!clientId) return;
     try {
@@ -14,7 +15,7 @@ export function registerExecutionChannels(executionManager: ExecutionManager): v
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ event: channel, data: payload }));
         }
-      }, workspaceId);
+      }, workspaceId, { caller: executionCaller(user) });
       ws.send(JSON.stringify({
         event: 'workflow:execute:result',
         data: result,

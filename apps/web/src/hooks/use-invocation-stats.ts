@@ -82,7 +82,7 @@ function aggregate(logs: { startedAt: number }[], now = Date.now()): InvocationS
   return { hourly, weekly, monthly };
 }
 
-export type ExecutionSummary = Pick<ExecutionLog, "id" | "workflowId" | "startedAt" | "finishedAt" | "status"> & {
+export type ExecutionSummary = Pick<ExecutionLog, "id" | "workflowId" | "startedAt" | "finishedAt" | "status" | "invocation"> & {
   workflowName?: string;
   stepCount?: number;
   steps?: ExecutionLog["steps"]; // 兼容忽略 view 参数的旧服务器

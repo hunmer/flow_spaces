@@ -7,6 +7,7 @@ import type {
   WorkflowEdge,
   WorkflowGroup,
   ExecutionStep,
+  WorkflowInvocation,
   ExecutionLogEntry,
   EngineStatus,
   OutputField,
@@ -27,6 +28,7 @@ export interface ExecutionManagerDeps {
 export interface ExecutionSession {
   id: string
   workflow: Workflow
+  invocation: WorkflowInvocation
   ownerClientId: string
   workspaceId?: string
   nodes: WorkflowNode[]

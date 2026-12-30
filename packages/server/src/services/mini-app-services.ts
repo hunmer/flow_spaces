@@ -87,7 +87,7 @@ function makeContext(projectId: string, user?: Identity): MiniAppServiceContext 
   const controlKey = (taskId: string) => JSON.stringify([projectId, taskId]);
   return {
     projectId,
-    user,
+    user: user && { ...user },
     projectDir: getProjectDir(projectId),
     readConfig: (path) => miniAppStore.readConfig(projectId, path),
     writeConfig: (path, value) => {
@@ -126,7 +126,7 @@ function makeContext(projectId: string, user?: Identity): MiniAppServiceContext 
       try {
         const result = await executeWorkflowSyncForMiniApp({
           workflow_id: workflowId, input, plugin_configs: pluginConfigs, max_wait_ms: 3_600_000,
-        }, control);
+        }, control, { project, user });
         finishTask(projectId, taskId, undefined);
         return result;
       } catch (error) {

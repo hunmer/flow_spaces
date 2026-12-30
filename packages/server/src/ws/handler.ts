@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import type { Identity } from '../services/accounts.js';
 import type { WSEvent, ClientEventName, Message, AgentConfig } from '@flow-spaces/shared';
 import { addConnection, broadcastToWorkspace, getClientId, handleClientNodeResponse, handleInteractionResponse, onClientConnected, getConnectionByClientId, sendToClient } from './connection-manager.js';
 import type { ClientNodeResponse, InteractionResponse } from '@flow-spaces/shared';
@@ -13,7 +14,7 @@ import { listConfigs } from '../services/mini-apps.js';
 import { handleMiniAppClientResponse } from '../services/mini-app-client-rpc.js';
 import { registerBackgroundService, submitBackgroundTask } from '../services/mini-app-background.js';
 
-type EventHandler = (ws: WebSocket, workspaceId: string, data: unknown) => void;
+type EventHandler = (ws: WebSocket, workspaceId: string, data: unknown, user: Identity) => void;
 
 interface MiniAppMessageContext {
   projectId: string;
@@ -35,7 +36,7 @@ export function registerHandler(event: string, handler: EventHandler) {
   handlers.set(event, handler);
 }
 
-export function handleConnection(ws: WebSocket, workspaceId: string) {
+export function handleConnection(ws: WebSocket, workspaceId: string, user: Identity) {
   const clientId = addConnection(ws, workspaceId);
 
   ws.send(JSON.stringify({
@@ -53,7 +54,7 @@ export function handleConnection(ws: WebSocket, workspaceId: string) {
       const msg = JSON.parse(raw.toString()) as WSEvent;
       const handler = handlers.get(msg.event);
       if (handler) {
-        handler(ws, workspaceId, msg.data);
+        handler(ws, workspaceId, msg.data, user);
       } else {
         console.warn(`[WS] unhandled event: ${msg.event}`);
       }
@@ -87,7 +88,7 @@ for (const evt of terminalEvents) {
 }
 
 // Register channel handlers
-registerHandler('channel.message', (_ws, workspaceId, data) => {
+registerHandler('channel.message', (_ws, workspaceId, data, user) => {
   const { channelId, content, type, mentions, attachments, replyToMessageId, contextLength, agentOverride, miniAppContext } = data as {
     channelId: string;
     content: string;
@@ -124,6 +125,7 @@ registerHandler('channel.message', (_ws, workspaceId, data) => {
         contextLength: normalizedContextLength,
         agentOverride,
         miniAppContext,
+        user,
       });
     }
     return;
@@ -144,6 +146,7 @@ registerHandler('channel.message', (_ws, workspaceId, data) => {
       contextLength: normalizedContextLength,
       agentOverride,
       miniAppContext,
+      user,
     });
   }
 });

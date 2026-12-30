@@ -10,6 +10,7 @@ import { createBuiltinPluginApi } from '../plugin-runtime-api.js';
 import * as kbStore from '../../storage/knowledge-base-store.js';
 import * as llmStore from '../../storage/llm-store.js';
 import * as miniAppStore from '../../storage/mini-app-store.js';
+import { executionCaller, type Identity } from '../accounts.js';
 import * as kbService from '../knowledge-base.js';
 import { getWorkflowExecutionManager } from './workflow-exec-tools.js';
 import { registerRuntime, unregisterRuntime } from '../mini-app-tasks.js';
@@ -273,7 +274,10 @@ function listFlowSpacesUiComponentsByCategory(): Array<{ category: string; descr
   return groups;
 }
 
+type MiniAppOrigin = { project: miniAppStore.MiniAppProject; user?: Identity };
+
 export interface MiniAppToolContext {
+  origin?: MiniAppOrigin;
   enabledPlugins: string[];
   pluginConfigSchemes?: Record<string, string>;
 }
@@ -287,7 +291,7 @@ interface BuiltinToolDefinition {
   description: string;
   input_schema: Record<string, unknown>;
   outputs: unknown[];
-  execute: (args: Record<string, any>, ctx?: { workspaceId?: string; taskId?: string }) => Promise<any>;
+  execute: (args: Record<string, any>, ctx?: { workspaceId?: string; taskId?: string; origin?: MiniAppOrigin }) => Promise<any>;
 }
 
 function normalizeAgentPermissionMode(value: unknown): AgentRuntimeConfig['permissionMode'] {
@@ -432,7 +436,9 @@ export interface MiniAppWorkflowControl {
   wake?: () => void;
 }
 
-export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, control?: MiniAppWorkflowControl) {
+export async function executeWorkflowSyncForMiniApp(
+  args: Record<string, any>, control?: MiniAppWorkflowControl, origin?: MiniAppOrigin,
+) {
   const manager = getWorkflowExecutionManager();
   if (!manager) throw new Error('Workflow execution manager is not initialized');
 
@@ -445,6 +451,7 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
 
   const cancelled = () => control?.action === 'cancel';
   if (cancelled()) throw new Error('Execution stopped');
+  const project = origin?.project;
   const result = await manager.execute({
     workflowId,
     input: workflowObjectInput(args, 'input'),
@@ -453,7 +460,10 @@ export async function executeWorkflowSyncForMiniApp(args: Record<string, any>, c
       : workflowObjectInput(args, 'pluginConfigs')) as Record<string, string | Record<string, unknown>>,
     startNodeId: workflowStringInput(args, 'start_node_id', 'startNodeId') || undefined,
     faultTolerance: workflowStringInput(args, 'fault_tolerance', 'faultTolerance') === 'stop' ? 'stop' : 'ignore',
-  }, 'mini-app');
+  }, 'mini-app', undefined, undefined, project ? {
+    miniApp: { id: project.id, name: project.name, icon: project.icon, hasAvatar: !!project.avatarUrl },
+    caller: project.requireLogin ? executionCaller(origin.user) : undefined,
+  } : undefined);
 
   const timeoutMs = Math.min(
     MAX_WORKFLOW_SYNC_TIMEOUT_MS,
@@ -843,7 +853,7 @@ const BUILTIN_TOOLS: BuiltinToolDefinition[] = [
       { key: 'timedOut', type: 'boolean' },
       { key: 'steps', type: 'array' },
     ],
-    execute: async (args) => executeWorkflowSyncForMiniApp(args),
+    execute: async (args, ctx) => executeWorkflowSyncForMiniApp(args, undefined, ctx?.origin),
   },
 ];
 
@@ -852,10 +862,11 @@ export async function executeMiniAppBuiltinTool(
   args: Record<string, any> = {},
   workspaceId?: string,
   taskId?: string,
+  origin?: MiniAppOrigin,
 ): Promise<any> {
   const tool = BUILTIN_TOOLS.find(t => t.name === toolName);
   if (!tool) throw new Error(`Tool "${toolName}" not found in builtin tools`);
-  return tool.execute(args, { workspaceId, taskId });
+  return tool.execute(args, { workspaceId, taskId, origin });
 }
 
 export function createWorkspaceMiniAppFunctionTools(workspaceId: string): AgentFunctionTool[] {
@@ -1060,7 +1071,7 @@ export function createMiniAppFunctionTools(ctx: MiniAppToolContext): AgentFuncti
           : {};
         if (pluginId === BUILTIN_PLUGIN_ID) {
           try {
-            const result = await executeMiniAppBuiltinTool(toolName, args);
+            const result = await executeMiniAppBuiltinTool(toolName, args, undefined, undefined, ctx.origin);
             return { success: true, result };
           } catch (error: any) {
             return { success: false, message: error.message };

@@ -3,6 +3,57 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ExecutionManager } from '../src/services/execution-manager.js';
+import { executeMiniAppBuiltinTool } from '../src/services/builtin-tools/mini-app-tools.js';
+import { avatarKey, setAvatarFromBuffer } from '../src/services/user-profile-store.js';
+
+test('执行摘要通过 MiniApp 服务和内置工具记录应用，仅要求登录时记录真实调用人', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'workflow-invocation-'));
+  const original = process.env;
+  process.env = { ...original, FLOW_SPACES_DATA_DIR: root, FLOW_SPACES_MINI_APPS_DIR: join(root, 'apps'),
+    FLOW_SPACES_WORKFLOWS_DIR: join(root, 'workflows') };
+  t.after(() => {
+    process.env = original;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const store = await import('../src/storage/mini-app-store.js');
+  const { invokeService } = await import('../src/services/mini-app-services.js');
+  const { setWorkflowExecutionManager } = await import('../src/services/builtin-tools/workflow-exec-tools.js');
+  const { createWorkflow, listAllExecutionLogs } = await import('../src/services/workflow.js');
+  const manager = new ExecutionManager({
+    emit() {}, interactionManager: { cancelExecution() {} } as never, clientNodeManager: { cancelExecution() {} } as never,
+  });
+  setWorkflowExecutionManager(manager);
+  const { id: workflowId } = createWorkflow({
+    name: '测试', nodes: [
+      { id: 'a', type: 'start', label: '开始', data: {}, position: { x: 0, y: 0 } },
+      { id: 'b', type: 'end', label: '结束', data: {}, position: { x: 1, y: 0 } },
+    ], edges: [{ id: 'edge', source: 'a', target: 'b' }],
+  });
+  const { id } = store.createProject({ name: '测试应用', type: 'react', mainFile: 'index.jsx', requireLogin: true,
+    files: { 'services/test.js': `export default {
+      run: (workflowId, ctx) => ctx.runWorkflow('job', workflowId, { caller: { name: '伪造' } })
+    }` } });
+  const project = store.updateProject(id, {
+    icon: '🎨', avatarUrl: 'avatar.png', enabledPlugins: ['@flow-spaces/builtin'], enabledWorkflows: [workflowId],
+  });
+  const user = { id: 'alice', username: 'alice', displayName: '小艾', role: 'user' as const };
+  const avatarUrl = setAvatarFromBuffer(Buffer.from('avatar'), 'png', avatarKey(user.username));
+  const miniApp = { id, name: project.name, icon: project.icon, hasAvatar: true };
+  await invokeService(id, 'run', workflowId, user);
+  assert.deepEqual(listAllExecutionLogs(1, true)[0].invocation, {
+    source: 'mini-app', miniApp, caller: { name: '小艾', avatarUrl },
+  });
+
+  const runTool = async (requireLogin: boolean) => {
+    const { executionId } = await executeMiniAppBuiltinTool('execute_workflow_sync',
+      { workflowId, user: { displayName: '伪造' } }, id, undefined,
+      { project: { ...project, requireLogin }, user: { ...user, displayName: null } });
+    return listAllExecutionLogs(10, true).find(row => row.id === executionId).invocation;
+  };
+  assert.deepEqual(await runTool(true), { source: 'mini-app', miniApp, caller: { name: 'alice', avatarUrl } });
+  assert.deepEqual(await runTool(false), { source: 'mini-app', miniApp });
+});
 
 test('mini-app service workflows enforce dependencies, track execution and use saved plugin configs', async t => {
   const root = mkdtempSync(join(tmpdir(), 'service-workflow-'));

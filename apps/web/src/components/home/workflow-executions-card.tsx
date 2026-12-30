@@ -11,7 +11,9 @@ import { Link } from "react-router-dom";
 import { useTranslations } from "next-intl";
 import { RiFlowChart, RiRefreshLine } from "@remixicon/react";
 
+import { AgentIcon } from "@/components/common/agent-icon";
 import { formatDurationHms } from "@/lib/format";
+import { sdk } from "@/lib/sdk";
 import type { ExecutionSummary } from "@/hooks/use-invocation-stats";
 
 function formatExecDuration(ms?: number) {
@@ -25,6 +27,37 @@ const STATUS_STYLES: Record<string, string> = {
   paused: "bg-background-secondary-default text-text-secondary",
   error: "bg-background-secondary-default text-text-error-primary",
 };
+
+function InvocationCells({ invocation }: Pick<ExecutionSummary, "invocation">) {
+  const t = useTranslations("home.workflowExecutions");
+  const { miniApp, caller, source } = invocation ?? {};
+  return (
+    <>
+      <td className="whitespace-nowrap px-3 py-2.5 text-text-secondary">
+        {miniApp ? (
+          <div className="flex items-center gap-2">
+            <AgentIcon
+              name={miniApp.name}
+              icon={miniApp.icon}
+              avatarUrl={miniApp.hasAvatar ? sdk.miniApp.getAvatarUrl(miniApp.id) : undefined}
+              className="size-6"
+              textSize="text-body-regular"
+            />
+            <bdi className="max-w-36 truncate" title={miniApp.name}>{miniApp.name}</bdi>
+          </div>
+        ) : source ? t(`sources.${source}`) : "—"}
+      </td>
+      <td className="px-3 py-2.5 text-text-secondary">
+        {caller ? (
+          <div className="flex items-center gap-2">
+            <AgentIcon name={caller.name} avatarUrl={caller.avatarUrl} rounded="rounded-full" className="size-6" />
+            <bdi className="max-w-32 truncate" title={caller.name}>{caller.name}</bdi>
+          </div>
+        ) : "—"}
+      </td>
+    </>
+  );
+}
 
 export function WorkflowExecutionsCard({ logs, refresh }: {
   logs: ExecutionSummary[] | null;
@@ -82,8 +115,10 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
         <div className="overflow-x-auto">
           <table className="w-full text-body-regular">
             <thead>
-              <tr className="border-b border-border-table text-caption-1-semibold text-text-tertiary">
+              <tr className="whitespace-nowrap border-b border-border-table text-caption-1-semibold text-text-tertiary">
                 <th className="px-5 py-2 text-start font-semibold">{t("table.workflow")}</th>
+                <th className="px-3 py-2 text-start font-semibold">{t("table.source")}</th>
+                <th className="px-3 py-2 text-start font-semibold">{t("table.caller")}</th>
                 <th className="px-3 py-2 text-start font-semibold">{t("table.status")}</th>
                 <th className="px-3 py-2 text-start font-semibold">{t("table.started")}</th>
                 <th className="px-3 py-2 text-start font-semibold">{t("table.duration")}</th>
@@ -96,7 +131,7 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
                   <td className="max-w-64 px-5 py-2.5">
                     <Link
                       to={`/workflows/${log.workflowId}?logId=${log.id}`}
-                      className="inline-flex min-w-0 items-center gap-2 hover:text-text-primary hover:underline"
+                      className="inline-flex min-w-0 max-w-full items-center gap-2 hover:text-text-primary hover:underline"
                     >
                       <RiFlowChart className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden="true" />
                       <span className="truncate text-text-primary">
@@ -104,7 +139,8 @@ export function WorkflowExecutionsCard({ logs, refresh }: {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <InvocationCells invocation={log.invocation} />
+                  <td className="whitespace-nowrap px-3 py-2.5">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-caption-1-semibold ${STATUS_STYLES[log.status] ?? STATUS_STYLES.completed}`}
                     >

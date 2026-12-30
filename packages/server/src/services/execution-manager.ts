@@ -12,6 +12,7 @@ import type {
   WorkflowEdge,
   WorkflowGroup,
   ExecutionLog,
+  WorkflowInvocation,
   ExecutionStep,
   ExecutionLogEntry,
   OutputField,
@@ -165,10 +166,12 @@ const MAX_RECENT_EVENTS = 100;
 const FINISHED_RECOVERY_TTL_MS = 2 * 60_000;
 const DELAY_NODE_MIN_MS = 100;
 const DELAY_NODE_MAX_MS = 30_000;
-const WORKFLOW_SOURCE_BY_OWNER_CLIENT_ID: Record<string, string> = {
+const WORKFLOW_SOURCE_BY_OWNER_CLIENT_ID: Record<string, WorkflowInvocation['source']> = {
   '__cron__': 'cron',
   '__hook__': 'hook',
   'agent-tools': 'agent-tools',
+  'mini-app': 'mini-app',
+  'workflow-editor-dry-run': 'dry-run',
 };
 
 function parseExecutionFieldHandle(handleId: string | null | undefined): { kind: 'input' | 'property' | 'output'; key: string } | null {
@@ -235,7 +238,7 @@ function isBranchActiveEdge(
   return getBranchComparableSourceHandle(edge, edges) === activeHandle;
 }
 
-function inferWorkflowSource(ownerClientId: string): string {
+function inferWorkflowSource(ownerClientId: string): WorkflowInvocation['source'] {
   if (ownerClientId.startsWith('sse:')) return 'api';
   return WORKFLOW_SOURCE_BY_OWNER_CLIENT_ID[ownerClientId] ?? 'web';
 }
@@ -346,6 +349,7 @@ export class ExecutionManager {
     ownerClientId: string,
     eventSink?: (channel: string, payload: unknown) => void,
     workspaceId?: string,
+    details?: Omit<WorkflowInvocation, 'source'>,
   ): Promise<WorkflowExecuteResponse> {
     const workflow = workflowStore.getWorkflow(request.workflowId);
     if (!workflow) {
@@ -356,7 +360,7 @@ export class ExecutionManager {
     const executionId = randomUUID();
     const session = this.createSession(
       executionId, workflow, ownerClientId, request.input || {}, executionSnapshot, request.context, request.env, eventSink, workspaceId,
-      request.dryRun,
+      request.dryRun, details,
     );
     session.pluginConfigs = request.pluginConfigs ? clone(request.pluginConfigs) : undefined;
     // 容错模式：请求显式指定时优先，否则回退到全局 workflow-settings
@@ -616,10 +620,13 @@ export class ExecutionManager {
     eventSink?: (channel: string, payload: unknown) => void,
     workspaceId?: string,
     dryRun?: WorkflowExecuteRequest['dryRun'],
+    details?: Omit<WorkflowInvocation, 'source'>,
   ): ExecutionSession {
     const defaultEnv = buildOutputObject(snapshot?.variables ?? workflow.variables) ?? {};
     return {
       id: executionId, workflow, ownerClientId,
+      // 调用身份只取自服务端入口，不能从工作流输入或可编辑的 context 读取。
+      invocation: { ...details, source: inferWorkflowSource(ownerClientId) },
       ...(workspaceId ? { workspaceId } : {}),
       nodes: snapshot?.nodes ? clone(snapshot.nodes) : clone(workflow.nodes),
       edges: snapshot?.edges ? clone(snapshot.edges) : clone(workflow.edges),
@@ -2301,6 +2308,7 @@ export class ExecutionManager {
       : undefined;
     return {
       id: session.id, workflowId: session.workflow.id,
+      invocation: session.invocation,
       issueId,
       issueTitle,
       startedAt: session.startedAt, finishedAt: session.finishedAt,
@@ -2348,6 +2356,7 @@ export class ExecutionManager {
   private emitSubWorkflowLog(session: ExecutionSession, execution: SubWorkflowExecutionContext): void {
     const status = execution.status === 'running' && session.status === 'paused' ? 'paused' : execution.status;
     const log = buildSubWorkflowExecutionLog({ ...execution, status }, session.steps);
+    log.invocation = session.invocation;
     // ponytail: overwrite the small running log on each existing emit; throttle only if nested-log I/O becomes measurable.
     workflowStore.addExecutionLog(execution.workflow.id, log);
     const payload = {

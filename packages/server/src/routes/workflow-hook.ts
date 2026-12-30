@@ -1,6 +1,7 @@
 // Workflow webhook hook handler — SSE streaming of execution results
 
 import { Router } from 'express';
+import { executionCaller } from '../services/accounts.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
 import type { WorkflowTriggerService } from '../services/workflow-trigger-service.js';
 
@@ -81,6 +82,7 @@ export function createWorkflowHookRouter(
         },
         '__hook__',
         (channel, payload) => sse(channel, payload),
+        undefined, { caller: executionCaller(res.locals.user) },
       ).then(() => {
         console.log(`[workflow-hook] Workflow ${binding.workflowId} completed for hook "${hookName}"`);
         completed++;

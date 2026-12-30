@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import type { Identity } from './accounts.js';
 import { getProjectDir } from '../storage/mini-app-store.js';
 import * as miniAppStore from '../storage/mini-app-store.js';
 import { broadcastToWorkspace } from '../ws/connection-manager.js';
@@ -516,6 +517,7 @@ function resolveProvider(providerId?: string, apiBase?: string, apiKey?: string)
 }
 
 export interface MiniAppAgentRunInput {
+  user?: Identity;
   projectId: string;
   agentId: string;
   sessionId: string;
@@ -545,6 +547,7 @@ function createMiniAppAgentFunctionTools(
   project: NonNullable<ReturnType<typeof miniAppStore.getProject>>,
   entry: MiniAppAgentEntry,
   stopSignal?: AbortSignal,
+  user?: Identity,
 ): { functionTools: AgentFunctionTool[]; apiMethodNames: string[]; hasAgentFilePermission: boolean } {
   const functionTools: AgentFunctionTool[] = [createAskUserQuestionsTool(projectId, stopSignal)];
   const toolsCfg = entry.tools ?? { api: true, plugin: true };
@@ -552,6 +555,7 @@ function createMiniAppAgentFunctionTools(
 
   if (toolsCfg.plugin) {
     functionTools.push(...createMiniAppFunctionTools({
+      origin: { project, user },
       enabledPlugins: project.enabledPlugins ?? [],
       pluginConfigSchemes: project.pluginConfigSchemes,
     }));
@@ -668,6 +672,7 @@ export async function rerunMiniAppAgentTool(
   agentId: string,
   toolName: string,
   input: unknown,
+  user?: Identity,
 ): Promise<unknown> {
   const project = miniAppStore.getProject(projectId);
   if (!project) throw new Error(`Project not found: ${projectId}`);
@@ -678,7 +683,7 @@ export async function rerunMiniAppAgentTool(
   if (!entry) throw new Error(`Agent not found in agents.json: ${agentId}`);
   if (toolName === 'askUserQuestions') throw new Error('Interactive questions cannot be rerun directly');
 
-  const { functionTools } = createMiniAppAgentFunctionTools(projectId, project, entry);
+  const { functionTools } = createMiniAppAgentFunctionTools(projectId, project, entry, undefined, user);
   const tool = compactMiniAppTools(functionTools, []).find((candidate) => candidate.name === toolName);
   if (!tool) throw new Error(`Tool not found or disabled: ${toolName}`);
   return tool.execute(input);
@@ -724,6 +729,7 @@ export async function runMiniAppAgent(input: MiniAppAgentRunInput): Promise<Mini
     project,
     entry,
     stopSignal,
+    input.user,
   );
 
   // 拼 systemPrompt

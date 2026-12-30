@@ -160,8 +160,19 @@
       "paused": "已暂停",
       "error": "失败"
     },
+    "sources": {
+      "web": "网页",
+      "api": "API",
+      "hook": "Webhook",
+      "cron": "定时任务",
+      "agent-tools": "智能体工具",
+      "mini-app": "小应用",
+      "dry-run": "试运行"
+    },
     "table": {
       "workflow": "工作流",
+      "source": "调用来源",
+      "caller": "调用人",
       "status": "状态",
       "started": "开始时间",
       "duration": "耗时",

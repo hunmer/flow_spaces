@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import type { Identity } from '../services/accounts.js';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentConfig, BuiltInAgentToolName, Message, MessageAgentOutputItem } from '@flow-spaces/shared';
@@ -49,6 +50,7 @@ interface AgentModelOverride {
 }
 
 interface RunMentionedAgentOptions {
+  user?: Identity;
   agentSessionId?: string;
   messageId?: string;
   seedOutput?: string[];
@@ -225,6 +227,7 @@ export async function runMentionedAgent(
     }),
     ...createWorkspaceMiniAppFunctionTools(workspaceId),
     ...(miniAppRuntimeContext ? createMiniAppFunctionTools({
+      origin: { project: miniAppRuntimeContext.project, user: options.user },
       enabledPlugins: miniAppRuntimeContext.enabledPlugins,
       pluginConfigSchemes: miniAppRuntimeContext.pluginConfigSchemes,
     }) : []),
@@ -685,6 +688,7 @@ export async function runMentionedAgent(
 // --- Internal helpers ---
 
 function resolveMiniAppRuntimeContext(context: MiniAppMessageContext | undefined): {
+  project: ReturnType<typeof miniAppService.getProject>;
   projectId: string;
   projectDir: string;
   projectType?: 'react' | 'html';
@@ -700,6 +704,7 @@ function resolveMiniAppRuntimeContext(context: MiniAppMessageContext | undefined
     const projectDir = join(getMiniAppsDir(), project.id);
     if (!existsSync(projectDir) || !statSync(projectDir).isDirectory()) return null;
     return {
+      project,
       projectId: project.id,
       projectDir,
       projectType: project.type,
