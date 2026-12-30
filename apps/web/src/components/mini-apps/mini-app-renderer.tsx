@@ -15,6 +15,7 @@ import { annotateMiniAppHtml } from '@/lib/mini-app-html-inspector';
 export type MiniAppRenderType = 'react' | 'html';
 
 interface MiniAppRendererProps {
+  themeOverride?: 'light' | 'dark';
   type: MiniAppRenderType;
   sourceCode: string;
   onError: (error: string | null) => void;
@@ -107,6 +108,12 @@ function renderHtmlInSandboxIframe(container: HTMLDivElement, html: string, srcF
   // srcdoc runs in a separate Window, so the host logger cannot observe its console.
   // Forward a formatted copy to the parent while retaining the iframe's native output.
   const consoleBridge = `<script>(function(){
+    var mode = window.frameElement?.parentElement?.dataset.miniAppTheme;
+    if (mode) {
+      document.documentElement.classList.remove('light', 'dark');
+      document.documentElement.classList.add(mode);
+      document.documentElement.style.colorScheme = mode;
+    }
     window.AgentSpaces = window.AgentSpacesAPI = {getCurrentUser: () => parent.AgentSpacesAPI.getCurrentUser()};
     var levels = ['debug','info','log','warn','error'];
     function format(value) {
@@ -181,6 +188,7 @@ function installFlowSpacesUiGlobals() {
 }
 
 export function MiniAppRenderer({
+  themeOverride,
   type,
   sourceCode,
   onError,
@@ -199,7 +207,8 @@ export function MiniAppRenderer({
   const sandboxCleanupRef = useRef<(() => void) | null>(null);
   const taskEventListenersRef = useRef(new Set<(event: string, data: unknown) => void>());
   const lastDispatchedTaskEventRef = useRef<MiniAppTaskEvent | null>(taskEvents?.at(-1) ?? null);
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme: globalTheme } = useTheme();
+  const resolvedTheme = themeOverride ?? globalTheme;
   const resolvedComponentProps = useMemo(() => {
     const hostConfig = componentProps?.hostConfig;
     return {
@@ -345,7 +354,9 @@ export function MiniAppRenderer({
   return (
     <div
       ref={containerRef}
-      className={cn('h-full w-full', allowScroll ? 'overflow-auto' : 'overflow-hidden', resolvedTheme, className)}
+      data-mini-app-theme={resolvedTheme}
+      className={cn('h-full w-full', allowScroll ? 'overflow-auto' : 'overflow-hidden', resolvedTheme,
+        themeOverride && themeOverride !== globalTheme && 'mini-app-theme-override bg-background text-foreground', className)}
       style={{ colorScheme: resolvedTheme }}
     />
   );

@@ -14,6 +14,8 @@ import { Progress, ProgressIndicator, ProgressTrack } from '@/components/ui/prog
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMiniAppFastLoading, useMiniAppLoadingStore } from '@/stores/mini-app-loading';
+import { useMiniAppTheme } from '@/stores/mini-app-theme';
+import { RiContrast2Line, RiMoonLine, RiSunLine } from '@remixicon/react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Info, AlertTriangle, MessageSquareText, Monitor, RefreshCw, Workflow as WorkflowIcon, Zap } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -104,6 +106,9 @@ function PluginAvatarGroup({ avatars, renderHoverCard }: {
 export function MiniAppPreview({ type, sourceCode, error, onError, projectId, projectName, hideHeader, enabledPlugins, enabledWorkflows, files, mainFile, compiled, compiledCss, storeDist, storeDevelopment, enableAgents, agentChatPlacement, devices, allowScroll = false, onReload, headerStart, toolbarExtra, shareUrl, reloadSignal }: MiniAppPreviewProps) {
   const t = useTranslations('mini-apps');
   const fastLoading = useMiniAppFastLoading(projectId, !storeDevelopment);
+  const { mode, cycle } = useMiniAppTheme(projectId);
+  const ThemeIcon = { follow: RiContrast2Line, light: RiSunLine, dark: RiMoonLine }[mode];
+  const themeLabel = t(`preview.theme.${mode}`);
   const setAppFastLoading = useMiniAppLoadingStore((state) => state.setAppFastLoading);
   const workflowT = useTranslations('workflows');
   const [infoOpen, setInfoOpen] = useState(false);
@@ -389,6 +394,12 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
           </span>
           <div className="flex-1 flex justify-end items-center gap-1">
             {toolbarExtra}
+            {projectId && (
+              <Button variant="ghost" size="icon" className="size-7" onClick={cycle}
+                title={themeLabel} aria-label={themeLabel}>
+                <ThemeIcon className="size-4" />
+              </Button>
+            )}
             {/* 快速加载开关：图标切换按钮（开启时高亮，点按切换持久化设置后重载） */}
             {!storeDist && (
               <Button
@@ -515,6 +526,7 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
                 sourceCode={sourceCode}
                 onError={handleRendererError}
                 componentProps={{ hostConfig: { agentChatPlacement } }}
+                themeOverride={mode === 'follow' ? undefined : mode}
                 taskEvents={taskEvents}
                 files={files}
                 mainFile={mainFile}

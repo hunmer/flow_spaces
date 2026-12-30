@@ -140,6 +140,11 @@
     "notFound": "Project not found"
   },
   "preview": {
+    "theme": {
+      "follow": "Mini app follows the global theme. Switch to light",
+      "light": "Light mini app theme. Switch to dark",
+      "dark": "Dark mini app theme. Follow the global theme"
+    },
     "disabled": "This mini app has been disabled by an administrator.",
     "autoPreview": "Auto Preview",
     "refresh": "Refresh",

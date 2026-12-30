@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "./boardui/globals.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(:where(.mini-app-theme-override.light *)));
 
 @theme inline {
   /* Fonts */
@@ -105,6 +105,9 @@
   --app-font-heading: var(--app-font-sans);
   --app-font-mid: var(--app-font-sans);
   --app-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root, .mini-app-theme-override.light {
   --background: #ffffff;
   --foreground: #222222;
   --card: #ffffff;
@@ -154,7 +157,7 @@
   --code-highlight: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
-:root.dark {
+:root.dark, .mini-app-theme-override.dark {
   --background: #0f1117;
   --foreground: #e5e7eb;
   --card: #1a1b23;
