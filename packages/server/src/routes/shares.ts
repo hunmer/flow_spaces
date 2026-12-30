@@ -5,27 +5,32 @@ import { realpathSync } from 'node:fs';
 import { getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
 import * as apps from '../storage/mini-app-store.js';
 import { getWorkflow } from '../storage/workflow-store.js';
-import { currentUser, roles, type Role } from '../services/accounts.js';
+import { currentUser, listAccounts, roles, type Identity, type Role } from '../services/accounts.js';
 
 const router = Router();
-type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role };
+type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role; userIds?: string[] };
 const path = () => join(getDataDir(), 'shares.json');
 const shares = () => readJsonFile<Share[]>(path()) ?? [];
 const key = () => randomBytes(24).toString('hex');
 const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
 
-function visibleAppLink(role: Role) {
-  const links = new Map(shares().filter(s => s.kind === 'miniapp' && allowed(role, s.role)).map(s => [s.id, s]));
+function canView(user: Identity, share: Share) {
+  if (share.userIds === undefined) return allowed(user.role, share.role);
+  return !!user.id && Array.isArray(share.userIds) && share.userIds.includes(user.id);
+}
+
+function visibleAppLink(user: Identity) {
+  const links = new Map(shares().filter(s => s.kind === 'miniapp' && canView(user, s)).map(s => [s.id, s]));
   return ({ id, enabled, createdAt }: apps.MiniAppProject) => {
     if (enabled === false) return;
-    if (role === 'root') return '/mini-apps-preview/' + encodeURIComponent(id);
+    if (user.role === 'root') return '/mini-apps-preview/' + encodeURIComponent(id);
     const link = links.get(id);
     if (link && link.createdAt === createdAt) return '/share/' + link.key;
   };
 }
 
 router.get('/mini-apps', (_req, res) => {
-  const linkFor = visibleAppLink(res.locals.user.role);
+  const linkFor = visibleAppLink(res.locals.user);
   res.json(apps.listProjects().flatMap(project => {
     const href = linkFor(project);
     if (!href) return [];
@@ -43,7 +48,7 @@ router.post('/mini-apps/:id/admin-view', async (req, res) => {
   const user = res.locals.user;
   if (!allowed(user.role, 'admin')) return void res.sendStatus(403);
   const project = apps.getProject(req.params.id);
-  if (!project?.adminView || !visibleAppLink(user.role)(project)) return void res.sendStatus(404);
+  if (!project?.adminView || !visibleAppLink(user)(project)) return void res.sendStatus(404);
   const { file, actions } = project.adminView;
   const { action, params } = req.body ?? {};
   if (action === undefined) {
@@ -64,7 +69,7 @@ router.post('/mini-apps/:id/admin-view', async (req, res) => {
 
 router.get('/mini-apps/:id/:asset', (req, res) => {
   const project = apps.getProject(req.params.id);
-  if (!project || !visibleAppLink(res.locals.user.role)(project)) return void res.sendStatus(404);
+  if (!project || !visibleAppLink(res.locals.user)(project)) return void res.sendStatus(404);
   const file = req.params.asset === 'avatar' ? project.avatarUrl
     : req.params.asset === 'background' ? project.backgroundUrl : undefined;
   if (!file || !/\.(png|jpe?g|gif|webp|svg)$/i.test(file)) return void res.sendStatus(404);
@@ -94,9 +99,18 @@ router.all('/manage/:kind/:id', (req, res) => {
   const createdAt = resource.createdAt;
   const existing = items.find(s => s.kind === kind && s.id === id && s.createdAt === createdAt);
   if (req.method === 'GET') return void res.json(existing ?? null);
-  if (req.method !== 'PUT' || !roles.includes(req.body?.role)) return void res.sendStatus(400);
+  if (req.method !== 'PUT') return void res.sendStatus(400);
+  const ids = req.body?.userIds;
+  let userIds: string[] | undefined;
+  if (ids !== undefined) {
+    const accounts = new Set(listAccounts().map(account => account.id));
+    if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || !accounts.has(id))) {
+      return void res.status(400).json({ error: '请选择有效的账号' });
+    }
+    userIds = [...new Set<string>(ids)];
+  } else if (!roles.includes(req.body?.role)) return void res.sendStatus(400);
   if (workflow && !workflow.published) return void res.status(409).json({ error: '请先在工作流信息中开启发布' });
-  const share = { kind, id, createdAt, key: existing?.key ?? key(), role: req.body.role };
+  const share = { kind, id, createdAt, key: existing?.key ?? key(), role: userIds ? 'user' : req.body.role, userIds };
   writeJsonFile(path(), [...other, share]);
   res.json(share);
 });
@@ -130,13 +144,14 @@ function source(id: string, file: string) {
 router.get('/assets/:ticket/*file', (req, res) => {
   const ticket = tickets.get(req.params.ticket);
   if (!ticket || ticket.expires <= Date.now()) return void res.sendStatus(404);
-  const role = currentUser(ticket.token).role;
+  const user = currentUser(ticket.token);
+  const { role } = user;
   const project = apps.getProject(ticket.id);
   if (!project) return void res.sendStatus(404);
   if (project.enabled === false) return void res.sendStatus(403);
   if (ticket.link) {
     const share = shares().find(s => s.key === ticket.link && s.createdAt === project.createdAt);
-    if (!share || !allowed(role, share.role) || (project.requireLogin && role === 'guest')) return void res.sendStatus(403);
+    if (!share || !canView(user, share) || (project.requireLogin && role === 'guest')) return void res.sendStatus(403);
   } else if (role !== 'root') return void res.sendStatus(403);
   try {
     res.set('Content-Security-Policy', 'sandbox');
@@ -151,11 +166,12 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
   if (!share) return void res.sendStatus(404);
   const role = res.locals.user.role;
   const stats = req.path.endsWith('/stats');
-  const deny = () => res.status(role === 'guest' ? 401 : 403).json({ minimum: share.role });
+  const deny = () => res.status(role === 'guest' ? 401 : 403).json(share.userIds
+    ? { restricted: true, requireLogin: role === 'guest' } : { minimum: share.role });
   const { kind, id, createdAt } = share;
   if (kind === 'workflow') {
     if (stats) return void res.sendStatus(404);
-    if (!allowed(role, share.role)) return void deny();
+    if (!canView(res.locals.user, share)) return void deny();
     const wf = getWorkflow(id);
     if (!wf?.published || wf.createdAt !== createdAt) return void res.sendStatus(404);
     res.json({ kind, name: wf.name,
@@ -169,7 +185,7 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
   if (app.requireLogin && role === 'guest') {
     return void res.status(401).json({ minimum: share.role === 'guest' ? 'user' : share.role, requireLogin: true });
   }
-  if (!allowed(role, share.role)) return void deny();
+  if (!canView(res.locals.user, share)) return void deny();
   if (stats) {
     // A signed-in viewer may query only the app's opt-in personal report.
     // Never proxy arbitrary workspace service calls or accept a caller-supplied identity.

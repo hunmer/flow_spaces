@@ -181,6 +181,34 @@ test('anonymous, registered, promoted and root sharing access', async t => {
       }
       if (asset && level > 0) await call(asset, '', 'GET', undefined, 403);
     }
+    for (const userIds of [[], ['missing'], [null], 'alice']) {
+      await call(manage, root, 'PUT', { userIds, role: 'guest' }, 400);
+    }
+    const selected = await call(manage, root, 'PUT', { userIds: ['alice', 'bob', 'alice'] });
+    assert.equal('shares/' + selected.key, path);
+    assert.deepEqual((await call(manage, root)).userIds, ['alice', 'bob']);
+    assert.equal((await call(path, '', 'GET', undefined, 401)).requireLogin, true);
+    assert.equal((await call(path, root, 'GET', undefined, 403)).restricted, true);
+    await call(path, bob);
+    const granted = await call(path, token);
+    assert.equal(granted.userIds, undefined);
+    if (resource === 'miniapp/app') {
+      updateProject('app', { requireLogin: true });
+      await call(path + '/stats?start=1&end=5', token);
+      assert.equal((await call('shares/mini-apps', token)).length, 1);
+      await call('shares/assets/' + granted.ticket + '/sub/a.js', token);
+    }
+    await call(manage, root, 'PUT', { userIds: ['bob'] });
+    assert.deepEqual(await call(path, token, 'GET', undefined, 403), { restricted: true, requireLogin: false });
+    await call(path, bob);
+    if (resource === 'miniapp/app') {
+      assert.deepEqual(await call('shares/mini-apps', token), []);
+      await call(background, token, 'GET', undefined, 404);
+      await call(path + '/stats?start=1&end=5', token, 'GET', undefined, 403);
+      await call('shares/assets/' + granted.ticket + '/sub/a.js', token, 'GET', undefined, 403);
+    }
+    assert.equal((await call(manage, root, 'PUT', { role: 'user' })).userIds, undefined);
+    await call(path, token);
     if (resource === 'workflow/wf') {
       updateWorkflow(wf);
       await call(path, root, 'GET', undefined, 404);

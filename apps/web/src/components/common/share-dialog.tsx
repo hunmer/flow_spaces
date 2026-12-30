@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Button } from '@/components/base/buttons/button';
+import { Checkbox } from '@/components/base/checkbox/checkbox';
+import { Input } from '@/components/base/input/input';
+import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
 import { fetchWithAuth } from '@/lib/auth';
+import { sdk } from '@/lib/sdk';
 import { getActiveServerUrl, loadActiveId } from '@/lib/server';
 
 interface ShareDialogProps {
@@ -16,8 +20,14 @@ interface ShareDialogProps {
 
 export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin }: ShareDialogProps) {
   const path = '/api/shares/manage/' + kind + '/' + encodeURIComponent(id);
-  const [link, setLink] = useState<{ role: string; key: string } | null>(null);
+  const [link, setLink] = useState<{ role: string; key: string; userIds?: string[] } | null>(null);
   const [role, setRole] = useState('user');
+  const [specific, setSpecific] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof sdk.auth.users>>>();
+  const [query, setQuery] = useState('');
+  const fade = useScrollFade();
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -26,23 +36,42 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
     setBusy(true);
     setError('');
     setLink(null);
+    setLoaded(false);
+    setSpecific(false);
+    setAccounts(undefined);
+    setQuery('');
     fetchWithAuth(path).then(async res => {
       if (!res.ok) throw Error();
       const data = await res.json();
-      if (active) { setLink(data); setRole(data?.role ?? 'user'); }
+      if (!active) return;
+      setLink(data);
+      setRole(data?.role ?? 'user');
+      setSpecific(!!data?.userIds);
+      setSelected(data?.userIds ?? []);
+      setLoaded(true);
     }).catch(() => { if (active) setError('无法读取分享设置'); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [open, path]);
+
+  useEffect(() => {
+    if (!open || !specific || accounts) return;
+    let active = true;
+    sdk.auth.users().then(users => {
+      if (active) setAccounts(users);
+    }).catch(() => { if (active) setError('无法读取账号列表，请重新打开分享设置'); });
+    return () => { active = false; };
+  }, [open, specific, accounts]);
 
   async function save(method: 'PUT' | 'DELETE') {
     setBusy(true);
     setError('');
     try {
       const res = await fetchWithAuth(path, {
-        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }),
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(specific ? { userIds: selected } : { role }),
       });
       if (res.status === 409) return setError('请先在工作流信息中开启发布');
+      if (res.status === 400 && specific) return setError('所选账号已变更，请重新打开分享设置');
       if (!res.ok) throw Error();
       setLink(method === 'DELETE' ? null : await res.json());
     } catch { setError('无法更新分享设置'); }
@@ -50,25 +79,60 @@ export function ShareDialog({ open, onOpenChange, title, kind, id, requireLogin 
   }
   const base = loadActiveId() === 'default' ? window.location.origin : getActiveServerUrl();
   const url = link ? base + '/share/' + link.key : '';
+  const unchanged = specific
+    ? link?.userIds?.length === selected.length && selected.every(id => link.userIds?.includes(id))
+    : !link?.userIds && link?.role === role;
+  const keyword = query.trim().toLowerCase();
+  const matches = accounts?.filter(user => user.id && [user.username, user.displayName].some(v => v?.toLowerCase().includes(keyword)));
+  const removed = accounts ? selected.filter(id => !accounts.some(user => user.id === id)) : [];
+  const disabled = busy || !loaded;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>分享「{title}」</DialogTitle></DialogHeader>
-        <p className="text-body-regular text-text-secondary">最低查看等级 · {requireLogin ? "本应用需要登录认证，guest 链接也需登录" : "guest 无需登录"}</p>
-        <div className="flex flex-wrap gap-2">
-          {['guest', 'user', 'admin', 'root'].map(value =>
-            <Button key={value} variant={role === value ? 'primary' : 'secondary'} aria-pressed={role === value}
-              disabled={busy} onClick={() => setRole(value)}>{value}</Button>)}
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="查看范围">
+          {[false, true].map(mode => <Button key={String(mode)} variant={specific === mode ? 'primary' : 'secondary'}
+            aria-pressed={specific === mode} disabled={disabled}
+            onClick={() => { setSpecific(mode); setError(''); fade.reset(); }}>{mode ? '指定用户' : '按等级'}</Button>)}
         </div>
+        {specific ? <>
+          <p className="text-body-regular text-text-secondary">仅选中的账号登录后可查看 · 已选 {selected.length} 人</p>
+          <Input aria-label="搜索账号或昵称" placeholder="搜索账号或昵称" value={query}
+            onChange={value => { setQuery(value); fade.reset(); }} />
+          <div className="relative min-h-0">
+            <div key={query} onScroll={fade.onScroll} className="grid max-h-[30vh] gap-2 overflow-y-auto p-1">
+              {!accounts && !error && <p role="status">正在读取账号…</p>}
+              {matches?.length === 0 && <p className="text-body-regular text-text-secondary">没有匹配的账号</p>}
+              {matches?.map(({ id, displayName, role: level }) => id && (
+                <Checkbox key={id} className="min-w-0 py-1" isDisabled={busy} isSelected={selected.includes(id)}
+                  onChange={checked => setSelected(previous => checked ? [...previous, id] : previous.filter(v => v !== id))}>
+                  <bdi className="break-all">{displayName ? displayName + ' @' + id : id}</bdi>
+                  <span className="ms-2 text-caption-1-regular text-text-tertiary">{level}</span>
+                </Checkbox>
+              ))}
+              {removed.map(id => <Checkbox key={id} isSelected isDisabled={busy}
+                onChange={() => setSelected(previous => previous.filter(v => v !== id))}>{id}（已删除，请取消勾选）</Checkbox>)}
+            </div>
+            <ScrollFade progress={fade.progress} />
+          </div>
+        </> : <>
+          <p className="text-body-regular text-text-secondary">最低查看等级 · {requireLogin ? "本应用需要登录认证，guest 链接也需登录" : "guest 无需登录"}</p>
+          <div className="flex flex-wrap gap-2">
+            {['guest', 'user', 'admin', 'root'].map(value =>
+              <Button key={value} variant={role === value ? 'primary' : 'secondary'} aria-pressed={role === value}
+                disabled={disabled} onClick={() => setRole(value)}>{value}</Button>)}
+          </div>
+        </>}
         <p className="text-caption-1-regular text-text-tertiary">{kind === 'workflow'
           ? '仅展示节点和连线，取消发布后链接失效。'
           : '访问者可获取前端代码和资源。仅分享可信且不含密钥的应用。'}</p>
-        {link && <p className="text-body-regular">当前最低等级为 {requireLogin && link.role === 'guest' ? 'user' : link.role}</p>}
-        {link && link.role === role && <CopyButton value={url} />}
+        {link && !unchanged && <p className="text-body-regular">保存后，原链接将按新范围生效。</p>}
+        {link && unchanged && <CopyButton value={url} />}
         {error && <p role="alert" className="text-text-error-primary">{error}</p>}
         <div className="flex justify-end gap-2">
           {link && <Button variant="danger" disabled={busy} onClick={() => save('DELETE')}>撤销链接</Button>}
-          <Button disabled={busy || link?.role === role} onClick={() => save('PUT')}>{link ? '保存等级' : '创建链接'}</Button>
+          <Button disabled={disabled || unchanged || (specific && (!accounts || !selected.length || !!removed.length))}
+            onClick={() => save('PUT')}>{link ? '保存设置' : '创建链接'}</Button>
         </div>
       </DialogContent>
     </Dialog>

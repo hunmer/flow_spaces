@@ -38,13 +38,14 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
       headers: authHeaders(), signal: controller.signal,
     }).then(async res => {
       if (res.status === 401 || res.status === 403) {
-        const { minimum, requireLogin, disabled } = await res.json();
+        const { minimum, requireLogin, disabled, restricted } = await res.json();
         if (controller.signal.aborted) return;
         if (disabled) return setError(disabledMessage);
         if (requireLogin) {
           navigate(loginHrefWithRef(), { replace: true });
           return;
         }
+        if (restricted) return setError('此链接仅限指定用户查看，请切换到已获授权的账号。');
         const required = minimum === 'root' ? 'root 权限' : minimum + ' 或更高权限';
         return setError('此链接需要 ' + required + '，请登录符合条件的账号。');
       }
