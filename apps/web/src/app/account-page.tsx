@@ -185,6 +185,19 @@ export default function AccountPage() {
       setBusy(false);
     }
   }
+  async function deleteUser(username: string) {
+    if (!window.confirm('确认删除账号「' + username + '」？该账号将立即退出所有设备，用户名不可重新注册。此操作无法撤销。')) return;
+    setBusy(true);
+    try {
+      await sdk.auth.deleteUser(username);
+      setUsers((rows) => rows.filter((row) => row.username !== username));
+      toast.success('账号已删除');
+    } catch {
+      toast.error('删除账号失败，请刷新权限后重试');
+    } finally {
+      setBusy(false);
+    }
+  }
   function signOut() {
     void sdk.auth.logout().catch(() => {});
     removeToken();
@@ -326,6 +339,17 @@ export default function AccountPage() {
                                 {value}
                               </Button>
                             ))}
+                        {username !== 'root' && username !== me.username && (
+                          <Button
+                            size="small"
+                            variant="danger"
+                            disabled={busy}
+                            aria-label={'删除账号 ' + username}
+                            onClick={() => deleteUser(username)}
+                          >
+                            删除
+                          </Button>
+                        )}
                       </div>
                     ),
                 )}

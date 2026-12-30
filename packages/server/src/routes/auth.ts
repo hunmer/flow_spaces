@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { getSecret, setSecret, getPassword, getAccessToken } from '../services/auth-store.js';
-import { authenticate, changePassword, changeRole, currentUser, listAccounts, logout, register, startSession } from '../services/accounts.js';
+import { authenticate, changePassword, changeRole, currentUser, deleteAccount, listAccounts, logout, register, startSession } from '../services/accounts.js';
 
 const router = Router();
 const attempts = new Map<string, number>();
@@ -42,7 +42,7 @@ router.post(['/login', '/register'], limitAttempts, async (req, res) => {
     }
     const name = req.body.displayName ?? '';
     if (typeof name !== 'string' || name.trim().length > 32) return void res.status(400).json({ error: '显示名称最多 32 位' });
-    if (!await register(username, password, name.trim())) return void res.status(409).json({ error: '用户名已存在' });
+    if (!await register(username, password, name.trim())) return void res.status(409).json({ error: '用户名已被使用' });
   } else if (!await authenticate(username, password)) {
     return void res.status(403).json({ error: '用户名或密码错误' });
   }
@@ -65,6 +65,9 @@ router.post('/access-token', (_req, res) => {
   res.json({ token: getAccessToken() || null });
 });
 router.get('/users', (_req, res) => res.json(listAccounts()));
+router.delete('/users/:username', (req, res) => {
+  res.sendStatus(deleteAccount(res.locals.user, req.params.username));
+});
 router.put('/users/:username', (req, res) => {
   const role = req.body?.role;
   if (!['user', 'admin', 'root'].includes(role) || !changeRole(req.params.username, role)) {

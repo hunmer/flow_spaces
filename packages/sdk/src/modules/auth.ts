@@ -12,6 +12,8 @@ export function createAuthApi(http: HttpClient) {
     me: (): Promise<Account> => http.get('/api/auth/me'),
     logout: (): Promise<void> => http.postVoid('/api/auth/logout', {}),
     users: (): Promise<Account[]> => http.get('/api/auth/users'),
+    deleteUser: (username: string): Promise<void> =>
+      http.delete('/api/auth/users/' + encodeURIComponent(username)),
     setRole: (username: string, role: Exclude<Account['role'], 'guest'>) =>
       http.put('/api/auth/users/' + encodeURIComponent(username), { role }),
   };

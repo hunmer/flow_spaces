@@ -1,8 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { createHash } from 'node:crypto';
 import multer from 'multer';
-import { getProfile, setAvatarFromBuffer, removeAvatar, readAvatarFile } from '../services/user-profile-store.js';
-import { setDisplayName, type Identity } from '../services/accounts.js';
+import { avatarKey, getProfile, setAvatarFromBuffer, removeAvatar, readAvatarFile } from '../services/user-profile-store.js';
+import { currentUser, setDisplayName, type Identity } from '../services/accounts.js';
 
 const router = Router();
 
@@ -32,15 +31,11 @@ function withAvatarUpload(req: Request, res: Response, next: NextFunction) {
   });
 }
 
-function avatarKey(user: Identity) {
-  return user.username === 'root' ? '' : createHash('sha256').update(user.username!).digest('hex');
-}
-
 function profile(user: Identity) {
   return {
     name: user.displayName || user.username,
     displayName: user.displayName,
-    avatarUrl: getProfile(avatarKey(user)).avatarUrl,
+    avatarUrl: getProfile(avatarKey(user.username!)).avatarUrl,
   };
 }
 
@@ -75,12 +70,14 @@ router.post('/avatar', withAvatarUpload, async (req, res) => {
   if (metadata?.format !== (ext === 'jpg' ? 'jpeg' : ext)) {
     return void res.status(400).json({ error: 'Invalid avatar image' });
   }
-  const url = setAvatarFromBuffer(file.buffer, ext, avatarKey(res.locals.user));
+  // The account may have been removed during upload or image validation.
+  if (currentUser(res.locals.token).username !== res.locals.user.username) return void res.sendStatus(401);
+  const url = setAvatarFromBuffer(file.buffer, ext, avatarKey(res.locals.user.username));
   res.json({ url });
 });
 
 router.delete('/avatar', (_req, res) => {
-  removeAvatar(avatarKey(res.locals.user));
+  removeAvatar(avatarKey(res.locals.user.username));
   res.json({ ok: true });
 });
 

@@ -89,11 +89,11 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   await call('auth/users/alice', bob, 'PUT', { role: 'admin' }, 403);
   await call('account/avatar', '', 'DELETE', undefined, 401);
   const avatar = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
-  async function uploadImage(data: Buffer) {
+  async function uploadImage(data: Buffer, session = token) {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), 'avatar.png');
     return fetch('http://127.0.0.1:' + addr.port + '/api/account/avatar', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form,
+      method: 'POST', headers: { Authorization: 'Bearer ' + session }, body: form,
     });
   }
   assert.equal((await uploadImage(Buffer.from('invalid'))).status, 400);
@@ -175,7 +175,12 @@ test('anonymous, registered, promoted and root sharing access', async t => {
     await call(path, root, 'GET', undefined, 404);
   }
   assert.deepEqual(await call('shares/mini-apps', bob), []);
+  await call('auth/users/alice', '', 'DELETE', undefined, 401);
+  await call('auth/users/bob', token, 'DELETE', undefined, 403);
+  await call('auth/users/alice', bob, 'DELETE', undefined, 403);
   await call('auth/users/alice', root, 'PUT', { role: 'root' });
+  await call('auth/users/alice', token, 'DELETE', undefined, 403);
+  await call('auth/users/root', token, 'DELETE', undefined, 403);
   assert.equal(verifyToken(token), true);
   let closed = false;
   onSessionRevoked(token, () => { closed = true; });
@@ -200,4 +205,20 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   await call('auth/password', root, 'PUT', { ...change, currentPassword: 'admin123' }, 204);
   await call('auth/login', '', 'POST', { password: 'admin123' }, 403);
   await call('auth/login', '', 'POST', { password: change.newPassword });
+
+  const second = await call('auth/login', '', 'POST', { ...credentials, password: change.newPassword });
+  const { url: deletedAvatar } = await (await uploadImage(avatar, second.token)).json();
+  let disconnected = false;
+  onSessionRevoked(second.token, () => { disconnected = true; });
+  await call('auth/users/alice', root, 'DELETE', undefined, 204);
+  assert.equal(disconnected, true);
+  assert.deepEqual(await call('auth/me', second.token), guest);
+  assert.deepEqual(await call('auth/me', login.token), guest);
+  assert.equal((await call('auth/me', bob)).role, 'admin');
+  assert.deepEqual((await call('auth/users', root)).map((u: { username: string }) => u.username), ['root', 'bob']);
+  await call(deletedAvatar.slice(5), '', 'GET', undefined, 404);
+  await call('auth/login', '', 'POST', { ...credentials, password: change.newPassword }, 403);
+  await call('auth/register', '', 'POST', credentials, 409);
+  await call('auth/users/alice', root, 'DELETE', undefined, 404);
+  await call('auth/users/bob', root, 'DELETE', undefined, 204);
 });

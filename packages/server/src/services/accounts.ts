@@ -1,9 +1,10 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deleteFile, getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
 import { getAccessToken, getPassword } from './auth-store.js';
-import { getProfile, updateName } from './user-profile-store.js';
+import { avatarKey, getProfile, removeAvatar, updateName } from './user-profile-store.js';
 
 export const roles = ['guest', 'user', 'admin', 'root'] as const;
 export type Role = typeof roles[number];
@@ -12,6 +13,9 @@ type Account = { username: string; displayName?: string | null; role: Exclude<Ro
 const root = (): Identity => ({ id: 'root', username: 'root', displayName: getProfile().name || null, role: 'root' });
 const guest: Identity = { id: null, username: null, displayName: null, role: 'guest' };
 const accountsPath = () => join(getDataDir(), 'accounts.json');
+// MiniApps use the login as a persistent ID. Never reassign a deleted ID.
+const retiredPath = () => join(getDataDir(), 'retired-account-ids.json');
+const retiredIds = () => readJsonFile<string[]>(retiredPath()) ?? [];
 const accounts = () => readJsonFile<Account[]>(accountsPath()) ?? [];
 // Only the browser holds the bearer token. Active sockets are process-local.
 const sessionPath = (token: string) => join(getDataDir(), 'sessions', createHash('sha256').update(token).digest('hex') + '.json');
@@ -31,6 +35,31 @@ export function setDisplayName(username: string, name: string) {
   if (!row) throw new Error('Account not found');
   row.displayName = name || null;
   writeJsonFile(accountsPath(), rows);
+}
+
+export function deleteAccount(actor: Identity, username: string) {
+  if (actor.role !== 'root' || username === 'root' || username === actor.username) return 403;
+  const rows = accounts();
+  const index = rows.findIndex(row => row.username === username);
+  if (index === -1) return 404;
+
+  const key = avatarKey(username);
+  const retired = retiredIds();
+  if (!retired.includes(key)) writeJsonFile(retiredPath(), [...retired, key]);
+  const dir = join(getDataDir(), 'sessions');
+  if (existsSync(dir)) {
+    for (const file of readdirSync(dir)) {
+      if (!/^[a-f0-9]{64}\.json$/.test(file)) continue;
+      const path = join(dir, file);
+      if (readJsonFile<{ username: string }>(path)?.username !== username) continue;
+      deleteFile(path);
+      disconnect(path);
+    }
+  }
+  removeAvatar(key);
+  rows.splice(index, 1);
+  writeJsonFile(accountsPath(), rows);
+  return 204;
 }
 
 export function changeRole(username: string, role: Account['role']) {
@@ -64,7 +93,7 @@ export async function register(username: string, password: string, displayName: 
   const { salt, hash } = await hashPassword(password);
   // Re-read after the asynchronous hash to serialize competing registrations.
   const rows = accounts();
-  if (rows.some(a => a.username === username)) return false;
+  if (rows.some(a => a.username === username) || retiredIds().includes(avatarKey(username))) return false;
   rows.push({ username, displayName: displayName || null, role: 'user', salt, hash });
   writeJsonFile(accountsPath(), rows);
   return true;
@@ -76,7 +105,8 @@ export async function authenticate(username: string, password: string) {
     return password !== '' && password === getPassword();
   }
   const hash = await derive(password, row?.salt ?? 'unknown', 64) as Buffer;
-  return !!row && timingSafeEqual(hash, Buffer.from(row.hash, 'hex'));
+  return !!row && timingSafeEqual(hash, Buffer.from(row.hash, 'hex')) &&
+    credentialsFor(username)?.hash === row.hash;
 }
 
 export async function changePassword(username: string, current: string, next: string) {

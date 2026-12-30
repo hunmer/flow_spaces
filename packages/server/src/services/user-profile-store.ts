@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { existsSync, readdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { readJsonFile, writeJsonFile, getDataDir, ensureDir } from '../storage/json-store.js';
@@ -5,6 +6,10 @@ import { readJsonFile, writeJsonFile, getDataDir, ensureDir } from '../storage/j
 export interface UserProfile {
   name: string;
   avatarUrl: string | null;
+}
+
+export function avatarKey(username: string) {
+  return username === 'root' ? '' : createHash('sha256').update(username).digest('hex');
 }
 
 // Keep the original root paths and URLs.
