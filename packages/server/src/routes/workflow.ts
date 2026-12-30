@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import * as ws from '../services/workflow.js';
-import { executionCaller } from '../services/accounts.js';
+import { streamWorkflows } from './workflow-stream.js';
 import { WorkflowIdConflictError } from '../storage/workflow-store.js';
 import type { WorkflowTriggerService } from '../services/workflow-trigger-service.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
@@ -462,48 +462,23 @@ router.post('/:workflowId/execute', async (req: Request<{ workflowId: string }>,
     input?: Record<string, unknown>;
     pluginConfigs?: Record<string, string | Record<string, unknown>>;
     plugin_configs?: Record<string, string | Record<string, unknown>>;
-    snapshot?: { nodes: unknown[]; edges: unknown[]; groups?: unknown[] };
+    snapshot?: import('@flow-spaces/shared').ExecutionSnapshot;
+    faultTolerance?: 'ignore' | 'stop';
     startNodeId?: string;
     env?: Record<string, unknown>;
     context?: Record<string, unknown>;
   };
 
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    'Connection': 'keep-alive',
-    'X-Accel-Buffering': 'no',
-  });
-
-  let closed = false;
-  const sse = (event: string, payload: unknown) => {
-    if (closed) return;
-    res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
-  };
-  res.on('close', () => { closed = true; });
-
-  try {
-    const result = await workflowExecutionManager.execute(
-      {
-        workflowId,
-        input: body.input || {},
-        ...((body.pluginConfigs || body.plugin_configs) ? { pluginConfigs: body.pluginConfigs || body.plugin_configs } : {}),
-        ...(body.startNodeId ? { startNodeId: body.startNodeId } : {}),
-        ...(body.env ? { env: body.env } : {}),
-        ...(body.context ? { context: body.context } : {}),
-        ...(body.snapshot ? { snapshot: body.snapshot as any } : {}),
-      },
-      `sse:${req.ip || 'unknown'}`,         // ownerClientId（与 hook 的 '__hook__' 同性质）
-      (channel, payload) => sse(channel, payload),  // eventSink：流式进度
-      undefined, { caller: executionCaller(res.locals.user) },
-    );
-    sse('workflow:completed', result);
-  } catch (err: any) {
-    sse('workflow:error', { error: err?.message || String(err) });
-  } finally {
-    sse('done', {});
-    if (!closed) { closed = true; res.end(); }
-  }
+  streamWorkflows(res, workflowExecutionManager, `sse:${req.ip || 'unknown'}`, [{
+    workflowId,
+    input: body.input || {},
+    pluginConfigs: body.pluginConfigs || body.plugin_configs,
+    startNodeId: body.startNodeId,
+    env: body.env,
+    context: body.context,
+    snapshot: body.snapshot,
+    faultTolerance: body.faultTolerance,
+  }]);
 });
 
 export default router;

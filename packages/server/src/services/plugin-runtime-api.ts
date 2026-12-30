@@ -234,7 +234,9 @@ export function wrapFetchWithDebug(next: typeof fetch): typeof fetch {
       // 克隆一份用于读取 body 摘要，避免消耗原始 body 影响插件逻辑。
       const contentType = res.headers.get('content-type') || '';
       const isTextLike = /^(text\/|application\/(json|xml|javascript|x-www-form-urlencoded))/i.test(contentType);
-      const preview = isTextLike ? await res.clone().text().then((t) => trimBodyForLog(t)).catch(() => undefined) : undefined;
+      // SSE 可能等调用方收到事件后才继续，读取完整正文会阻塞双方。
+      const preview = isTextLike && !/^text\/event-stream\b/i.test(contentType)
+        ? await res.clone().text().then((t) => trimBodyForLog(t)).catch(() => undefined) : undefined;
       httpDebug('RES', method, url, {
         status: res.status,
         bytes: res.headers.get('content-length') || undefined,

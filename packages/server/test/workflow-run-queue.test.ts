@@ -122,6 +122,24 @@ test('分镜调用排队时间超过同步等待上限仍收到原执行结果',
   assert.deepEqual(starts[1], [response.executionId, 2000]);
 });
 
+test('分镜在排队时立即收到受理事件，真实开始和完成各推送一次', async t => {
+  const { create, run, manager, tick } = fixture(t);
+  const workflowId = create({ startIntervalSeconds: 2 });
+  setWorkflowExecutionManager(manager);
+  await run(workflowId);
+  const events: string[] = [];
+  const result = executeWorkflowSyncForMiniApp({ workflowId }, { onEvent(event) {
+    events.push(event.type);
+    assert.ok(event.executionId);
+  } });
+  await tick();
+  assert.deepEqual(events, ['workflow:accepted']);
+  for (let i = 0; i < 5; i++) await tick(500);
+  assert.equal((await result).status, 'completed');
+  assert.deepEqual(events, ['workflow:accepted', 'workflow:started', 'node:start', 'node:complete',
+    'node:start', 'node:complete', 'workflow:completed']);
+});
+
 test('并发上限为 1 时错误完成释放名额，关闭限制后保持原有并行行为', async t => {
   const { create, run, manager, tick, starts } = fixture(t);
   const id = create({ maxConcurrentRuns: 1 }, { type: 'delay', nodeState: 'disabled' });

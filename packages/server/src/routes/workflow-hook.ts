@@ -1,11 +1,9 @@
 // Workflow webhook hook handler — SSE streaming of execution results
 
 import { Router } from 'express';
-import { executionCaller } from '../services/accounts.js';
+import { streamWorkflows } from './workflow-stream.js';
 import type { ExecutionManager } from '../services/execution-manager.js';
 import type { WorkflowTriggerService } from '../services/workflow-trigger-service.js';
-
-const SSE_TIMEOUT_MS = 5 * 60_000;
 
 export function createWorkflowHookRouter(
   triggerService: WorkflowTriggerService,
@@ -42,68 +40,11 @@ export function createWorkflowHookRouter(
     }
     console.log(`[workflow-hook] Dispatching hook "${hookName}" to ${targets.length} workflow(s); requested workflowId=${body.workflowId || 'ALL'}; inputKeys=${Object.keys(body.input || {}).join(',') || '(none)'}`);
 
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-
-    let completed = 0;
-    let closed = false;
-
-    const sse = (event: string, payload: unknown) => {
-      if (closed) return;
-      res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
-    };
-
-    const timeoutId = setTimeout(() => {
-      if (!closed) {
-        sse('timeout', { message: 'SSE timeout, closing' });
-        res.write('event: done\ndata: {}\n\n');
-        closed = true;
-        res.end();
-      }
-    }, SSE_TIMEOUT_MS);
-
-    res.on('close', () => {
-      closed = true;
-      clearTimeout(timeoutId);
-    });
-
-    const total = targets.length;
-    for (const binding of targets) {
-      console.log(`[workflow-hook] Executing workflow ${binding.workflowId} from hook "${hookName}" (trigger=${binding.triggerId})`);
-      executionManager.execute(
-        {
-          workflowId: binding.workflowId,
-          input: body.input || {},
-          ...((body.pluginConfigs || body.plugin_configs) ? { pluginConfigs: body.pluginConfigs || body.plugin_configs } : {}),
-        },
-        '__hook__',
-        (channel, payload) => sse(channel, payload),
-        undefined, { caller: executionCaller(res.locals.user) },
-      ).then(() => {
-        console.log(`[workflow-hook] Workflow ${binding.workflowId} completed for hook "${hookName}"`);
-        completed++;
-        if (completed === total && !closed) {
-          clearTimeout(timeoutId);
-          res.write('event: done\ndata: {}\n\n');
-          closed = true;
-          res.end();
-        }
-      }).catch((err: any) => {
-        console.error(`[workflow-hook] Workflow ${binding.workflowId} failed for hook "${hookName}": ${err.message}`);
-        sse('workflow:error', { workflowId: binding.workflowId, error: err.message });
-        completed++;
-        if (completed === total && !closed) {
-          clearTimeout(timeoutId);
-          res.write('event: done\ndata: {}\n\n');
-          closed = true;
-          res.end();
-        }
-      });
-    }
+    streamWorkflows(res, executionManager, '__hook__', targets.map(({ workflowId }) => ({
+      workflowId,
+      input: body.input || {},
+      pluginConfigs: body.pluginConfigs || body.plugin_configs,
+    })));
   });
 
   return router;

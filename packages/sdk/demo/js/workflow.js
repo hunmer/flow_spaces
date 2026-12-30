@@ -72,7 +72,9 @@ $('#btn-wf-del').addEventListener('click', (e) =>
 $('#btn-wf-execute').addEventListener('click', (e) =>
   run(e.target, $('#out-wf-ex'), async () => {
     const body = parseJSON($('#in-ex-body').value, 'execute body');
-    return sdk().workflow.execute($('#in-ex-id').value.trim(), body);
+    return sdk().workflow.execute($('#in-ex-id').value.trim(), body, event => {
+      $('#out-wf-ex').textContent = JSON.stringify(event, null, 2);
+    });
   }),
 );
 $('#btn-wf-logs').addEventListener('click', (e) =>

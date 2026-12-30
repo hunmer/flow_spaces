@@ -34,6 +34,16 @@ export interface ExecutionEventBase {
   timestamp: number
 }
 
+/** 发起端事件。只转发进度和结束节点结果，不暴露运行上下文和插件配置。 */
+export type WorkflowRunEvent = ExecutionEventBase & (
+  | { type: 'workflow:accepted' | 'workflow:started' | 'workflow:resumed'; status: 'running' }
+  | { type: 'workflow:paused'; status: 'paused' }
+  | { type: 'workflow:completed'; status: 'completed'; output?: unknown }
+  | { type: 'workflow:error'; status: 'error'; error: string }
+  | { type: 'node:start' | 'node:complete' | 'node:error'; nodeId: string; nodeLabel: string }
+  | { type: 'node:progress'; nodeId: string; message?: string; progress?: number }
+)
+
 // ---- Workflow-level Events ----
 
 export interface WorkflowStartedEvent extends ExecutionEventBase {

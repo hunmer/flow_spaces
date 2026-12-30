@@ -1,11 +1,49 @@
 import type { HttpClient } from '../client';
+import type { RequestOptions } from '../types';
+import type { WorkflowExecuteRequest, WorkflowRunEvent } from '@flow-spaces/shared';
 import type { WorkflowTemplate, WorkflowNode, WorkflowFolder, WorkflowVersion, ExecutionLog, OperationEntry, StagedNode, WorkflowEdge, ActiveWorkflowExecution } from '@flow-spaces/shared';
 
 // Re-export from shared for convenience
 export type { OperationEntry, StagedNode };
 
+type WorkflowResult = Extract<WorkflowRunEvent, { type: 'workflow:completed' | 'workflow:error' }>;
+
+async function readExecution(response: Response, onEvent?: (event: WorkflowRunEvent) => void): Promise<WorkflowResult> {
+  if (!response.ok || !response.body) throw new Error(`Workflow request failed (${response.status})`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', type = '', executionId = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop()!;
+      for (const line of lines) {
+        if (line.startsWith('event:')) type = line.slice(6).trim();
+        if (!line.startsWith('data:') || !type || type === 'done') continue;
+        const event = { type, ...JSON.parse(line.slice(5)) } as WorkflowRunEvent;
+        if (!event.executionId) throw new Error(event.type === 'workflow:error' ? event.error : 'Missing execution ID');
+        executionId = event.executionId;
+        onEvent?.(event);
+        if (event.type === 'workflow:error' || (event.type === 'workflow:completed' && event.status === 'completed')) return event;
+      }
+    }
+    throw new Error(`Workflow stream disconnected before completion (${executionId})`);
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 export function createWorkflowApi(http: HttpClient) {
   return {
+    /** 订阅本次执行。取消监听不会停止工作流，断线后用已受理的 executionId 查记录。 */
+    execute: async (id: string, body: Omit<WorkflowExecuteRequest, 'workflowId' | 'dryRun'> = {},
+      onEvent?: (event: WorkflowRunEvent) => void, options?: RequestOptions) =>
+      readExecution(await http.sse(`/api/workflows/${encodeURIComponent(id)}/execute`, body, options), onEvent),
+
     // ---- Workflow CRUD ----
     list: (folderId?: string | null): Promise<WorkflowTemplate[]> =>
       http.get(`/api/workflows${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`),

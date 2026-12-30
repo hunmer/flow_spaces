@@ -30,6 +30,7 @@ export { createChannelApi } from './modules/channel';
 export { createEditorApi } from './modules/editor';
 export { createLlmApi } from './modules/llm';
 export { createWorkflowApi } from './modules/workflow';
+export type { WorkflowRunEvent } from '@flow-spaces/shared';
 export { createWorkflowPluginApi } from './modules/workflow-plugin';
 export { createKnowledgeBaseApi } from './modules/knowledge-base';
 export { createSkillsApi, type SkillInfo, type SkillSyncItem } from './modules/skills';

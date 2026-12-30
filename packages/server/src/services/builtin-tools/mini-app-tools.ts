@@ -13,6 +13,7 @@ import * as miniAppStore from '../../storage/mini-app-store.js';
 import { executionCaller, type Identity } from '../accounts.js';
 import * as kbService from '../knowledge-base.js';
 import { getWorkflowExecutionManager } from './workflow-exec-tools.js';
+import { executeWithEvents, type WorkflowListener } from '../workflow-events.js';
 import { registerRuntime, unregisterRuntime } from '../mini-app-tasks.js';
 import { sleep } from '../../utils.js';
 
@@ -430,6 +431,7 @@ function formatWorkflowSteps(log: any, nodes: Array<{ id: string; type: string }
 }
 
 export interface MiniAppWorkflowControl {
+  onEvent?: WorkflowListener;
   action?: 'pause' | 'resume' | 'cancel';
   onPaused?: () => void;
   onProgress?: (progress: { done: number; total: number; label: string }) => void;
@@ -452,7 +454,7 @@ export async function executeWorkflowSyncForMiniApp(
   const cancelled = () => control?.action === 'cancel';
   if (cancelled()) throw new Error('Execution stopped');
   const project = origin?.project;
-  const result = await manager.execute({
+  const result = await executeWithEvents(manager, {
     workflowId,
     input: workflowObjectInput(args, 'input'),
     pluginConfigs: (Object.keys(workflowObjectInput(args, 'plugin_configs')).length
@@ -460,10 +462,10 @@ export async function executeWorkflowSyncForMiniApp(
       : workflowObjectInput(args, 'pluginConfigs')) as Record<string, string | Record<string, unknown>>,
     startNodeId: workflowStringInput(args, 'start_node_id', 'startNodeId') || undefined,
     faultTolerance: workflowStringInput(args, 'fault_tolerance', 'faultTolerance') === 'stop' ? 'stop' : 'ignore',
-  }, 'mini-app', undefined, undefined, project ? {
+  }, 'mini-app', project ? {
     miniApp: { id: project.id, name: project.name, icon: project.icon, hasAvatar: !!project.avatarUrl },
     caller: project.requireLogin ? executionCaller(origin.user) : undefined,
-  } : undefined);
+  } : undefined, control?.onEvent);
 
   const timeoutMs = Math.min(
     MAX_WORKFLOW_SYNC_TIMEOUT_MS,
