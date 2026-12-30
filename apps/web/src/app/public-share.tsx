@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslations } from 'next-intl';
 import { ReactFlow, Background, Controls, type Node, type Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { MiniAppRenderer } from '@/components/mini-apps/mini-app-renderer';
@@ -16,6 +17,7 @@ type Content = { name: string } & (
 
 export default function PublicShare({ shareKey }: { shareKey: string }) {
   const navigate = useNavigate();
+  const disabledMessage = useTranslations('mini-apps')('preview.disabled');
   const componentProps = useMemo(() => ({
     async getSharedStats({ start, end }: { start: number; end: number }) {
       const range = new URLSearchParams({ start: String(start), end: String(end) });
@@ -36,8 +38,9 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
       headers: authHeaders(), signal: controller.signal,
     }).then(async res => {
       if (res.status === 401 || res.status === 403) {
-        const { minimum, requireLogin } = await res.json();
+        const { minimum, requireLogin, disabled } = await res.json();
         if (controller.signal.aborted) return;
+        if (disabled) return setError(disabledMessage);
         if (requireLogin) {
           navigate(loginHrefWithRef(), { replace: true });
           return;
@@ -49,7 +52,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
       setContent(await res.json());
     }).catch(() => { if (!controller.signal.aborted) setError('链接不可用或已撤销'); });
     return () => controller.abort();
-  }, [shareKey, navigate]);
+  }, [shareKey, navigate, disabledMessage]);
   return (
     <main className="flex h-full flex-col bg-background-primary-default text-text-primary">
       <header className="flex items-center gap-3 border-b border-separator-border px-4 py-2">

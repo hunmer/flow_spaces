@@ -58,6 +58,7 @@
     "selected": "{count} selected"
   },
   "card": {
+    "disabled": "Disabled",
     "createDesktopShortcut": "Create desktop shortcut",
     "shortcutCreated": "Desktop shortcut created",
     "shortcutFailed": "Failed to create desktop shortcut",
@@ -95,6 +96,7 @@
     "nameExists": "This name already exists. Try another."
   },
   "edit": {
+    "enabled": "Enable mini app",
     "title": "Edit Page",
     "name": "Name",
     "description": "Description",
@@ -138,6 +140,7 @@
     "notFound": "Project not found"
   },
   "preview": {
+    "disabled": "This mini app has been disabled by an administrator.",
     "autoPreview": "Auto Preview",
     "refresh": "Refresh",
     "plugins": "Plugins",

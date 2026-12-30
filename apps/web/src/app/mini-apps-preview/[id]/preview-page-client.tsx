@@ -50,6 +50,7 @@ function readRuntimeContextFromSearchParams(searchParams: ReadonlyURLSearchParam
 
 export default function MiniAppPreviewPageClient() {
   const t = useTranslations('common');
+  const previewT = useTranslations('mini-apps.preview');
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const queryProjectId = searchParams.get('id');
@@ -83,6 +84,11 @@ export default function MiniAppPreviewPageClient() {
     const request = (async () => {
       try {
         const p = await sdk.miniApp.get(projectId);
+        if (version !== loadVersionRef.current) return;
+        if (p.enabled === false) {
+          setProject(p);
+          return;
+        }
 
         const useDist = p.storeDist || (p.storeDevelopment ? developmentFastLoading : fastLoading);
         const dist = useDist && p.type === 'react' ? await loadMiniAppDist(sdk.miniApp, projectId) : null;
@@ -154,11 +160,12 @@ export default function MiniAppPreviewPageClient() {
   // 切换项目时重置依赖守卫，重新核查
   useEffect(() => { setDepsReady(false); }, [projectId]);
 
-  // 打开预览即记录一次「最后启动时间」（后端集中存于 mini-apps/launch-times.json）
+  // 被禁用的应用不计入启动记录。
+  const launchId = project?.enabled !== false ? project?.id : undefined;
   useEffect(() => {
-    if (!projectId) return;
-    sdk.miniApp.markLaunched(projectId).catch(() => {});
-  }, [projectId]);
+    if (!launchId) return;
+    sdk.miniApp.markLaunched(launchId).catch(() => {});
+  }, [launchId]);
 
   // Electron 标题栏展示 mini-app 自己的图标与名称（electron-titlebar.tsx 监听）
   useEffect(() => {
@@ -217,11 +224,15 @@ export default function MiniAppPreviewPageClient() {
   }, [runtimeContext]);
 
   const hasDeclaredDeps = Boolean(project?.enabledPlugins?.length || project?.enabledWorkflows?.length);
-  usePreviewReady(!loading && (depsReady || !hasDeclaredDeps));
+  usePreviewReady(!loading && (project?.enabled === false || depsReady || !hasDeclaredDeps));
   if (loading) return <PreviewLoading />;
 
-  if (!project) {
-    return <div className="flex items-center justify-center h-[calc(var(--app-content-height)-var(--electron-titlebar-height,0px))] text-muted-foreground">Project not found</div>;
+  if (!project || project.enabled === false) {
+    return (
+      <div role="status" className="flex items-center justify-center h-[calc(var(--app-content-height)-var(--electron-titlebar-height,0px))] text-muted-foreground">
+        {project ? previewT('disabled') : 'Project not found'}
+      </div>
+    );
   }
 
   return (

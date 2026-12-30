@@ -58,6 +58,7 @@
     "selected": "已选择 {count} 项"
   },
   "card": {
+    "disabled": "已禁用",
     "createDesktopShortcut": "创建桌面快捷方式",
     "shortcutCreated": "桌面快捷方式已创建",
     "shortcutFailed": "创建桌面快捷方式失败",
@@ -95,6 +96,7 @@
     "nameExists": "该名称已存在，请换一个"
   },
   "edit": {
+    "enabled": "启用小应用",
     "title": "编辑页面",
     "name": "名称",
     "description": "描述",
@@ -138,6 +140,7 @@
     "notFound": "项目不存在"
   },
   "preview": {
+    "disabled": "该小应用已经被管理员禁用",
     "autoPreview": "自动预览",
     "refresh": "刷新",
     "plugins": "插件",

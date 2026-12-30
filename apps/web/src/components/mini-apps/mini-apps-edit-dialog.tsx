@@ -35,6 +35,7 @@ interface MiniAppEditDialogProps {
 export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, open, onOpenChange, onUpdated }: MiniAppEditDialogProps) {
   const t = useTranslations('mini-apps');
   const [requireLogin, setRequireLogin] = useState(false);
+  const [enabled, setEnabled] = useState(true);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
@@ -54,6 +55,7 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
     if (project) {
       setName(project.name);
       setRequireLogin(!!project.requireLogin);
+      setEnabled(project.enabled !== false);
       setDescription(project.description ?? '');
       setIcon(project.icon ?? '');
       setAvatarUrl(project.avatarUrl ? `${sdk.miniApp.getAvatarUrl(project.id)}?t=${Date.now()}` : '');
@@ -102,6 +104,7 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
         description: description.trim() || undefined,
         icon: icon || undefined,
         devices,
+        enabled,
         requireLogin,
         ...(avatarCleared ? { avatarUrl: '' } : {}),
       });
@@ -231,6 +234,9 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
               })}
             </ToggleGroup>
           </div>
+          <Switch size="sm" isSelected={enabled} onChange={setEnabled} isDisabled={saving}>
+            {t('edit.enabled')}
+          </Switch>
           <Switch size="sm" isSelected={requireLogin} onChange={setRequireLogin} isDisabled={saving}>
             {t('edit.requireLogin')}
           </Switch>

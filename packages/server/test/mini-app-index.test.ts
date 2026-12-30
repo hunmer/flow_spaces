@@ -23,10 +23,14 @@ test('store index survives runtime rebuilds and edits with image metadata intact
     assert.equal(project.backgroundUrl, 'cover.jpg');
     assert.equal(readFileSync(join(root, 'index.json'), 'utf8'), published);
     assert.equal(JSON.parse(readFileSync(join(root, 'runtime-index.json'), 'utf8'))[0].backgroundUrl, 'cover.jpg');
-    store.updateProject('demo', { description: 'edited' });
+    assert.equal(project.enabled, undefined);
+    store.updateProject('demo', { description: 'edited', enabled: false });
     assert.equal(store.getProject('demo')?.description, 'edited');
     store.rebuildIndex();
     assert.equal(store.getProject('demo')?.avatarUrl, 'icon.png');
+    assert.equal(store.getProject('demo')?.enabled, false);
+    store.updateProject('demo', { enabled: true });
+    assert.equal(store.rebuildIndex()[0].enabled, true);
     store.deleteProject('demo');
     assert.deepEqual(store.listProjects(), []);
     assert.equal(readFileSync(join(root, 'index.json'), 'utf8'), published);

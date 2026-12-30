@@ -52,7 +52,9 @@ function issueTicket(id: string, token: string, link?: string) {
   return ticket;
 }
 router.post('/preview/:id', (req, res) => {
-  if (!apps.getProject(req.params.id)) return void res.sendStatus(404);
+  const project = apps.getProject(req.params.id);
+  if (!project) return void res.sendStatus(404);
+  if (project.enabled === false) return void res.sendStatus(403);
   res.json({ ticket: issueTicket(req.params.id, res.locals.token) });
 });
 function source(id: string, file: string) {
@@ -67,6 +69,7 @@ router.get('/assets/:ticket/*file', (req, res) => {
   const role = currentUser(ticket.token).role;
   const project = apps.getProject(ticket.id);
   if (!project) return void res.sendStatus(404);
+  if (project.enabled === false) return void res.sendStatus(403);
   if (ticket.link) {
     const share = shares().find(s => s.key === ticket.link && s.createdAt === project.createdAt);
     if (!share || !allowed(role, share.role) || (project.requireLogin && role === 'guest')) return void res.sendStatus(403);
@@ -96,6 +99,7 @@ router.get(['/:key', '/:key/stats'], async (req, res) => {
   }
   const app = apps.getProject(id);
   if (!app || app.createdAt !== createdAt) return void res.sendStatus(404);
+  if (app.enabled === false) return void res.status(403).json({ disabled: true });
   if (app.requireLogin && role === 'guest') {
     return void res.status(401).json({ minimum: share.role === 'guest' ? 'user' : share.role, requireLogin: true });
   }

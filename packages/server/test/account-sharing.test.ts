@@ -115,6 +115,12 @@ test('anonymous, registered, promoted and root sharing access', async t => {
         }
       }
       if (asset && level === 0) {
+        updateProject('app', { enabled: false });
+        assert.deepEqual(await call(path, '', 'GET', undefined, 403), { disabled: true });
+        await call(asset, '', 'GET', undefined, 403);
+        await call('shares/preview/app', root, 'POST', {}, 403);
+        updateProject('app', { enabled: true });
+        await call(path);
         updateProject('app', { requireLogin: true });
         assert.equal((await call(path, '', 'GET', undefined, 401)).requireLogin, true);
         await call(asset, '', 'GET', undefined, 403);

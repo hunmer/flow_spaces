@@ -85,6 +85,7 @@ router.get('/:id/tools', (req: Request<{ id: string }>, res: Response) => {
 });
 
 router.put('/:id', (req: Request<{ id: string }>, res: Response) => {
+  if (req.body?.enabled !== undefined && typeof req.body.enabled !== 'boolean') return void res.sendStatus(400);
   if (req.body?.requireLogin !== undefined && typeof req.body.requireLogin !== 'boolean') return void res.sendStatus(400);
   try { res.json(svc.updateProject(req.params.id, req.body)); }
   catch (error: any) {

@@ -174,6 +174,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
             {/* Name + type chip */}
             <div className="flex items-center gap-2 min-w-0">
               <p className={cn("text-sm font-medium truncate", hasBackground && "text-white")}>{project.name}</p>
+              {project.enabled === false && <Chip color="rose" className="shrink-0">{t('card.disabled')}</Chip>}
             </div>
 
             {/* Tags + Plugin icons — always render row for consistent height */}

@@ -201,7 +201,7 @@ export default App;
 
 export function updateProject(
   projectId: string,
-  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
+  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
 ): MiniAppProject {
   return store.updateProject(projectId, updates);
 }

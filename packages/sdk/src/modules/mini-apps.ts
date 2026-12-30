@@ -17,6 +17,7 @@ export interface MiniAppProject {
   pluginConfigSchemes?: Record<string, string>;
   agentPermissions?: string[];
   agentConfigId?: string;
+  enabled?: boolean;
   requireLogin?: boolean;
   enableAgents?: boolean;
   /** Agent Chat 的展示位置；缺省为宿主外层 dock。 */
@@ -103,7 +104,7 @@ export function createMiniAppApi(http: HttpClient) {
     create: (data: { name: string; type: 'react' | 'html'; description?: string; tags?: string[]; requireLogin?: boolean }): Promise<MiniAppProject> =>
       http.post('/api/mini-apps', data),
 
-    update: (id: string, data: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'agentChatPlacement' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): Promise<MiniAppProject> =>
+    update: (id: string, data: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): Promise<MiniAppProject> =>
       http.put(`/api/mini-apps/${encodeURIComponent(id)}`, data),
 
     delete_: (id: string): Promise<void> =>
