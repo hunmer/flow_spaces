@@ -6,8 +6,6 @@ import '@xyflow/react/dist/style.css';
 import { MiniAppPreviewHeader } from '@/components/mini-apps/mini-app-preview/header';
 import { useMiniAppTheme } from '@/stores/mini-app-theme';
 import { MiniAppRenderer } from '@/components/mini-apps/mini-app-renderer';
-import { RiSparklingLine } from '@remixicon/react';
-import { Button } from '@/components/ui/button';
 import { createSharedAgent } from '@/lib/shared-mini-app-agent';
 import { ButtonLink } from '@/components/base/buttons/button';
 import { authHeaders, fetchWithAuth } from '@/lib/auth';
@@ -16,6 +14,8 @@ import { resolveServerAssetUrl } from '@/lib/server';
 import { createSharedApi } from '@/lib/shared-mini-app';
 import { sdk } from '@/lib/sdk';
 
+const AgentControls = lazy(() => import('@/components/mini-apps/mini-app-preview/agent-chat-ui')
+  .then(module => ({ default: module.MiniAppAgentControls })));
 const AgentDock = lazy(() => import('@/components/mini-apps/mini-app-preview/agent-chat-ui')
   .then(module => ({ default: module.MiniAppAgentDock })));
 
@@ -92,11 +92,12 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
           </ButtonLink>
         }
       >
-        {assistant && <Button variant="ghost" size="icon" className="size-7"
-          aria-label={t('agent.open')} title={t('agent.open')} aria-expanded={assistantOpen}
-          onClick={() => setAssistantOpen(open => !open)}>
-          <RiSparklingLine className="size-4" />
-        </Button>}
+        {assistant && (
+          <Suspense fallback={null}>
+            <AgentControls projectId={'share:' + shareKey} shared={assistant}
+              dockOpen={assistantOpen} onToggleDock={() => setAssistantOpen(open => !open)} />
+          </Suspense>
+        )}
         <ButtonLink variant="secondary" size="small" href={loginHrefWithRef()}>{username ? '切换账号' : '登录 / 注册'}</ButtonLink>
       </MiniAppPreviewHeader>
       {error && <p role="alert" className="p-6 text-center text-body-regular">{error}</p>}

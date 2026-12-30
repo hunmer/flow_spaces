@@ -17,7 +17,7 @@ import { useMiniAppFastLoading, useMiniAppLoadingStore } from '@/stores/mini-app
 import { useMiniAppTheme } from '@/stores/mini-app-theme';
 import { MiniAppPreviewHeader } from './header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Info, AlertTriangle, MessageSquareText, Monitor, Workflow as WorkflowIcon, Zap } from 'lucide-react';
+import { Loader2, Info, AlertTriangle, Monitor, Workflow as WorkflowIcon, Zap } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { MiniAppRenderer, type MiniAppTaskEvent } from '../mini-app-renderer';
 import { PluginAvatar, PluginIcon } from '@/components/workflow/workflow-plugin-icon';
@@ -30,7 +30,7 @@ import { currentWorkflowIds } from '@/lib/mini-app-workflows';
 import { listMiniAppWorkflowConfigs } from '@/lib/mini-app-workflow-config';
 import { DEVICE_FRAMES, expandDevices, DeviceFrame } from './device-frame';
 import { MiniAppInfoDialog } from './info-dialog';
-import { MiniAppAgentPopover, MiniAppAgentDock } from './agent-chat-ui';
+import { MiniAppAgentControls, MiniAppAgentDock } from './agent-chat-ui';
 import {
   activateMiniAppHostSlot,
   subscribeMiniAppHostSlot,
@@ -439,19 +439,8 @@ export function MiniAppPreview({ type, sourceCode, error, onError, projectId, pr
             )}
           </>}
         >
-          {enableAgents && projectId && !chatDockOpen && <MiniAppAgentPopover projectId={projectId} />}
           {enableAgents && projectId && (
-            <Button
-              variant={chatDockOpen ? 'secondary' : 'ghost'}
-              size="icon"
-              className="h-7 w-7"
-              onClick={toggleAgentChat}
-              title={chatDockOpen ? t('agent.dockClose') : t('agent.dockOpen')}
-              aria-label={chatDockOpen ? t('agent.dockClose') : t('agent.dockOpen')}
-              aria-pressed={chatDockOpen}
-            >
-              <MessageSquareText className="h-4 w-4" />
-            </Button>
+            <MiniAppAgentControls projectId={projectId} dockOpen={chatDockOpen} onToggleDock={toggleAgentChat} />
           )}
           {projectId && (
             <Button

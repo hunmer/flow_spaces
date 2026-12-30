@@ -430,10 +430,29 @@ export function MiniAppAgentMenu({ chat }: { chat: MiniAppAgentChat }) {
   );
 }
 
-/** AI 助手 Popover 形态（按钮触发，浮层 ChatPanel）。 */
-export function MiniAppAgentPopover({ projectId }: { projectId: string }) {
+export function MiniAppAgentControls({ projectId, shared, dockOpen, onToggleDock }: {
+  projectId: string;
+  shared?: SharedAgent;
+  dockOpen: boolean;
+  onToggleDock: () => void;
+}) {
   const t = useTranslations('mini-apps');
-  const chat = useMiniAppAgentChat(projectId);
+  const label = dockOpen ? t('agent.dockClose') : t('agent.dockOpen');
+  return (
+    <>
+      {!dockOpen && <MiniAppAgentPopover projectId={projectId} shared={shared} />}
+      <Button variant={dockOpen ? 'secondary' : 'ghost'} size="icon" className="size-7"
+        onClick={onToggleDock} title={label} aria-label={label} aria-pressed={dockOpen}>
+        <MessageSquareText className="size-4" />
+      </Button>
+    </>
+  );
+}
+
+/** AI 助手 Popover 形态（按钮触发，浮层 ChatPanel）。 */
+export function MiniAppAgentPopover({ projectId, shared }: { projectId: string; shared?: SharedAgent }) {
+  const t = useTranslations('mini-apps');
+  const chat = useMiniAppAgentChat(projectId, shared);
   const [open, setOpen] = useState(false);
 
   // 打开时拉取一次历史（用 ref 持有函数，避免其引用变化触发重跑覆盖流式输出）
@@ -447,10 +466,11 @@ export function MiniAppAgentPopover({ projectId }: { projectId: string }) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('agent.open')} />}>
+      <PopoverTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7" title={t('agent.open')} aria-label={t('agent.open')} />}>
         <Sparkles className="h-4 w-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-0 border-0 bg-transparent shadow-none">
+        {chat.assistantError && <p role="alert" className="bg-background-primary-default p-4 text-body-regular text-text-error-primary">{chat.assistantError}</p>}
         <ChatPanel
           onClose={() => setOpen(false)}
           agent={{
@@ -468,7 +488,7 @@ export function MiniAppAgentPopover({ projectId }: { projectId: string }) {
           onSend={handleSend}
           onStop={handleStop}
           onAnswerAskUserQuestion={handleAnswerAskUserQuestion}
-          onRerunTool={handleRerunTool}
+          onRerunTool={chat.shared ? undefined : handleRerunTool}
           onDeleteMessage={handleDeleteMessage}
           onRegenerateMessage={handleRegenerateMessage}
           onBranchMessage={handleBranchMessage}
