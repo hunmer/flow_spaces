@@ -110,6 +110,9 @@ export function createMiniAppApi(http: HttpClient) {
     delete_: (id: string): Promise<void> =>
       http.delete(`/api/mini-apps/${encodeURIComponent(id)}`),
 
+    getReadme: (id: string): Promise<{ content: string | null }> =>
+      http.get(`/api/mini-apps/${encodeURIComponent(id)}/readme`),
+
     getFileTree: (id: string): Promise<string[]> =>
       http.get(`/api/mini-apps/${encodeURIComponent(id)}/files`),
 

@@ -12,6 +12,7 @@ test('dist reads support legacy projects, rebuilds and linked local apps without
   try {
     const project = store.createProject({ name: 'dist-app', type: 'react', mainFile: 'index.jsx' });
     assert.equal(store.readDistBundle(project.id), null);
+    assert.equal(store.readReadme(project.id), null);
     const dist = join(store.getProjectDir(project.id), 'dist');
     mkdirSync(dist);
     writeFileSync(join(dist, 'index.cjs'), 'exports.default = () => null;');
@@ -35,6 +36,10 @@ test('dist reads support legacy projects, rebuilds and linked local apps without
     writeFileSync(join(local, 'dist/index.cjs'), 'local bundle');
     const linked = store.addLocalProject(local);
     assert.equal(store.readDistBundle(linked.id)?.code, 'local bundle');
+    writeFileSync(join(local, 'README.md'), '# 本地应用');
+    assert.equal(store.readReadme(linked.id), '# 本地应用');
+    symlinkSync(join(local, 'README.md'), join(store.getProjectDir(project.id), 'README.md'), 'file');
+    assert.throws(() => store.readReadme(project.id), /escapes/);
   } finally {
     if (previous === undefined) delete process.env.FLOW_SPACES_MINI_APPS_DIR;
     else process.env.FLOW_SPACES_MINI_APPS_DIR = previous;

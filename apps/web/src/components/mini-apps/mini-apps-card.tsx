@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { RiComputerLine } from '@remixicon/react';
+import { RiComputerLine, RiEyeLine } from '@remixicon/react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type { MiniAppProject } from '@flow-spaces/sdk';
@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { ShareDialog } from '@/components/common/share-dialog';
 import { MiniAppEditDialog } from './mini-apps-edit-dialog';
+import { MiniAppStoreDetailDialog } from './mini-apps-store-detail';
 import { AgentIcon } from '@/components/common/agent-icon';
 import { FeatureCard } from '@/components/ui/feature-card';
 import { sdk } from '@/lib/sdk';
@@ -66,6 +67,7 @@ export function MiniAppCard(props: MiniAppCardProps) {
     }
   };
   const [shareOpen, setShareOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -150,6 +152,9 @@ export function MiniAppCard(props: MiniAppCardProps) {
               <MoreVertical className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setDetailOpen(true); }}>
+                <RiEyeLine className="size-3.5 me-2" /> {t('store.viewDetail')}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditOpen(true); }}>
                 <Pencil className="h-3.5 w-3.5 mr-2" /> {t('card.edit')}
               </DropdownMenuItem>
@@ -244,6 +249,13 @@ export function MiniAppCard(props: MiniAppCardProps) {
       </FeatureCard>
 
       {workspace && <>
+        {detailOpen && (
+          <MiniAppStoreDetailDialog
+            item={workspace.project}
+            local={{ avatarUrl, backgroundUrl, createdAt: workspace.project.createdAt }}
+            onClose={() => setDetailOpen(false)}
+          />
+        )}
         <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={workspace.project.requireLogin} />
         <MiniAppEditDialog
           project={workspace.project}

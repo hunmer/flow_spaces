@@ -8,6 +8,7 @@ import { Button as DevelopmentButton } from '@/components/base/buttons/button';
 import { RiCodeLine } from '@remixicon/react';
 import { Check, Download, RefreshCw } from 'lucide-react';
 import { resolveStoreUrl } from '@/lib/agent-store';
+import { sdk } from '@/lib/sdk';
 import { AgentIcon } from '@/components/common/agent-icon';
 import { Markdown } from '@/components/ui/markdown';
 import {
@@ -35,11 +36,9 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
-interface MiniAppStoreDetailDialogProps {
-  /** 当前查看的商店条目；null 时不渲染 */
+type MiniAppStoreDetailDialogProps = {
+  /** 商店条目或本地项目 */
   item: MiniAppIndexItem | null;
-  /** 三态安装状态（与商店卡片一致） */
-  status: MiniAppInstallStatus;
   canInstallRelease?: boolean;
   /** 当前条目正在安装 */
   importing?: boolean;
@@ -48,13 +47,21 @@ interface MiniAppStoreDetailDialogProps {
   installingDevelopment?: boolean;
   /** 某项正在安装时禁用按钮 */
   disabled?: boolean;
-  onInstall: (item: MiniAppIndexItem, installDevelopment?: boolean) => void;
   onClose: () => void;
-}
+} & ({
+  local: { avatarUrl?: string; backgroundUrl?: string; createdAt: string };
+  status?: never;
+  onInstall?: never;
+} | {
+  local?: never;
+  status: MiniAppInstallStatus;
+  onInstall: (item: MiniAppIndexItem, installDevelopment?: boolean) => void;
+});
 
 /** 商店条目详情对话框：左 1/4 应用信息 + 安装按钮，右 3/4 README 介绍 */
 export function MiniAppStoreDetailDialog({
   item,
+  local,
   status,
   canInstallRelease,
   importing,
@@ -73,13 +80,14 @@ export function MiniAppStoreDetailDialog({
     })
     : t('store.installPreparing');
   const [intro, setIntro] = useState<{ loading: boolean; content: string; error: boolean }>({
-    loading: false,
+    loading: !!local,
     content: '',
     error: false,
   });
 
   const itemId = item?.id;
-  const itemHasIntro = item?.hasIntro ?? false;
+  const isLocal = !!local;
+  const itemHasIntro = isLocal || !!item?.hasIntro;
   const itemIntroUrl = item?.introUrl;
 
   useEffect(() => {
@@ -89,23 +97,27 @@ export function MiniAppStoreDetailDialog({
     }
     const controller = new AbortController();
     setIntro({ loading: true, content: '', error: false });
-    // 介绍内容直接读 app 目录的 README.md（源目录即商店内容，无 intro 产物目录）
-    fetch(itemIntroUrl ?? resolveStoreUrl(`mini-app/${itemId}/README.md`), { signal: controller.signal })
-      .then((res) => {
+    const readme = isLocal
+      ? sdk.miniApp.getReadme(itemId).then(({ content }) => content)
+      : fetch(itemIntroUrl ?? resolveStoreUrl(`mini-app/${itemId}/README.md`), { signal: controller.signal }).then((res) => {
         if (!res.ok) throw new Error(`status ${res.status}`);
         return res.text();
-      })
+      });
+    readme
       .then((text) => {
-        setIntro({ loading: false, content: text, error: false });
+        if (controller.signal.aborted) return;
+        setIntro({ loading: false, content: text ?? '', error: false });
       })
       .catch((err) => {
         if (controller.signal.aborted || err?.name === 'AbortError') return;
         setIntro({ loading: false, content: '', error: true });
       });
     return () => controller.abort();
-  }, [itemId, itemHasIntro, itemIntroUrl]);
+  }, [itemId, itemHasIntro, itemIntroUrl, isLocal]);
 
   if (!item) return null;
+  const storeAsset = (url?: string) => url && !/^https?:\/\//.test(url) ? resolveStoreUrl(url) : url;
+  const coverUrl = local ? local.backgroundUrl : storeAsset(item.coverUrl);
 
   return (
     <Dialog
@@ -123,7 +135,7 @@ export function MiniAppStoreDetailDialog({
           <aside className="sm:w-1/4 shrink-0 border-b sm:border-b-0 sm:border-e p-4 flex flex-col items-center text-center gap-3 overflow-y-auto">
             <AgentIcon
               name={item.name}
-              avatarUrl={item.iconUrl ? (/^https?:\/\//.test(item.iconUrl) ? item.iconUrl : resolveStoreUrl(item.iconUrl)) : undefined}
+              avatarUrl={local ? local.avatarUrl : storeAsset(item.iconUrl)}
               icon={item.icon}
               className="size-16 rounded"
             />
@@ -138,61 +150,66 @@ export function MiniAppStoreDetailDialog({
               label={t('detail.tags')}
               value={Array.isArray(item.tags) && item.tags.length ? item.tags.join(', ') : '-'}
             />
-            <Meta label={t('detail.updatedAt')} value={formatLocalDate(item.updatedAt) || '-'} />
-            <Button
-              variant={
-                status === 'installed' ? 'secondary' : status === 'updatable' ? 'default' : 'outline'
-              }
-              size="sm"
-              className="w-full h-8 mt-1"
-              disabled={disabled || importing || (status === 'installed' && !canInstallRelease)}
-              aria-busy={importing && !installingDevelopment}
-              onClick={() => onInstall(item, false)}
-            >
-              {importing && !installingDevelopment ? (
-                <>
-                  <span className="me-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  {progressLabel}
-                </>
-              ) : status === 'installed' && !canInstallRelease ? (
-                <>
-                  <Check className="size-3.5 mr-1" />
-                  {t('store.installed')}
-                </>
-              ) : status === 'updatable' ? (
-                <>
-                  <RefreshCw className="size-3.5 mr-1" />
-                  {t('store.update')}
-                </>
-              ) : (
-                <>
-                  <Download className="size-3.5 mr-1" />
-                  {t('store.import')}
-                </>
-              )}
-            </Button>
-            <DevelopmentButton
-              variant="secondary"
-              size="small"
-              className="w-full"
-              leadingIcon={RiCodeLine}
-              disabled={disabled || importing}
-              aria-busy={importing && installingDevelopment}
-              onClick={() => onInstall(item, true)}
-            >
-              {importing && installingDevelopment ? progressLabel : t('store.installDevelopment')}
-            </DevelopmentButton>
+            <Meta
+              label={t(local ? 'filters.createdAt' : 'detail.updatedAt')}
+              value={formatLocalDate(local ? local.createdAt : item.updatedAt) || '-'}
+            />
+            {onInstall && <>
+              <Button
+                variant={
+                  status === 'installed' ? 'secondary' : status === 'updatable' ? 'default' : 'outline'
+                }
+                size="sm"
+                className="w-full h-8 mt-1"
+                disabled={disabled || importing || (status === 'installed' && !canInstallRelease)}
+                aria-busy={importing && !installingDevelopment}
+                onClick={() => onInstall(item, false)}
+              >
+                {importing && !installingDevelopment ? (
+                  <>
+                    <span className="me-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    {progressLabel}
+                  </>
+                ) : status === 'installed' && !canInstallRelease ? (
+                  <>
+                    <Check className="size-3.5 mr-1" />
+                    {t('store.installed')}
+                  </>
+                ) : status === 'updatable' ? (
+                  <>
+                    <RefreshCw className="size-3.5 mr-1" />
+                    {t('store.update')}
+                  </>
+                ) : (
+                  <>
+                    <Download className="size-3.5 mr-1" />
+                    {t('store.import')}
+                  </>
+                )}
+              </Button>
+              <DevelopmentButton
+                variant="secondary"
+                size="small"
+                className="w-full"
+                leadingIcon={RiCodeLine}
+                disabled={disabled || importing}
+                aria-busy={importing && installingDevelopment}
+                onClick={() => onInstall(item, true)}
+              >
+                {importing && installingDevelopment ? progressLabel : t('store.installDevelopment')}
+              </DevelopmentButton>
+            </>}
           </aside>
           {/* 右栏（3/4）：README 介绍 */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6">
-            {item.coverUrl && (
+            {coverUrl && (
               <img
-                src={/^https?:\/\//.test(item.coverUrl) ? item.coverUrl : resolveStoreUrl(item.coverUrl)}
+                src={coverUrl}
                 alt={item.name}
                 className="mb-4 aspect-[4/3] w-full rounded-xl border object-cover"
               />
             )}
-            {item.hasIntro ? (
+            {itemHasIntro && (intro.loading || intro.error || intro.content.trim()) ? (
               intro.loading ? (
                 <div className="flex items-center justify-center py-12 text-muted-foreground text-sm">
                   <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent" />

@@ -93,20 +93,28 @@ export function resolveSrcPath(projectId: string, filePath: string): string {
   return safeSrcPath(projectId, filePath);
 }
 
-/** 固定组件产物约定：项目根目录 dist/index.cjs 与可选 dist/index.css。 */
-export function readDistBundle(projectId: string): { code: string; css?: string } | null {
+function projectAssetReader(projectId: string) {
   if (!getProject(projectId)) throw new Error(`Project not found: ${projectId}`);
   const root = realpathSync(projectDir(projectId));
-  const readAsset = (name: string): string | undefined => {
-    const path = join(root, 'dist', name);
+  return (name: string): string | undefined => {
+    const path = join(root, name);
     if (!existsSync(path)) return undefined;
     const target = realpathSync(path);
-    if (!target.startsWith(root + sep)) throw new Error('Dist path escapes project directory');
+    if (!target.startsWith(root + sep)) throw new Error('Asset path escapes project directory');
     return readFileSync(target, 'utf-8');
   };
-  const code = readAsset('index.cjs');
+}
+
+export function readReadme(projectId: string): string | null {
+  return projectAssetReader(projectId)('README.md') ?? null;
+}
+
+/** 固定组件产物约定：项目根目录 dist/index.cjs 与可选 dist/index.css。 */
+export function readDistBundle(projectId: string): { code: string; css?: string } | null {
+  const readAsset = projectAssetReader(projectId);
+  const code = readAsset('dist/index.cjs');
   if (!code?.trim()) return null;
-  return { code, css: readAsset('index.css') };
+  return { code, css: readAsset('dist/index.css') };
 }
 
 function safeProjectSubdirPath(projectId: string, dirName: 'configs' | 'data', filePath: string): string {
