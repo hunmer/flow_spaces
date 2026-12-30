@@ -17,7 +17,7 @@ import { isMiniAppPreviewPath, loginHrefWithRef } from "@/lib/routes";
 import { PreviewLoading } from "@/components/mini-apps/preview-loading";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { NotFoundPage, MiniAppPreviewEmptyState } from "@/app/placeholders";
 import { SidebarRail } from "@/components/sidebar-rail/SidebarRail";
 import { MarketingHome } from "@/components/home/marketing-home";
@@ -43,16 +43,21 @@ function RouteFallback() {
 }
 
 function WorkspaceGuard() {
-  const [role, setRole] = useState<string>();
+  const [user, setUser] = useState<Awaited<ReturnType<typeof sdk.auth.me>> | null>();
+  const miniApps = useMatch('/mini-apps');
+  const [params] = useSearchParams();
   useEffect(() => {
     let active = true;
-    sdk.auth.me().then(user => { if (active) setRole(user.role); })
-      .catch(() => { if (active) setRole('guest'); });
+    sdk.auth.me().then(user => { if (active) setUser(user); })
+      .catch(() => { if (active) setUser(null); });
     return () => { active = false; };
   }, []);
-  if (!role) return <RouteFallback />;
-  if (role === 'root') return <Outlet />;
-  return <Navigate to={role === 'guest' ? loginHrefWithRef() : '/account'} replace />;
+  if (user === undefined) return <RouteFallback />;
+  if (!user || user.role === 'guest') return <Navigate to={loginHrefWithRef()} replace />;
+  if (miniApps && (user.role !== 'root' || params.get('view') === 'account')) {
+    return <AccountPage initialUser={user}><MiniAppPage readOnly /></AccountPage>;
+  }
+  return user.role === 'root' ? <Outlet /> : <Navigate to="/account" replace />;
 }
 
 const LoginPage = lazy(() => import("@/app/login/page"));

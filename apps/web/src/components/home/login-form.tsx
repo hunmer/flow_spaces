@@ -54,7 +54,9 @@ export function LoginForm({
       setToken(data.token)
       useAccountStore.setState({ loaded: false, name: data.user.displayName || data.user.username || '', avatarUrl: null })
       const target = loginRedirectUrl(searchParams.toString())
-      nativeNavigate(router, data.user.role === "root" || target.startsWith("/share/") ? target : "/account", true)
+      const canReturn = data.user.role === "root" || target.startsWith("/share/") ||
+        /^\/mini-apps\/?(?:[?#]|$)/.test(target)
+      nativeNavigate(router, canReturn ? target : "/account", true)
     } catch (err) {
       let message = t("networkError")
       if (err instanceof ApiError) {

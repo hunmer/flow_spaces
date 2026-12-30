@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { fetchWithAuth } from '@/lib/auth';
+import { FeatureCard } from '@/components/ui/feature-card';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ApiError, type MiniAppProject, type MiniAppInstallProgress } from '@flow-spaces/sdk';
@@ -10,7 +13,7 @@ import { pluginApi } from '@/lib/workflow-plugin-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Button as UpdateButton } from '@/components/base/buttons/button';
-import { RiFolderAddLine, RiRefreshLine } from '@remixicon/react';
+import { RiApps2Line, RiFolderAddLine, RiRefreshLine } from '@remixicon/react';
 import { checkMiniAppUpdates, loadMiniAppUpdate, loadMiniAppFiles, type MiniAppUpdate } from '@/lib/mini-app-updates';
 import { Plus, Upload, FileQuestion, Globe, CheckSquare, Search } from 'lucide-react';
 import { MiniAppCard } from './mini-apps-card';
@@ -44,8 +47,44 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export function MiniAppPage() {
-  return <MiniAppListPage />;
+const appGrid = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start';
+
+export function MiniAppPage({ readOnly = false }: { readOnly?: boolean }) {
+  return readOnly ? <SharedMiniApps /> : <MiniAppListPage />;
+}
+
+// Keep workspace requests and management actions out of the account view.
+function SharedMiniApps() {
+  const [apps, setApps] = useState<{ name: string; href: string }[]>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchWithAuth('/api/shares/mini-apps', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(setApps)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, []);
+
+  if (failed) return <p role="alert" className="text-text-error-primary">应用加载失败，请刷新权限后重试。</p>;
+  if (!apps) return <p role="status">加载中…</p>;
+  if (!apps.length) return <p className="text-body-regular text-text-secondary">暂无可查看的应用</p>;
+  return (
+    <div className={appGrid}>
+      {apps.map(app => (
+        <Link key={app.href} to={app.href} className="min-w-0 rounded-3xl focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+          <FeatureCard color="blue" className="aspect-[16/9] rounded-3xl border-border-button-default"
+            contentClassName="justify-end px-4 pb-3 text-center"
+            centerIcon={<RiApps2Line aria-hidden className="mb-5 size-8 text-accent-600" />}>
+            <bdi className="block truncate text-body-medium">{app.name}</bdi>
+          </FeatureCard>
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 function MiniAppListPage() {
@@ -553,7 +592,7 @@ function MiniAppListPage() {
                 {t('scan.loading')}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+              <div className={appGrid}>
                 {scanCandidates.map((candidate) => (
                   <MiniAppCard
                     key={candidate.id}
@@ -568,7 +607,7 @@ function MiniAppListPage() {
               </div>
             )
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+            <div className={appGrid}>
               {filters.filtered.map((project) => (
                 <MiniAppCard
                   key={project.id}
@@ -594,7 +633,7 @@ function MiniAppListPage() {
             <p className="text-sm">{t('store.empty')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+          <div className={appGrid}>
             {storeTemplates.map((item) => (
               <MiniAppStoreCard
                 key={item.id}
@@ -625,7 +664,7 @@ function MiniAppListPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 flex-1 content-start">
+        <div className={appGrid}>
           {filters.filtered.map((project) => (
             <MiniAppCard
               key={project.id}
