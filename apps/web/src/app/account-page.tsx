@@ -5,6 +5,8 @@ import { Button } from '@/components/base/buttons/button';
 import { Input } from '@/components/base/input/input';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ImageCropper } from '@/components/ui/image-cropper';
 import { Avatar } from '@/components/sidebar-rail/Avatar';
 import { resolveServerAssetUrl } from '@/lib/server';
 import { copyToClipboard } from '@/lib/utils';
@@ -101,6 +103,13 @@ export default function AccountPage({
   const [revision, setRevision] = useState(0);
   const t = useTranslations('settings');
   const [copying, setCopying] = useState(false);
+  const [cropSrc, setCropSrc] = useState<string>();
+  useEffect(
+    () => () => {
+      if (cropSrc) URL.revokeObjectURL(cropSrc);
+    },
+    [cropSrc],
+  );
   const fileInput = useRef<HTMLInputElement>(null);
   const avatarUrl = useAccountStore((s) => s.avatarUrl);
   const applyProfile = useAccountStore((s) => s.applyProfile);
@@ -146,15 +155,28 @@ export default function AccountPage({
   useEffect(() => {
     void load(initialUser).catch(() => setError('账号读取失败'));
   }, [initialUser]);
-  async function changeAvatar(file?: File) {
+  async function changeAvatar(canvas?: HTMLCanvasElement) {
     if (!me?.id) return;
-    if (file && file.size >= 5 * 1024 * 1024) return setError('头像需小于 5 MB');
+    setCropSrc(undefined);
     setBusy(true);
     setError('');
     try {
       let url = null;
-      if (file) url = (await uploadAvatar(file)).url;
-      else await removeAvatar();
+      if (canvas) {
+        const blob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (result) => (result ? resolve(result) : reject(new Error('头像压缩失败'))),
+            'image/webp',
+            0.85,
+          );
+        });
+        const file = new File([blob], blob.type === 'image/webp' ? 'avatar.webp' : 'avatar.png', {
+          type: blob.type,
+        });
+        url = (await uploadAvatar(file)).url;
+      } else {
+        await removeAvatar();
+      }
       applyProfile({ name: me.displayName || me.id, avatarUrl: url });
     } catch {
       setError('头像更新失败，请检查图片格式和大小');
@@ -290,7 +312,10 @@ export default function AccountPage({
                       accept="image/png,image/jpeg,image/webp,image/gif"
                       onChange={(event) => {
                         const file = event.target.files?.[0];
-                        if (file) void changeAvatar(file);
+                        if (file) {
+                          setError('');
+                          setCropSrc(URL.createObjectURL(file));
+                        }
                         event.target.value = '';
                       }}
                     />
@@ -303,7 +328,7 @@ export default function AccountPage({
                       </Button>
                     )}
                     <span className="text-body-regular text-text-secondary">
-                      PNG、JPG、WebP、GIF · 小于 5 MB
+                      PNG、JPG、WebP、GIF · 裁切为 1:1，最大 512 × 512 像素
                     </span>
                   </div>
                 </section>
@@ -388,6 +413,32 @@ export default function AccountPage({
             <ScrollFade progress={fade.progress} />
           </div>
         </Tabs>
+      )}
+      {cropSrc && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setCropSrc(undefined);
+          }}
+        >
+          <DialogContent className="sm:max-w-md" showCloseButton>
+            <DialogHeader>
+              <DialogTitle>{t('cropAvatar')} · 1:1</DialogTitle>
+            </DialogHeader>
+            <ImageCropper
+              src={cropSrc}
+              aspect={1}
+              circularCrop={false}
+              maxSize={512}
+              onCropCanvas={changeAvatar}
+              onCancel={() => setCropSrc(undefined)}
+              onError={() => {
+                setCropSrc(undefined);
+                setError('无法处理这张图片，请重新选择');
+              }}
+            />
+          </DialogContent>
+        </Dialog>
       )}
     </main>
   );

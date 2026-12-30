@@ -1,84 +1,56 @@
 "use client"
 
-import React, { type SyntheticEvent } from "react"
+import React from "react"
+import { useTranslations } from "next-intl"
+import { Button } from "@/components/base/buttons/button"
 import ReactCrop, {
   centerCrop,
   makeAspectCrop,
   type Crop,
-  type PixelCrop,
+  convertToPixelCrop,
 } from "react-image-crop"
 import "react-image-crop/dist/ReactCrop.css"
 
-interface ImageCropperProps {
+type ImageCropperProps = {
   src: string
   aspect: number | undefined
-  onCropComplete: (dataUrl: string) => void
   onCancel: () => void
-}
+  circularCrop?: boolean
+  maxSize?: number
+  onError?: () => void
+} & (
+  | { onCropComplete: (dataUrl: string) => void; onCropCanvas?: never }
+  | { onCropCanvas: (canvas: HTMLCanvasElement) => void; onCropComplete?: never }
+)
 
-const imgRef = React.createRef<HTMLImageElement>()
-
-function onImageLoad(e: SyntheticEvent<HTMLImageElement>, aspect: number | undefined) {
-  const { width, height } = e.currentTarget
-  const crop = aspect
-    ? centerCrop(makeAspectCrop({ unit: "%", width: 50 }, aspect, width, height), width, height)
-    : centerCrop(makeAspectCrop({ unit: "%", width: 50, height: 50 }, 1, width, height), width, height)
-  return crop
-}
-
-function getCroppedImg(image: HTMLImageElement, crop: PixelCrop, circular?: boolean): string {
-  const canvas = document.createElement("canvas")
-  const scaleX = image.naturalWidth / image.width
-  const scaleY = image.naturalHeight / image.height
-  const w = crop.width * scaleX
-  const h = crop.height * scaleY
-
-  canvas.width = w
-  canvas.height = h
-
-  const ctx = canvas.getContext("2d")!
-  ctx.imageSmoothingEnabled = false
-
-  if (circular) {
-    ctx.beginPath()
-    ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, 2 * Math.PI)
-    ctx.closePath()
-    ctx.clip()
-  }
-
-  ctx.drawImage(
-    image,
-    crop.x * scaleX,
-    crop.y * scaleY,
-    crop.width * scaleX,
-    crop.height * scaleY,
-    0,
-    0,
-    w,
-    h,
-  )
-
-  return canvas.toDataURL("image/png", 1.0)
-}
-
-export function ImageCropper({ src, aspect, onCropComplete, onCancel }: ImageCropperProps) {
+export function ImageCropper(props: ImageCropperProps) {
+  const { src, aspect, onCancel, circularCrop = aspect === 1, maxSize = Infinity } = props
+  const t = useTranslations("settings")
+  const imgRef = React.useRef<HTMLImageElement>(null)
   const [crop, setCrop] = React.useState<Crop>()
-  const [completedCrop, setCompletedCrop] = React.useState<PixelCrop>()
-
-  function handleImageLoad(e: SyntheticEvent<HTMLImageElement>) {
-    const c = onImageLoad(e, aspect)
-    setCrop(c)
-    setCompletedCrop(undefined)
-  }
-
-  function handleComplete(c: PixelCrop) {
-    setCompletedCrop(c)
-  }
 
   function handleCrop() {
-    if (!imgRef.current || !completedCrop?.width || !completedCrop?.height) return
-    const dataUrl = getCroppedImg(imgRef.current, completedCrop, aspect === 1)
-    onCropComplete(dataUrl)
+    const image = imgRef.current
+    if (!image || !crop?.width || !crop.height) return
+    // Store percentages so the selection survives a dialog resize.
+    const rect = convertToPixelCrop(crop, image.naturalWidth, image.naturalHeight)
+    const scale = Math.min(1, maxSize / Math.max(rect.width, rect.height))
+    const canvas = document.createElement("canvas")
+    const w = Math.max(1, Math.round(rect.width * scale))
+    const h = aspect === 1 ? w : Math.max(1, Math.round(rect.height * scale))
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return props.onError?.()
+    ctx.imageSmoothingQuality = "high"
+    if (circularCrop) {
+      ctx.beginPath()
+      ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, 2 * Math.PI)
+      ctx.clip()
+    }
+    ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, w, h)
+    if (props.onCropCanvas) props.onCropCanvas(canvas)
+    else props.onCropComplete(canvas.toDataURL("image/png"))
   }
 
   return (
@@ -86,34 +58,27 @@ export function ImageCropper({ src, aspect, onCropComplete, onCancel }: ImageCro
       <ReactCrop
         crop={crop}
         onChange={(_, percentCrop) => setCrop(percentCrop)}
-        onComplete={handleComplete}
         aspect={aspect}
-        circularCrop={aspect === 1}
+        circularCrop={circularCrop}
         className="max-h-[60vh]"
       >
         <img
           ref={imgRef}
           alt="Crop"
           src={src}
-          onLoad={handleImageLoad}
+          onLoad={({ currentTarget: image }) => {
+            const { naturalWidth: width, naturalHeight: height } = image
+            const initialWidth = aspect === 1 && !circularCrop ? 100 : 50
+            const initial = makeAspectCrop({ unit: "%", width: initialWidth }, aspect ?? 1, width, height)
+            setCrop(centerCrop(initial, width, height))
+          }}
+          onError={props.onError}
           className="max-h-[60vh] max-w-full"
         />
       </ReactCrop>
       <div className="flex gap-2 w-full justify-end">
-        <button
-          type="button"
-          className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="text-xs text-primary hover:underline cursor-pointer font-medium"
-          onClick={handleCrop}
-        >
-          Crop
-        </button>
+        <Button variant="secondary" onClick={onCancel}>{t("cancel")}</Button>
+        <Button disabled={!crop?.width || !crop.height} onClick={handleCrop}>{t("save")}</Button>
       </div>
     </div>
   )
