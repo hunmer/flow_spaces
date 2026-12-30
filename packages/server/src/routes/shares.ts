@@ -14,15 +14,43 @@ const shares = () => readJsonFile<Share[]>(path()) ?? [];
 const key = () => randomBytes(24).toString('hex');
 const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
 
-router.get('/mini-apps', (_req, res) => {
-  const role = res.locals.user.role;
+function visibleAppLink(role: Role) {
   const links = new Map(shares().filter(s => s.kind === 'miniapp' && allowed(role, s.role)).map(s => [s.id, s]));
-  res.json(apps.listProjects().flatMap(({ id, name, enabled, createdAt }) => {
-    if (enabled === false) return [];
-    if (role === 'root') return [{ name, href: '/mini-apps-preview/' + encodeURIComponent(id) }];
+  return ({ id, enabled, createdAt }: apps.MiniAppProject) => {
+    if (enabled === false) return;
+    if (role === 'root') return '/mini-apps-preview/' + encodeURIComponent(id);
     const link = links.get(id);
-    return link && link.createdAt === createdAt ? [{ name, href: '/share/' + link.key }] : [];
+    if (link && link.createdAt === createdAt) return '/share/' + link.key;
+  };
+}
+
+router.get('/mini-apps', (_req, res) => {
+  const linkFor = visibleAppLink(res.locals.user.role);
+  res.json(apps.listProjects().flatMap(project => {
+    const href = linkFor(project);
+    if (!href) return [];
+    const { id, name, icon, tags, avatarUrl, backgroundUrl } = project;
+    const base = '/api/shares/mini-apps/' + encodeURIComponent(id);
+    return [{ id, name, icon, tags, href,
+      avatarUrl: avatarUrl ? base + '/avatar' : undefined,
+      backgroundUrl: backgroundUrl ? base + '/background' : undefined }];
   }));
+});
+
+router.get('/mini-apps/:id/:asset', (req, res) => {
+  const project = apps.getProject(req.params.id);
+  if (!project || !visibleAppLink(res.locals.user.role)(project)) return void res.sendStatus(404);
+  const file = req.params.asset === 'avatar' ? project.avatarUrl
+    : req.params.asset === 'background' ? project.backgroundUrl : undefined;
+  if (!file || !/\.(png|jpe?g|gif|webp|svg)$/i.test(file)) return void res.sendStatus(404);
+  try {
+    const dir = realpathSync(apps.getProjectDir(project.id));
+    const target = realpathSync(join(dir, file));
+    if (!target.startsWith(dir + sep)) return void res.sendStatus(404);
+    res.set('Content-Security-Policy', 'sandbox');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.sendFile(target, { cacheControl: false });
+  } catch { res.sendStatus(404); }
 });
 
 // Bind links to the original resource, even if a deleted ID is later reused.

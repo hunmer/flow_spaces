@@ -17,10 +17,14 @@ import { FeatureCard } from '@/components/ui/feature-card';
 import { sdk } from '@/lib/sdk';
 import { PluginAvatar } from '@/components/workflow/workflow-plugin-icon';
 import { miniAppPreviewUrl } from '@/lib/mini-app-preview';
+import { loadAuthenticatedImage } from '@/lib/authenticated-image';
 import { loadMiniAppBackground } from '@/lib/mini-app-background';
 import { miniAppShortcutIcon } from '@/lib/mini-app-shortcut-icon';
 
-interface MiniAppCardProps {
+export type SharedMiniApp = Pick<MiniAppProject, 'id' | 'name' | 'icon' | 'tags' | 'avatarUrl' | 'backgroundUrl'> & { href: string };
+
+interface WorkspaceCardProps {
+  readOnly?: false;
   project: MiniAppProject;
   onDelete: (id: string) => void;
   onDuplicate?: (id: string) => void;
@@ -33,8 +37,16 @@ interface MiniAppCardProps {
   onToggleSelect?: () => void;
 }
 
-export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlugins, selectable, selected, onToggleSelect }: MiniAppCardProps) {
+type MiniAppCardProps = WorkspaceCardProps | { readOnly: true; project: SharedMiniApp };
+
+export function MiniAppCard(props: MiniAppCardProps) {
+  const { project, readOnly } = props;
+  const workspace = readOnly ? undefined : props;
+  const { onDuplicate, allPlugins, selectable, selected, onToggleSelect } = workspace ?? {};
   const t = useTranslations('mini-apps');
+  const avatarUrl = workspace?.project.avatarUrl
+    ? sdk.miniApp.getAvatarUrl(project.id, workspace.project.dirName)
+    : undefined;
   const shortcutApi = typeof window === 'undefined' ? undefined : (window as typeof window & {
     electronAPI?: { miniApps?: { createDesktopShortcut: (project: { id: string; name: string; iconBuffer: ArrayBuffer }) => Promise<void> } };
   }).electronAPI?.miniApps;
@@ -44,7 +56,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
     setCreatingShortcut(true);
     try {
       const iconBuffer = await miniAppShortcutIcon(project.name, project.icon,
-        project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id, project.dirName) : undefined);
+        avatarUrl);
       await shortcutApi.createDesktopShortcut({ id: project.id, name: project.name, iconBuffer });
       toast.success(t('card.shortcutCreated'));
     } catch {
@@ -71,18 +83,27 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
   const handleRevealFolder = () => sdk.miniApp.revealFolder(project.id);
 
   const enabledPluginAvatars = useMemo(() => {
-    const ids = project.enabledPlugins;
+    const ids = workspace?.project.enabledPlugins;
     if (!ids?.length || !allPlugins?.length) return [];
     const enabledSet = new Set(ids);
     return allPlugins.filter(p => enabledSet.has(p.id));
-  }, [project.enabledPlugins, allPlugins]);
+  }, [workspace?.project.enabledPlugins, allPlugins]);
 
+  const [sharedAvatar, setSharedAvatar] = useState<string>();
   const [loadedBackground, setLoadedBackground] = useState<string>();
   const [backgroundPreview, setBackgroundPreview] = useState<string>();
   useEffect(() => {
     setBackgroundPreview(undefined);
-    return loadMiniAppBackground(project, setLoadedBackground);
-  }, [project]);
+    if (!readOnly) return loadMiniAppBackground(project, setLoadedBackground);
+    setSharedAvatar(undefined);
+    setLoadedBackground(undefined);
+    const releaseAvatar = project.avatarUrl && loadAuthenticatedImage(project.avatarUrl, setSharedAvatar);
+    const releaseBackground = project.backgroundUrl && loadAuthenticatedImage(project.backgroundUrl, setLoadedBackground);
+    return () => {
+      if (releaseAvatar) releaseAvatar();
+      if (releaseBackground) releaseBackground();
+    };
+  }, [project, readOnly]);
   const backgroundUrl = backgroundPreview ?? loadedBackground;
   const hasBackground = !!backgroundUrl;
 
@@ -95,7 +116,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
           "cursor-pointer aspect-[16/9]",
           selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
         )}
-        onClick={selectable ? onToggleSelect : () => window.open(miniAppPreviewUrl(project.id), '_blank')}
+        onClick={readOnly ? undefined : selectable ? onToggleSelect : () => window.open(miniAppPreviewUrl(project.id), '_blank')}
       >
         {/* 选择模式：左上角 checkbox */}
         {selectable && (
@@ -119,7 +140,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
         )}
 
         {/* Dropdown menu (top-right) — 选择模式下隐藏（候选未登记，编辑/删除无意义） */}
-        {!selectable && (
+        {workspace && !selectable && (
         <div className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(
@@ -138,7 +159,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeleteOpen(true)}>
-                <Trash2 className="h-3.5 w-3.5 mr-2" /> {t(project.localPath ? 'card.unlink' : 'card.delete')}
+                <Trash2 className="h-3.5 w-3.5 mr-2" /> {t(workspace.project.localPath ? 'card.unlink' : 'card.delete')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleExportZip}>
                 <Download className="h-3.5 w-3.5 mr-2" /> {t('card.exportZip')}
@@ -163,7 +184,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
         <div className="flex h-full items-center gap-3 p-3">
           <AgentIcon
             name={project.name}
-            avatarUrl={project.avatarUrl ? sdk.miniApp.getAvatarUrl(project.id, project.dirName) : undefined}
+            avatarUrl={readOnly ? sharedAvatar : avatarUrl}
             icon={project.icon}
             bordered={false}
             textSize="text-2xl"
@@ -174,7 +195,7 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
             {/* Name + type chip */}
             <div className="flex items-center gap-2 min-w-0">
               <p className={cn("text-sm font-medium truncate", hasBackground && "text-white")}>{project.name}</p>
-              {project.enabled === false && <Chip color="rose" className="shrink-0">{t('card.disabled')}</Chip>}
+              {workspace?.project.enabled === false && <Chip color="rose" className="shrink-0">{t('card.disabled')}</Chip>}
             </div>
 
             {/* Tags + Plugin icons — always render row for consistent height */}
@@ -222,32 +243,33 @@ export function MiniAppCard({ project, onDelete, onDuplicate, onUpdated, allPlug
         </div>
       </FeatureCard>
 
-      {/* Dialogs */}
-      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={project.requireLogin} />
-      <MiniAppEditDialog
-        project={project}
-        backgroundUrl={backgroundUrl}
-        onBackgroundChange={setBackgroundPreview}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onUpdated={onUpdated}
-      />
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t(project.localPath ? 'card.unlinkTitle' : 'card.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t(project.localPath ? 'card.unlinkConfirm' : 'card.deleteConfirm', { name: project.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('card.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={() => onDelete(project.id)}>
-              {t(project.localPath ? 'card.unlink' : 'card.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {workspace && <>
+        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={project.name} kind="miniapp" id={project.id} requireLogin={workspace.project.requireLogin} />
+        <MiniAppEditDialog
+          project={workspace.project}
+          backgroundUrl={backgroundUrl}
+          onBackgroundChange={setBackgroundPreview}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onUpdated={workspace.onUpdated}
+        />
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t(workspace.project.localPath ? 'card.unlinkTitle' : 'card.deleteTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t(workspace.project.localPath ? 'card.unlinkConfirm' : 'card.deleteConfirm', { name: project.name })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('card.cancel')}</AlertDialogCancel>
+              <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={() => workspace.onDelete(project.id)}>
+                {t(workspace.project.localPath ? 'card.unlink' : 'card.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>}
     </>
   );
 }

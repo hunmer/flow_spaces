@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchWithAuth } from '@/lib/auth';
-import { FeatureCard } from '@/components/ui/feature-card';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ApiError, type MiniAppProject, type MiniAppInstallProgress } from '@flow-spaces/sdk';
@@ -13,10 +12,10 @@ import { pluginApi } from '@/lib/workflow-plugin-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Button as UpdateButton } from '@/components/base/buttons/button';
-import { RiApps2Line, RiFolderAddLine, RiRefreshLine } from '@remixicon/react';
+import { RiFolderAddLine, RiRefreshLine } from '@remixicon/react';
 import { checkMiniAppUpdates, loadMiniAppUpdate, loadMiniAppFiles, type MiniAppUpdate } from '@/lib/mini-app-updates';
 import { Plus, Upload, FileQuestion, Globe, CheckSquare, Search } from 'lucide-react';
-import { MiniAppCard } from './mini-apps-card';
+import { MiniAppCard, type SharedMiniApp } from './mini-apps-card';
 import { MiniAppCreateDialog } from './mini-apps-create-dialog';
 import { MiniAppLocalImportDialog } from './mini-apps-local-import-dialog';
 import { MiniAppGithubImportDialog } from './mini-apps-github-import-dialog';
@@ -55,7 +54,7 @@ export function MiniAppPage({ readOnly = false }: { readOnly?: boolean }) {
 
 // Keep workspace requests and management actions out of the account view.
 function SharedMiniApps() {
-  const [apps, setApps] = useState<{ name: string; href: string }[]>();
+  const [apps, setApps] = useState<SharedMiniApp[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -76,11 +75,7 @@ function SharedMiniApps() {
     <div className={appGrid}>
       {apps.map(app => (
         <Link key={app.href} to={app.href} className="min-w-0 rounded-3xl focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-          <FeatureCard color="blue" className="aspect-[16/9] rounded-3xl border-border-button-default"
-            contentClassName="justify-end px-4 pb-3 text-center"
-            centerIcon={<RiApps2Line aria-hidden className="mb-5 size-8 text-accent-600" />}>
-            <bdi className="block truncate text-body-medium">{app.name}</bdi>
-          </FeatureCard>
+          <MiniAppCard readOnly project={app} />
         </Link>
       ))}
     </div>

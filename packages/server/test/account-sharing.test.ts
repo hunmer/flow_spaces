@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -10,7 +10,7 @@ import { authMiddleware, verifyToken } from '../src/middleware/auth.js';
 import auth from '../src/routes/auth.js';
 import account from '../src/routes/account.js';
 import shares from '../src/routes/shares.js';
-import { createProject, updateProject } from '../src/storage/mini-app-store.js';
+import { createProject, getProjectDir, updateProject } from '../src/storage/mini-app-store.js';
 import { createWorkflow, updateWorkflow } from '../src/storage/workflow-store.js';
 import { onSessionRevoked } from '../src/services/accounts.js';
 
@@ -117,7 +117,16 @@ test('anonymous, registered, promoted and root sharing access', async t => {
   createProject({ name: 'app', mainFile: 'index.html', type: 'html', files: { 'index.html': 'test', 'sub/a.js': 'hello',
     'services/stats.js': 'export default { getSharedStats: (range, ctx) => ({ ...range, user: ctx.user.id }) }',
   } });
-  assert.deepEqual(await call('shares/mini-apps', root), [{ name: 'app', href: '/mini-apps-preview/app' }]);
+  writeFileSync(join(getProjectDir('app'), 'avatar.png'), avatar);
+  writeFileSync(join(getProjectDir('app'), 'cover.png'), avatar);
+  updateProject('app', { icon: '🎨', tags: ['design'] });
+  const card = { id: 'app', name: 'app', icon: '🎨', tags: ['design'],
+    avatarUrl: '/api/shares/mini-apps/app/avatar', backgroundUrl: '/api/shares/mini-apps/app/background' };
+  const background = card.backgroundUrl.slice(5);
+  await call(background, '', 'GET', undefined, 401);
+  await call(background, token, 'GET', undefined, 404);
+  assert.equal(await call(background, root), avatar.toString());
+  assert.deepEqual(await call('shares/mini-apps', root), [{ ...card, href: '/mini-apps-preview/app' }]);
   assert.deepEqual(await call('shares/mini-apps', token), []);
   for (const resource of ['workflow/wf', 'miniapp/app']) {
     const manage = 'shares/manage/' + resource;
@@ -134,7 +143,11 @@ test('anonymous, registered, promoted and root sharing access', async t => {
         assert.equal(JSON.stringify(view).includes('hidden'), false);
         if (session && session !== root && resource === 'miniapp/app') {
           assert.deepEqual(await call('shares/mini-apps', session),
-            rank >= level ? [{ name: 'app', href: '/share/' + link.key }] : []);
+            rank >= level ? [{ ...card, href: '/share/' + link.key }] : []);
+          for (const url of [card.avatarUrl, card.backgroundUrl]) {
+            const image = await call(url.slice(5), session, 'GET', undefined, rank >= level ? 200 : 404);
+            if (rank >= level) assert.equal(image, avatar.toString());
+          }
         }
         if (view.ticket && rank === 0) {
           asset = 'shares/assets/' + view.ticket + '/sub/a.js';
@@ -143,6 +156,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
       }
       if (asset && level === 0) {
         updateProject('app', { enabled: false });
+        await call(background, token, 'GET', undefined, 404);
         assert.deepEqual(await call('shares/mini-apps', token), []);
         assert.deepEqual(await call('shares/mini-apps', root), []);
         assert.deepEqual(await call(path, '', 'GET', undefined, 403), { disabled: true });
@@ -175,6 +189,7 @@ test('anonymous, registered, promoted and root sharing access', async t => {
     await call(path, root, 'GET', undefined, 404);
   }
   assert.deepEqual(await call('shares/mini-apps', bob), []);
+  await call(background, bob, 'GET', undefined, 404);
   await call('auth/users/alice', '', 'DELETE', undefined, 401);
   await call('auth/users/bob', token, 'DELETE', undefined, 403);
   await call('auth/users/alice', bob, 'DELETE', undefined, 403);
