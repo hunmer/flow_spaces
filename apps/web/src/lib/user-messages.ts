@@ -153,6 +153,7 @@ export function createMiniAppMessaging(appId: string, enabled: boolean) {
       collaboration: enabled ? {
         users: () => messages<Member[]>(path + 'users'),
         create: (input: { projectId: string; title: string; userIds: string[] }) => messages(path + 'projects', input),
+        projects: () => messages<string[]>(path + 'projects'),
         project,
         isMember: async (id: string) => (await project(id)).member,
         updateMembers: (id: string, title: string, userIds: string[]) => messages(projectPath(id) + '/members', { title, userIds }),

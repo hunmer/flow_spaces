@@ -58,15 +58,33 @@ function Checklist({ api, id }) {
 
 export default function App() {
   const api = window.AgentSpaces?.collaboration;
-  const [id, setId] = useState(new URLSearchParams(location.search).get('boardId'));
+  const [id, setId] = useState();
   const [users, setUsers] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (api && !id) api.users().then(setUsers).catch(e => setError(e.message));
+    if (!api || id) return;
+    let live = true;
+    async function load() {
+      if (id === undefined) {
+        const requested = new URLSearchParams(location.search).get('boardId');
+        const joined = await api.projects();
+        const target = requested && joined.includes(requested) ? requested : joined[0];
+        if (live) setId(target ?? null);
+        return;
+      }
+      const users = await api.users();
+      if (live) setUsers(users);
+    }
+    load().catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
   }, [api, id]);
   if (!api) return <p>请登录并在应用设置中允许协同。</p>;
-  if (id) return <Checklist api={api} id={id}/>;
+  if (id === undefined) return <p role="status">{error || '正在查询协同项目…'}</p>;
+  if (id) return <>
+    <button onClick={() => setId(null)}>新建其他清单</button>
+    <Checklist api={api} id={id}/>
+  </>;
   return <form style={{ padding: 24 }} onSubmit={async e => {
     e.preventDefault();
     if (busy) return;
@@ -78,6 +96,7 @@ export default function App() {
       const url = new URL(location.href);
       url.searchParams.set('boardId', projectId);
       history.replaceState(history.state, '', url);
+      setBusy(false);
       setId(projectId);
     } catch (e) { setError(e.message); setBusy(false); }
   }}>

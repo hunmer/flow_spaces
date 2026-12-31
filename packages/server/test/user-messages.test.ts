@@ -75,6 +75,7 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   const share = await call(root, 'share', { userIds: ['alice', 'bob'] });
   const base = 'apps/board/';
   await call(alice, base + 'users', undefined, 403);
+  await call(alice, base + 'projects', undefined, 403);
   updateProject('board', { allowCollaboration: true });
   assert.deepEqual((await call(alice, base + 'users')).map((u: any) => u.id), ['root', 'bob']);
   const project = { projectId: 'p', title: '夜航', userIds: ['bob', 'bob'] };
@@ -87,6 +88,10 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   await call(alice, base + 'projects', project);
   assert.equal((await call(root, base + 'projects/p')).member, false);
   assert.equal((await call(bob, base + 'projects/p')).member, true);
+  assert.deepEqual(await call(alice, base + 'projects'), ['p']);
+  assert.deepEqual(await call(bob, base + 'projects'), ['p']);
+  assert.deepEqual(await call(root, base + 'projects'), []);
+  await call(charlie, base + 'projects', undefined, 403);
   const page = await call(bob, 'inbox');
   assert.equal(page.unread, 1);
   assert.deepEqual(invite, { id: page.messages[0].id, sender: 'alice', body: page.messages[0].body,
@@ -176,12 +181,16 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   await call(alice, memberPath, { ...expanded, userIds: ['root'] });
   await b.next('denied');
   await call(bob, path, read, 403);
+  assert.deepEqual(await call(bob, base + 'projects'), []);
+  assert.deepEqual(await call(root, base + 'projects'), ['p']);
   a.send('join', room);
   await a.next('presence');
   await call(alice, closePath, {});
   await a.next('denied');
   await call(alice, path, read, 403);
   assert.deepEqual(await call(alice, base + 'projects/p'), { member: false, owner: false });
+  assert.deepEqual(await call(alice, base + 'projects'), []);
+  assert.deepEqual(await call(root, base + 'projects'), []);
   await call(alice, memberPath, expanded, 403);
   assert.equal((await call(root, base + 'projects/p')).member, false);
   await call(alice, base + 'projects', project);
@@ -192,6 +201,10 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   await b.next('denied');
   await call(bob, path, read, 403);
   assert.equal((await call(bob, 'inbox')).messages[1].href, undefined);
+  await call(bob, base + 'projects', undefined, 403);
+  await call(alice, base + 'projects', { ...project, projectId: 'new', userIds: ['root'] });
+  assert.deepEqual(await call(alice, base + 'projects'), ['new', 'p']);
+  assert.deepEqual(await call(root, base + 'projects'), ['new']);
   a.events.length = 0;
   a.send('join', room);
   await a.next('presence');

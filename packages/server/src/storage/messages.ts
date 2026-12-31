@@ -31,6 +31,13 @@ export function isMember(app: MiniAppProject, project: string, id: string) {
   });
 }
 
+// Return only this account's active projects for this installation, newest first.
+export function collaborationProjects(app: MiniAppProject, id: string) {
+  return withDb(db => db.prepare(`SELECT project FROM collaboration
+    WHERE app=? AND EXISTS (SELECT 1 FROM json_each(members) WHERE value=?)
+    ORDER BY rowid DESC`).all(appKey(app), id).map(row => String(row.project)));
+}
+
 export function collaborationInfo(app: MiniAppProject, project: string, id: string) {
   return withDb(db => {
     const row = db.prepare('SELECT owner,members FROM collaboration WHERE app=? AND project=?').get(appKey(app), project);

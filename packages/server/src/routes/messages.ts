@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { currentUser, listAccounts, type Identity } from '../services/accounts.js';
 import { shares, visibleAppLink } from '../services/share-access.js';
 import { getProject, listProjects, type MiniAppProject } from '../storage/mini-app-store.js';
-import { closeCollaboration, collaborationInfo, deliver, inbox, isMember, markRead, unread } from '../storage/messages.js';
+import { closeCollaboration, collaborationInfo, collaborationProjects, deliver, inbox, isMember, markRead, unread } from '../storage/messages.js';
 import { notifyInbox, recheckChannels } from '../ws/users.js';
 
 const router = Router();
@@ -83,6 +83,10 @@ router.use('/apps/:id', (req, res, next) => {
 
 router.get('/apps/:id/users', (_req, res) => {
   res.json(candidates(res.locals.app, res.locals.user));
+});
+
+router.get('/apps/:id/projects', (_req, res) => {
+  res.json(collaborationProjects(res.locals.app, res.locals.user.id));
 });
 
 router.get('/apps/:id/projects/:project', (req, res) => {
