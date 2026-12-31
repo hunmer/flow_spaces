@@ -34,6 +34,7 @@ interface MiniAppEditDialogProps {
 
 export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, open, onOpenChange, onUpdated }: MiniAppEditDialogProps) {
   const t = useTranslations('mini-apps');
+  const [allowCollaboration, setAllowCollaboration] = useState(false);
   const [requireLogin, setRequireLogin] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [name, setName] = useState('');
@@ -55,6 +56,7 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
     if (project) {
       setName(project.name);
       setRequireLogin(!!project.requireLogin);
+      setAllowCollaboration(project.allowCollaboration === true);
       setEnabled(project.enabled !== false);
       setDescription(project.description ?? '');
       setIcon(project.icon ?? '');
@@ -105,7 +107,7 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
         icon: icon || undefined,
         devices,
         enabled,
-        requireLogin,
+        requireLogin, allowCollaboration,
         ...(avatarCleared ? { avatarUrl: '' } : {}),
       });
       setError('');
@@ -239,6 +241,9 @@ export function MiniAppEditDialog({ project, backgroundUrl, onBackgroundChange, 
           </Switch>
           <Switch size="sm" isSelected={requireLogin} onChange={setRequireLogin} isDisabled={saving}>
             {t('edit.requireLogin')}
+          </Switch>
+          <Switch size="sm" isSelected={allowCollaboration} onChange={setAllowCollaboration} isDisabled={saving}>
+            {t('edit.allowCollaboration')}
           </Switch>
         </div>
         <DialogFooter>

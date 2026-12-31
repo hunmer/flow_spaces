@@ -73,7 +73,7 @@ export default function MiniAppPreviewPageClient() {
   // 通过（齐全/安装完成/用户跳过）后才渲染真正的预览
   const [depsReady, setDepsReady] = useState(false);
 
-  const host = useMiniAppHostApi(projectId, runtimeContext);
+  const host = useMiniAppHostApi(projectId, runtimeContext, project?.allowCollaboration === true);
 
   const loadProject = useCallback((onProgress?: (loaded: number, total: number) => void) => {
     const inFlight = loadProjectInFlightRef.current;

@@ -21,6 +21,7 @@ interface MiniAppCreateDialogProps {
 
 export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogProps) {
   const t = useTranslations('mini-apps');
+  const [allowCollaboration, setAllowCollaboration] = useState(false);
   const [requireLogin, setRequireLogin] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -33,13 +34,14 @@ export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogP
     if (!trimmed || creating) return;
     setCreating(true);
     try {
-      const project = await sdk.miniApp.create({ name: trimmed, type, requireLogin, description: description.trim() || undefined });
+      const project = await sdk.miniApp.create({ name: trimmed, type, requireLogin, allowCollaboration, description: description.trim() || undefined });
       setError('');
       onOpenChange(false);
       setName('');
       setDescription('');
       setType('react');
       setRequireLogin(false);
+      setAllowCollaboration(false);
       window.open(miniAppPreviewUrl(project.id), '_blank');
     } catch (e: unknown) {
       if (getApiErrorStatus(e) === 409) {
@@ -102,6 +104,9 @@ export function MiniAppCreateDialog({ open, onOpenChange }: MiniAppCreateDialogP
           </div>
           <Switch size="sm" isSelected={requireLogin} onChange={setRequireLogin} isDisabled={creating}>
             {t('edit.requireLogin')}
+          </Switch>
+          <Switch size="sm" isSelected={allowCollaboration} onChange={setAllowCollaboration} isDisabled={creating}>
+            {t('edit.allowCollaboration')}
           </Switch>
         </div>
         <DialogFooter>

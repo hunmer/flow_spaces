@@ -1,3 +1,4 @@
+import { createMiniAppMessaging } from '@/lib/user-messages';
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslations } from 'next-intl';
@@ -21,7 +22,7 @@ const AgentDock = lazy(() => import('@/components/mini-apps/mini-app-preview/age
 
 type Content = { name: string } & (
   | { kind: 'workflow'; nodes: Node[]; edges: Edge[] }
-  | ({ kind: 'miniapp'; workspaceTicket?: string; allowAssistant?: boolean } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
+  | ({ kind: 'miniapp'; workspaceTicket?: string; allowAssistant?: boolean; messagingAppId?: string; allowCollaboration?: boolean } & Omit<ComponentProps<typeof MiniAppRenderer>, 'onError'>)
 );
 
 export default function PublicShare({ shareKey }: { shareKey: string }) {
@@ -43,9 +44,13 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const enabled = content?.kind === 'miniapp' && content.allowAssistant;
   const assistant = useMemo(() => enabled ? createSharedAgent(shareKey) : undefined, [enabled, shareKey]);
-  const sharedApi = useMemo(() => ticket || assistant ? {
+  const messaging = useMemo(() => content?.kind === 'miniapp' && content.messagingAppId
+    ? createMiniAppMessaging(content.messagingAppId, content.allowCollaboration === true) : undefined, [content]);
+  useEffect(() => () => messaging?.dispose(), [messaging]);
+  const sharedApi = useMemo(() => ticket || assistant || messaging ? {
+    ...messaging?.api,
     ...(ticket && createSharedApi(shareKey, ticket)), ...assistant?.host,
-  } : undefined, [shareKey, ticket, assistant]);
+  } : undefined, [shareKey, ticket, assistant, messaging]);
   const [username, setUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -77,6 +82,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
   return (
     <main className="flex h-full flex-col bg-background-primary-default text-text-primary">
       <MiniAppPreviewHeader
+        showInbox={!!username}
         title={content?.name ?? 'Flow Spaces'}
         theme={content?.kind === 'miniapp' ? theme : undefined}
         reloading={!content && !error}

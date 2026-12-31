@@ -1,3 +1,4 @@
+import { Inbox } from '@/components/inbox';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Tabs, TabList, Tab, TabPanel } from '@/components/base/tabs/tabs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -258,6 +259,7 @@ export default function AccountPage({
           <strong className="me-auto">
             <bdi>{me.displayName || me.username || '访客'}</bdi> · {me.role}
           </strong>
+          {me.id && <Inbox />}
           {me.role === 'root' && <Button onClick={() => navigate('/home')}>工作区</Button>}
           <Button variant="secondary" onClick={() => load().catch(() => setError('刷新失败'))}>
             刷新权限

@@ -65,6 +65,8 @@ import llmRouter from './routes/llm.js';
 import modelCatalogRouter from './routes/model-catalog.js';
 import sharesRouter from './routes/shares.js';
 import { currentUser, onSessionRevoked } from './services/accounts.js';
+import messagesRouter from './routes/messages.js';
+import { createUserSockets } from './ws/users.js';
 import authRouter from './routes/auth.js';
 import accountRouter from './routes/account.js';
 import appInfoRouter from './routes/app-info.js';
@@ -172,6 +174,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/messages', messagesRouter);
 app.use('/api/shares', sharesRouter);
 app.use('/api/account', accountRouter);
 app.use('/api/app-info', appInfoRouter);
@@ -473,6 +476,7 @@ if (existsSync(webDir)) {
 
 const server = createServer(app);
 
+const users = createUserSockets();
 const wss = new WebSocketServer({ noServer: true });
 
 wss.on('connection', (ws, req) => {
@@ -499,6 +503,10 @@ wss.on('connection', (ws, req) => {
 server.on('upgrade', (req, socket, head) => {
   const { pathname } = new URL(req.url || '/', `http://localhost:${PORT}`);
 
+  if (pathname === '/ws/users') {
+    users.handleUpgrade(req, socket, head, ws => users.emit('connection', ws, req));
+    return;
+  }
   if (pathname === '/ws') {
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit('connection', ws, req);

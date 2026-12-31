@@ -1,3 +1,4 @@
+import { createMiniAppMessaging } from '@/lib/user-messages';
 import { blobToBase64, downloadZip, normalizeRelativePath, inferDownloadFileName } from '@/lib/mini-app-download';
 import { createElement, useEffect, useRef, useState } from 'react';
 import { authHeaders, fetchWithAuth, getToken } from '@/lib/auth';
@@ -242,6 +243,7 @@ function WrappedFileUpload(props: any) {
 export function useMiniAppHostApi(
   projectId: string,
   runtimeContext?: MiniAppRuntimeContext,
+  allowCollaboration = false,
 ) {
   const executorIdRef = useRef<string>('');
   const runtimeContextRef = useRef<MiniAppRuntimeContext>(runtimeContext ?? { route: '/', params: {} });
@@ -1060,7 +1062,9 @@ export function useMiniAppHostApi(
       revealFolder,
     };
 
+    const messaging = createMiniAppMessaging(projectId, allowCollaboration);
     const notificationApi = {
+      ...messaging.api,
       sendNotification,
       sendNotifiction,
     };
@@ -1177,13 +1181,14 @@ export function useMiniAppHostApi(
       configChangeCallbacks.clear();
       configCacheRef.current = new Map();
       window.removeEventListener('flow-spaces:open-file', handleOpenFile);
+      messaging.dispose();
       clearMiniAppHostSlots(projectId);
       delete (window as any).FlowSpacesUI;
       delete (window as any).AgentSpacesUI;
       delete (window as any).AgentSpaces;
       delete (window as any).AgentSpacesAPI;
     };
-  }, [projectId]);
+  }, [projectId, allowCollaboration]);
 
   return (
     <>

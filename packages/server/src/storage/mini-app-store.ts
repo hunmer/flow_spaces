@@ -24,6 +24,7 @@ export interface MiniAppProject {
   agentConfigId?: string;
   enabled?: boolean;
   requireLogin?: boolean;
+  allowCollaboration?: boolean;
   enableAgents?: boolean;
   /** Agent Chat 的展示位置；缺省为宿主外层 dock。 */
   agentChatPlacement?: 'dock' | 'mini-app-slot';
@@ -222,7 +223,10 @@ export function rebuildIndex(): MiniAppProject[] {
     if (!project.localPath) continue;
     try {
       const manifest = readJsonFile<MiniAppProject>(join(project.localPath, 'manifest.json'));
-      if (manifest) project.adminView = manifest.adminView;
+      if (manifest) {
+        project.adminView = manifest.adminView;
+        project.allowCollaboration = manifest.allowCollaboration;
+      }
       if (typeof manifest?.requireLogin === 'boolean') project.requireLogin = manifest.requireLogin;
     } catch { /* 外部清单写入期间沿用已登记的权限。 */ }
     onDisk.push(project);
@@ -242,6 +246,7 @@ export function rebuildIndex(): MiniAppProject[] {
           ...mergeDependencies(saved, manifest),
           createdAt: saved.createdAt,
           requireLogin: manifest.requireLogin ?? saved.requireLogin,
+          allowCollaboration: saved.allowCollaboration ?? manifest.allowCollaboration,
         } : {}),
         storeUrl: saved?.storeUrl ?? manifest.storeUrl,
         storeChecksum: saved?.storeChecksum ?? manifest.storeChecksum,
@@ -425,6 +430,7 @@ export function createProject(input: {
   type: 'react' | 'html';
   tags?: string[];
   requireLogin?: boolean;
+  allowCollaboration?: boolean;
   mainFile: string;
   adminView?: MiniAppProject['adminView'];
   files?: Record<string, string>;
@@ -442,6 +448,7 @@ export function createProject(input: {
     tags: input.tags ?? [],
     adminView: input.adminView,
     requireLogin: input.requireLogin,
+    allowCollaboration: input.allowCollaboration,
     mainFile: input.mainFile,
     createdAt: now,
   };
@@ -465,7 +472,7 @@ export function createProject(input: {
   return project;
 }
 
-export function updateProject(projectId: string, updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'enableAgents' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): MiniAppProject {
+export function updateProject(projectId: string, updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentPermissions' | 'agentConfigId' | 'enableAgents' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'allowCollaboration' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>): MiniAppProject {
   if (updates.name !== undefined) assertNameUnique(updates.name, projectId);
   const projects = listProjects();
   const index = projects.findIndex(p => p.id === projectId);
@@ -660,6 +667,7 @@ export function upsertStoreProject(input: {
   tags?: string[];
   enabledPlugins?: string[];
   requireLogin?: boolean;
+  allowCollaboration?: boolean;
   pagedConfigs?: string[];
   adminView?: MiniAppProject['adminView'];
   /** 依赖的工作流声明（manifest.enabledWorkflows），随商店安装/导入透传 */
@@ -680,6 +688,7 @@ export function upsertStoreProject(input: {
       ...existing,
       ...mergeDependencies(existing, input),
       requireLogin: input.requireLogin ?? existing.requireLogin,
+      allowCollaboration: existing.allowCollaboration ?? input.allowCollaboration,
       pagedConfigs: input.pagedConfigs ?? existing.pagedConfigs,
       ...('adminView' in input && { adminView: input.adminView }),
       type: input.type ?? existing.type,
@@ -716,6 +725,7 @@ export function upsertStoreProject(input: {
     tags: input.tags ?? [],
     enabledPlugins: normalizePluginIds(input.enabledPlugins),
     requireLogin: input.requireLogin,
+    allowCollaboration: input.allowCollaboration,
     adminView: input.adminView,
     pagedConfigs: input.pagedConfigs,
     enabledWorkflows: input.enabledWorkflows,
@@ -781,6 +791,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
       agentPermissions: manifest.agentPermissions ?? existing.agentPermissions,
       agentChatPlacement: manifest.agentChatPlacement ?? existing.agentChatPlacement,
       requireLogin: manifest.requireLogin ?? existing.requireLogin,
+      allowCollaboration: existing.allowCollaboration ?? manifest.allowCollaboration,
       enableAgents: manifest.enableAgents ?? existing.enableAgents,
       agents: manifest.agents ?? existing.agents,
       storeUrl: manifest.storeUrl ?? existing.storeUrl,
@@ -825,6 +836,7 @@ export function importFromDir(extractDir: string, manifest: Partial<MiniAppProje
     agentPermissions: manifest.agentPermissions,
     agentConfigId: manifest.agentConfigId,
     requireLogin: manifest.requireLogin,
+    allowCollaboration: manifest.allowCollaboration,
     enableAgents: manifest.enableAgents,
     agentChatPlacement: manifest.agentChatPlacement,
     agents: manifest.agents,

@@ -1,3 +1,4 @@
+import { recheckChannels } from '../ws/users.js';
 import { previewAgents, streamAgentChat } from './mini-app-chat.js';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
@@ -22,11 +23,12 @@ router.get('/', (_req: Request, res: Response) => {
 
 router.post('/', (req: Request, res: Response) => {
   try {
-    const { name, description, type, tags, requireLogin } = req.body;
+    const { name, description, type, tags, requireLogin, allowCollaboration } = req.body;
+    if (allowCollaboration !== undefined && typeof allowCollaboration !== 'boolean') return void res.sendStatus(400);
     if (requireLogin !== undefined && typeof requireLogin !== 'boolean') return void res.sendStatus(400);
     if (!name || !type) { res.status(400).json({ error: 'name and type are required' }); return; }
     if (type !== 'react' && type !== 'html') { res.status(400).json({ error: 'type must be "react" or "html"' }); return; }
-    res.json(svc.createProject({ name, description, type, tags, requireLogin }));
+    res.json(svc.createProject({ name, description, type, tags, requireLogin, allowCollaboration }));
   } catch (error: any) {
     if (error instanceof DuplicateNameError) { res.status(409).json({ error: 'name already exists' }); return; }
     res.status(500).json({ error: error.message });
@@ -87,8 +89,12 @@ router.get('/:id/tools', (req: Request<{ id: string }>, res: Response) => {
 
 router.put('/:id', (req: Request<{ id: string }>, res: Response) => {
   if (req.body?.enabled !== undefined && typeof req.body.enabled !== 'boolean') return void res.sendStatus(400);
+  if (req.body?.allowCollaboration !== undefined && typeof req.body.allowCollaboration !== 'boolean') return void res.sendStatus(400);
   if (req.body?.requireLogin !== undefined && typeof req.body.requireLogin !== 'boolean') return void res.sendStatus(400);
-  try { res.json(svc.updateProject(req.params.id, req.body)); }
+  try {
+    res.json(svc.updateProject(req.params.id, req.body));
+    recheckChannels();
+  }
   catch (error: any) {
     if (error instanceof DuplicateNameError) { res.status(409).json({ error: 'name already exists' }); return; }
     res.status(error.message.includes('not found') ? 404 : 500).json({ error: error.message });
@@ -96,7 +102,7 @@ router.put('/:id', (req: Request<{ id: string }>, res: Response) => {
 });
 
 router.delete('/:id', (req: Request<{ id: string }>, res: Response) => {
-  try { svc.deleteProject(req.params.id); res.json({ ok: true }); }
+  try { svc.deleteProject(req.params.id); recheckChannels(); res.json({ ok: true }); }
   catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 

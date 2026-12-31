@@ -4,7 +4,7 @@ import { getToken } from './auth';
 
 type EventHandler = (data: unknown) => void;
 
-export class WorkspaceWS {
+export class WorkspaceWS<Event extends string = ClientEventName> {
   private ws: WebSocket | null = null;
   private handlers = new Map<string, Set<EventHandler>>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -13,12 +13,12 @@ export class WorkspaceWS {
   private _connected = false;
   get connected() { return this._connected; }
 
-  constructor(readonly workspaceId: string) {
+  constructor(readonly workspaceId: string, private readonly users = false) {
     const serverUrl = getActiveServerUrl();
     const token = getToken();
-    const url = new URL('/ws', serverUrl ?? window.location.origin);
+    const url = new URL(users ? '/ws/users' : '/ws', serverUrl ?? window.location.origin);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('workspaceId', workspaceId);
+    if (!users) url.searchParams.set('workspaceId', workspaceId);
     if (token) url.searchParams.set('token', token);
     this.url = url.toString();
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -71,11 +71,12 @@ export class WorkspaceWS {
     };
 
     socket.onclose = (ev) => {
-      if (this.ws === socket) {
-        this.ws = null;
-      }
+      if (this.ws !== socket) return;
+      this.ws = null;
       this._connected = false;
       if (this.disposed) return;
+      for (const handler of this.handlers.get('disconnected') ?? []) handler(undefined);
+      if (this.users && ev.code === 4003) return;
       console.log(`[WS] disconnected (${ev.code}${ev.reason ? `: ${ev.reason}` : ''}), reconnecting...`);
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
@@ -113,7 +114,7 @@ export class WorkspaceWS {
     socket?.close();
   }
 
-  send(event: ClientEventName, data: unknown) {
+  send(event: Event, data: unknown) {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ event, data }));
     }

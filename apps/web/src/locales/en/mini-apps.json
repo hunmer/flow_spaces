@@ -103,6 +103,7 @@
     "save": "Save",
     "defaultBackground": "Default background",
     "nameExists": "This name already exists. Try another.",
+    "allowCollaboration": "Allow signed-in users to collaborate",
     "requireLogin": "Require sign-in",
     "devices": "Supported Devices",
     "devicesHint": "Adds a device-frame switcher to the preview toolbar. Leave empty to hide."

@@ -33,6 +33,29 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 - 查看等级从低到高为 guest（匿名）、user、admin、root。仅 root 可进入工作区、管理账号及分享。卡片菜单可创建、调整或撤销 `/share/:key` 链接。工作流须先发布，公开页只展示流程图。原 `/workflows/share` 执行页仅限 root。
 - MiniApp 公开页运行受信任的前端代码，访问者可读取分发的源码和资源，请勿在其中包含密钥。分享不授予插件、数据库或工作区 API 权限。用 `await window.AgentSpacesAPI.getCurrentUser()` 读取 `{ id, username, displayName, role }`，对应 `GET /api/auth/me`。账号 ID 为不可变的规范化登录名。显示名称可在注册或账号页设置，留空返回 null。匿名时仅 role 为 guest，其余字段为 null。
 
+### 收件箱与 MiniApp 协同
+
+登录用户可在账号页、工作区和应用预览顶栏查看收件箱。个人消息通过 `POST /api/messages/send` 发送，参数为 `{ to, body, appId? }`。指定来源应用时，双方都需有访问权。MiniApp 调用 `window.AgentSpaces.sendInboxMessage(to, body)` 会自动指定本应用。收件箱和协同成员记录保存在数据目录的 `messages.sqlite`。
+
+应用设置或 `manifest.json` 中的 `allowCollaboration: true` 开启协同 API。已有应用权限的用户可被邀请，协同名单只限制在线状态、项目消息及鼠标，不改变工作区或素材访问权限。应用可提供服务 `collaborationProject({ projectId, title }, ctx)` 核验创建者与项目，只有返回 true 才允许登记。
+
+```js
+const api = window.AgentSpaces.collaboration
+// 创建时从 await api.users() 返回的账号中选择 userIds，先保存项目再登记
+await api.create({ projectId, title, userIds })
+
+// 打开时加入项目中的一个 group，切换前调用 leave()
+if (await api.isMember(projectId)) {
+  const channel = api.join(projectId, 'editor')
+  const off = channel.onMessage(({ from, payload }) => console.log(from.name, payload))
+  channel.setCursors(editorElement) // 默认关闭，传 null 同时停止发送和显示
+  // 在成员上线后调用 channel.send(payload, 可选收件账号)，未就绪时返回 false
+  // 退出编辑区时调用 off() 和 channel.leave()
+}
+```
+
+全局实时通道为 `/ws/users?token=<登录令牌>`，与 root 工作区命令分离。发送 `{"event":"direct","data":{"to":"alice","payload":{"type":"ping"}}}` 可向该账号的在线设备转发 JSON，接收端从 `data.from` 读取服务端确定的身份。每帧最多 32 KiB，实时消息不入库。项目内消息按应用、项目、组隔离，在线头像按项目和账号去重。
+
 ## 本机 Docker 部署
 
 首次安装、NAS 配置、备份和升级回退见 [Docker 部署指南](docs/docker-deployment.md)。

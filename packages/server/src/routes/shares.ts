@@ -2,38 +2,22 @@ import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { join, sep } from 'node:path';
 import { realpathSync } from 'node:fs';
-import { getDataDir, readJsonFile, writeJsonFile } from '../storage/json-store.js';
+import { allowed, canView, sharePath, shares, visibleAppLink, type Share } from '../services/share-access.js';
+import { recheckChannels } from '../ws/users.js';
+import { writeJsonFile } from '../storage/json-store.js';
 import * as apps from '../storage/mini-app-store.js';
 import { getWorkflow } from '../storage/workflow-store.js';
-import { currentUser, listAccounts, roles, type Identity, type Role } from '../services/accounts.js';
+import { currentUser, listAccounts, roles } from '../services/accounts.js';
 
 const router = Router();
-type Share = { kind: 'workflow' | 'miniapp'; id: string; createdAt: string | number; key: string; role: Role; userIds?: string[]; allowAssistant?: boolean };
-const path = () => join(getDataDir(), 'shares.json');
 const activeChats = new Set<() => void>();
 function saveShares(items: Share[]) {
-  writeJsonFile(path(), items);
+  writeJsonFile(sharePath(), items);
+  recheckChannels();
   for (const recheck of activeChats) recheck();
 }
 
-const shares = () => readJsonFile<Share[]>(path()) ?? [];
 const key = () => randomBytes(24).toString('hex');
-const allowed = (role: Role, minimum: Role) => roles.includes(minimum) && roles.indexOf(role) >= roles.indexOf(minimum);
-
-function canView(user: Identity, share: Share) {
-  if (share.userIds === undefined) return allowed(user.role, share.role);
-  return !!user.id && Array.isArray(share.userIds) && share.userIds.includes(user.id);
-}
-
-function visibleAppLink(user: Identity) {
-  const links = new Map(shares().filter(s => s.kind === 'miniapp' && canView(user, s)).map(s => [s.id, s]));
-  return ({ id, enabled, createdAt }: apps.MiniAppProject) => {
-    if (enabled === false) return;
-    if (user.role === 'root') return '/mini-apps-preview/' + encodeURIComponent(id);
-    const link = links.get(id);
-    if (link && link.createdAt === createdAt) return '/share/' + link.key;
-  };
-}
 
 router.get('/mini-apps', (_req, res) => {
   const linkFor = visibleAppLink(res.locals.user);
@@ -276,8 +260,9 @@ router.all(['/:key', '/:key/stats', '/:key/workspace', '/:key/assistant'], async
   const workspaceTicket = app.requireLogin && type === 'react' &&
     (await import('../services/mini-app-services.js')).hasService(id, 'sharedWorkspace')
     ? issueTicket(id, res.locals.token, share.key) : undefined;
+  const messaging = res.locals.user.id ? { messagingAppId: id, allowCollaboration: app.allowCollaboration === true } : {};
   const dist = app.storeDist && apps.readDistBundle(id);
-  if (dist) return void res.json({ kind, name, type, allowAssistant, workspaceTicket, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
+  if (dist) return void res.json({ kind, name, type, ...messaging, allowAssistant, workspaceTicket, compiled: true, sourceCode: dist.code, compiledCss: dist.css });
   const files: Record<string, string> = Object.create(null);
   for (const file of type === 'html' ? [mainFile] : apps.getFileTree(id)) {
     if (file === app.adminView?.file) continue;
@@ -285,7 +270,7 @@ router.all(['/:key', '/:key/stats', '/:key/workspace', '/:key/assistant'], async
     source(id, file);
     files[file] = apps.readFile(id, file) ?? '';
   }
-  res.json({ kind, name, type, allowAssistant, workspaceTicket, mainFile, files, sourceCode: files[mainFile],
+  res.json({ kind, name, type, ...messaging, allowAssistant, workspaceTicket, mainFile, files, sourceCode: files[mainFile],
     ticket: type === 'html' ? issueTicket(id, role === 'guest' ? '' : res.locals.token, share.key) : undefined });
 });
 export default router;

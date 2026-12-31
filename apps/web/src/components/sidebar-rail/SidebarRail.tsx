@@ -1,3 +1,4 @@
+import { Inbox } from '@/components/inbox';
 import {
   lazy,
   Suspense,
@@ -824,6 +825,7 @@ export function SidebarRail() {
                   </li>
                 </ol>
               </nav>
+              <Inbox />
               <Tooltip
                 side="bottom"
                 content={

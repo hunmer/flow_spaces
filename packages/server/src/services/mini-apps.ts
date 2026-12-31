@@ -128,6 +128,7 @@ export function createProject(input: {
   type: 'react' | 'html';
   tags?: string[];
   requireLogin?: boolean;
+  allowCollaboration?: boolean;
 }): MiniAppProject {
   const mainFile = input.type === 'react' ? 'index.jsx' : 'index.html';
   const claudeMd = `# ${input.name}
@@ -201,7 +202,7 @@ export default App;
 
 export function updateProject(
   projectId: string,
-  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
+  updates: Partial<Pick<MiniAppProject, 'name' | 'description' | 'tags' | 'enabledPlugins' | 'pluginConfigSchemes' | 'agentConfigId' | 'agentChatPlacement' | 'enabled' | 'requireLogin' | 'allowCollaboration' | 'mainFile' | 'icon' | 'avatarUrl' | 'backgroundUrl' | 'devices'>>,
 ): MiniAppProject {
   return store.updateProject(projectId, updates);
 }
@@ -401,6 +402,7 @@ export async function importZip(
       pagedConfigs: projectManifest.pagedConfigs,
       enabledWorkflows: projectManifest.enabledWorkflows,
       requireLogin: projectManifest.requireLogin,
+      allowCollaboration: projectManifest.allowCollaboration,
       enableAgents: projectManifest.enableAgents,
       agents: projectManifest.agents,
       agentPermissions: projectManifest.agentPermissions,
@@ -486,6 +488,7 @@ export async function installFromStore(input: {
     pagedConfigs?: string[];
     enabledWorkflows?: string[];
     requireLogin?: boolean;
+    allowCollaboration?: boolean;
     mainFile?: string;
   };
   files: StoreFileEntry[];
@@ -536,6 +539,7 @@ export async function installFromStore(input: {
     version: manifest.version ?? remoteManifest.version,
     tags: manifest.tags ?? remoteManifest.tags,
     requireLogin: manifest.requireLogin ?? remoteManifest.requireLogin,
+    allowCollaboration: manifest.allowCollaboration ?? remoteManifest.allowCollaboration,
     enabledPlugins: existing ? undefined : manifest.enabledPlugins ?? remoteManifest.enabledPlugins,
     pagedConfigs: manifest.pagedConfigs ?? remoteManifest.pagedConfigs,
     enabledWorkflows: existing ? undefined : manifest.enabledWorkflows ?? remoteManifest.enabledWorkflows,
@@ -595,6 +599,7 @@ export async function installFromStore(input: {
     id: project.id, name: project.name,
     adminView: downloadedManifest.adminView,
     requireLogin: downloadedManifest.requireLogin ?? manifest.requireLogin,
+    allowCollaboration: downloadedManifest.allowCollaboration ?? manifest.allowCollaboration,
     enabledPlugins: downloadedManifest.enabledPlugins ?? manifest.enabledPlugins,
     enabledWorkflows: downloadedManifest.enabledWorkflows ?? manifest.enabledWorkflows,
     storeUrl: input.storeUrl ?? base,

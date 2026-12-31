@@ -68,7 +68,7 @@ export function MiniAppEditor({ projectId }: MiniAppEditorProps) {
         route: readInitialRoute() || '/',
         params: {} as Record<string, unknown>,
     }));
-    const host = useMiniAppHostApi(projectId, runtimeContext);
+    const host = useMiniAppHostApi(projectId, runtimeContext, project?.allowCollaboration === true);
 
     const filesContentRef = useRef<Record<string, string>>({});
     const fileMtimeRef = useRef<Record<string, number>>({});
