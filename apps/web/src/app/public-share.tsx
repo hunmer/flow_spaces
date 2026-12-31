@@ -51,13 +51,15 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
     ...messaging?.api,
     ...(ticket && createSharedApi(shareKey, ticket)), ...assistant?.host,
   } : undefined, [shareKey, ticket, assistant, messaging]);
-  const [username, setUsername] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean>();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     sdk.auth.me().then(user => {
-      if (!controller.signal.aborted) setUsername(user.displayName || user.username);
-    }).catch(() => {});
+      if (!controller.signal.aborted) setSignedIn(!!user.id);
+    }).catch(() => {
+      if (!controller.signal.aborted) setSignedIn(false);
+    });
     fetch(resolveServerAssetUrl('/api/shares/' + encodeURIComponent(shareKey)), {
       headers: authHeaders(), signal: controller.signal,
     }).then(async res => {
@@ -82,7 +84,7 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
   return (
     <main className="flex h-full flex-col bg-background-primary-default text-text-primary">
       <MiniAppPreviewHeader
-        showInbox={!!username}
+        showInbox={signedIn === true}
         title={content?.name ?? 'Flow Spaces'}
         theme={content?.kind === 'miniapp' ? theme : undefined}
         reloading={!content && !error}
@@ -92,11 +94,6 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
           setAssistantOpen(false);
           setRevision(value => value + 1);
         }}
-        start={
-          <ButtonLink variant="ghost" size="small" className="min-w-0 max-w-full" href="/account">
-            <bdi className="truncate">{username ?? '账号'}</bdi>
-          </ButtonLink>
-        }
       >
         {assistant && (
           <Suspense fallback={null}>
@@ -104,7 +101,9 @@ export default function PublicShare({ shareKey }: { shareKey: string }) {
               dockOpen={assistantOpen} onToggleDock={() => setAssistantOpen(open => !open)} />
           </Suspense>
         )}
-        <ButtonLink variant="secondary" size="small" href={loginHrefWithRef()}>{username ? '切换账号' : '登录 / 注册'}</ButtonLink>
+        {signedIn === false && (
+          <ButtonLink variant="secondary" size="small" href={loginHrefWithRef()}>登录 / 注册</ButtonLink>
+        )}
       </MiniAppPreviewHeader>
       {error && <p role="alert" className="p-6 text-center text-body-regular">{error}</p>}
       <div className="relative flex min-h-0 flex-1">
