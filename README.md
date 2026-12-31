@@ -37,7 +37,7 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 
 登录用户可在账号页、工作区和应用预览顶栏查看收件箱。个人消息通过 `POST /api/messages/send` 发送，参数为 `{ to, body, appId? }`。指定来源应用时，双方都需有访问权。MiniApp 调用 `window.AgentSpaces.sendInboxMessage(to, body)` 会自动指定本应用。收件箱和协同成员记录保存在数据目录的 `messages.sqlite`。
 
-应用设置或 `manifest.json` 中的 `allowCollaboration: true` 开启协同 API。已有应用权限的用户可被邀请，协同名单只限制在线状态、项目消息及鼠标，不改变工作区或素材访问权限。应用可提供服务 `collaborationProject({ projectId, title }, ctx)` 核验创建者与项目，只有返回 true 才允许登记。
+应用设置或 `manifest.json` 中的 `allowCollaboration: true` 开启协同 API。已有应用权限的用户可被邀请，协同名单限制在线状态、项目消息、鼠标和实时文档同步，不改变工作区或素材访问权限。应用可提供服务 `collaborationProject({ projectId, title }, ctx)` 核验创建者与项目，只有返回 true 才允许登记。
 
 ```js
 const api = window.AgentSpaces.collaboration
@@ -53,6 +53,8 @@ if (await api.isMember(projectId)) {
   // 退出编辑区时调用 off() 和 channel.leave()
 }
 ```
+
+用 `channel.sync({ documentId, fields, collections, initial, onChange })` 开启实时编辑。不同字段独立合并，同一字段默认以后提交的值覆盖。宿主支持托管文档及已有 SQLite 项目库。见 [MiniApp 实时协同开发指南](docs/miniapp/collaboration.md) 和 [协同清单示例](docs/miniapp/examples/collaboration/)。
 
 全局实时通道为 `/ws/users?token=<登录令牌>`，与 root 工作区命令分离。发送 `{"event":"direct","data":{"to":"alice","payload":{"type":"ping"}}}` 可向该账号的在线设备转发 JSON，接收端从 `data.from` 读取服务端确定的身份。每帧最多 32 KiB，实时消息不入库。项目内消息按应用、项目、组隔离，在线头像按项目和账号去重。
 

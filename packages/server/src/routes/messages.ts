@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listAccounts, type Identity } from '../services/accounts.js';
+import { currentUser, listAccounts, type Identity } from '../services/accounts.js';
 import { shares, visibleAppLink } from '../services/share-access.js';
 import { getProject, listProjects, type MiniAppProject } from '../storage/mini-app-store.js';
 import { deliver, inbox, isMember, markRead, unread } from '../storage/messages.js';
@@ -71,6 +71,25 @@ router.get('/apps/:id/users', (_req, res) => {
 
 router.get('/apps/:id/projects/:project', (req, res) => {
   res.json({ member: isMember(res.locals.app, req.params.project, res.locals.user.id) });
+});
+
+router.post('/apps/:id/projects/:project/sync', async (req, res) => {
+  const user: Identity = res.locals.user;
+  const app: MiniAppProject = res.locals.app;
+  const project = req.params.project;
+  if (!isMember(app, project, user.id!)) return void res.sendStatus(403);
+  const { syncDocument } = await import('../services/document-sync.js');
+  try {
+    const result = await syncDocument(app, user, project, req.body, () => {
+      const current = getProject(app.id);
+      const caller = currentUser(res.locals.token);
+      return caller.id === user.id && current?.allowCollaboration === true && current.createdAt === app.createdAt
+        && !!visibleAppLink(caller)(current) && isMember(current, project, user.id!);
+    });
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : '协同保存失败' });
+  }
 });
 
 router.post('/apps/:id/projects', async (req, res) => {

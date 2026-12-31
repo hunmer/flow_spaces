@@ -1,3 +1,4 @@
+import type { SyncPacket } from '@flow-spaces/shared';
 import { WebSocket, WebSocketServer } from 'ws';
 import { currentUser, executionCaller, onSessionRevoked, type Identity } from '../services/accounts.js';
 import { visibleAppLink } from '../services/share-access.js';
@@ -20,6 +21,15 @@ function send(client: Client, event: string, data: unknown) {
 
 export function notifyInbox(id: string) {
   for (const client of clients) if (client.user.id === id) send(client, 'inbox', null);
+}
+
+// A document belongs to the project, across cursor groups and devices of the same account.
+export function documentChanged(key: string, projectId: string, documentId: string, change: SyncPacket) {
+  const packet = Buffer.byteLength(JSON.stringify(change)) > 24 * 1024 ? { revision: change.revision } : change;
+  for (const client of clients) {
+    if (client.channel?.key !== key || client.channel.projectId !== projectId) continue;
+    send(client, 'document', { appId: client.channel.appId, projectId, documentId, ...packet });
+  }
 }
 
 function sameProject(a: Channel, b?: Channel) {

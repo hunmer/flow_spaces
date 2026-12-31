@@ -2,6 +2,8 @@
 
 React 应用在 `manifest.json` 中指定 `type: "react"` 及相对 `src/` 的 `mainFile`，例如 `index.tsx`。入口默认导出组件，宿主提供 React 并负责挂载。HTML 应用保留原入口，跳过构建。
 
+需要多人编辑时，参考 [实时协同开发指南](collaboration.md) 和 [协同清单示例](examples/collaboration/)。使用自有数据库时，发布清单需包含提供 `collaborationAdapter` 的服务源码。
+
 安装应用依赖后，在已安装依赖的 Flow Spaces 根目录执行以下命令。
 
 ```sh

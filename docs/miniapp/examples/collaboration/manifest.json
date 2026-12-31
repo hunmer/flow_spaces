@@ -1,0 +1,9 @@
+{
+  "id": "collaboration_example",
+  "name": "协同清单示例",
+  "version": "1.0.0",
+  "type": "react",
+  "mainFile": "index.jsx",
+  "requireLogin": true,
+  "allowCollaboration": true
+}

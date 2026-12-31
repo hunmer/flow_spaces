@@ -9,6 +9,7 @@ import { WebSocket } from 'ws';
 import { register, startSession, logout } from '../src/services/accounts.js';
 import { authMiddleware } from '../src/middleware/auth.js';
 import { createProject, updateProject } from '../src/storage/mini-app-store.js';
+import { closeProjectDbs } from '../src/storage/mini-app-db.js';
 import shares from '../src/routes/shares.js';
 import messages from '../src/routes/messages.js';
 import { createUserSockets, recheckChannels } from '../src/ws/users.js';
@@ -27,6 +28,7 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   server.on('upgrade', (req, stream, head) => sockets.handleUpgrade(req, stream, head, ws => sockets.emit('connection', ws, req)));
   t.after(() => {
     for (const ws of sockets.clients) ws.terminate();
+    closeProjectDbs('board');
     sockets.close();
     server.close();
     process.env = original;
@@ -107,6 +109,21 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   b.send('join', { ...room, group: 'other' });
   assert.equal((await a.next('presence')).users.length, 2);
   await b.next('presence');
+  const path = base + 'projects/p/sync';
+  const read = { documentId: 'doc', mode: 'managed', schema: { fields: ['title'], collections: {} }, revision: -1 };
+  await call(root, path, read, 403);
+  await call(bob, base + 'projects/other/sync', read, 403);
+  assert.equal((await call(bob, path, { ...read, initial: { title: 'A', local: true } })).data.local, undefined);
+  const change = { ...read, requestId: '1', revision: 0, operations: [{ op: 'set', field: 'title', value: 'B' }] };
+  assert.equal((await call(alice, path, change)).revision, 1);
+  assert.equal((await a.next('document')).revision, 1);
+  // Document state crosses cursor groups. Untrusted user messages cannot forge revision events.
+  assert.equal((await b.next('document')).operations[0].value, 'B');
+  a.send('document', { ...room, revision: 99 });
+  assert.equal((await call(bob, path, read)).data.title, 'B');
+  assert.equal((await call(alice, path, change)).revision, 1);
+  assert.equal((await call(bob, path, { ...read, documentId: 'another' })).revision, 0);
+  await call(bob, path, { ...read, schema: { fields: ['other'], collections: {} } }, 400);
   const point = { ...room, payload: { x: 0.3, y: 0.5 } };
   a.send('cursor', point);
   a.send('message', { ...room, payload: 'wrong group' });
@@ -131,6 +148,7 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   assert.equal((await b.next('presence')).users.length, 1);
   await call(root, 'share', { userIds: ['alice'] });
   await b.next('denied');
+  await call(bob, path, read, 403);
   assert.equal((await call(bob, 'inbox')).messages[1].href, undefined);
   a.events.length = 0;
   a.send('join', room);

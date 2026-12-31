@@ -1,3 +1,5 @@
+import type { SyncPacket, SyncRequest, SyncData } from '@flow-spaces/shared';
+import { commitDocument, createDocumentSync, rebaseDocument, type DocumentOptions } from './document-sync';
 import { create } from 'zustand';
 import { fetchWithAuth, getToken } from './auth';
 import { getActiveServerUrl } from './server';
@@ -28,9 +30,14 @@ export async function messages<T>(path: string, data?: object): Promise<T> {
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw Error(error?.error || '消息服务不可用，请检查账号与应用权限');
+    throw Object.assign(Error(error?.error || '消息服务不可用，请检查账号与应用权限'), { status: response.status });
   }
   return response.json();
+}
+
+function transport(appId: string, projectId: string) {
+  const path = 'apps/' + encodeURIComponent(appId) + '/projects/' + encodeURIComponent(projectId) + '/sync';
+  return (input: SyncRequest) => messages<SyncPacket>(path, input);
 }
 
 let active: (() => void) | undefined;
@@ -41,6 +48,12 @@ function join(appId: string, projectId: string, group: string) {
   const matches = (msg: Envelope) => msg.appId === appId && msg.projectId === projectId && msg.group === group;
   const listeners = new Set<(msg: Envelope) => void>();
   let cursors: ReturnType<typeof shareCursors> | undefined;
+  const documents = new Map<string, ReturnType<typeof createDocumentSync>>();
+  function reload() {
+    if (!document.hidden) for (const doc of documents.values()) doc.reload();
+  }
+  document.addEventListener('visibilitychange', reload);
+  window.addEventListener('online', reload);
   let ready = false;
   const connect = () => socket.send('join', { ...room, cursors: !!cursors });
   function clear() {
@@ -51,12 +64,21 @@ function join(appId: string, projectId: string, group: string) {
   const off = [
     socket.on('connected', connect),
     socket.on('disconnected', clear),
-    socket.on('denied', data => { if (matches(data as Envelope)) leave(); }),
+    socket.on('denied', data => {
+      if (!matches(data as Envelope)) return;
+      for (const doc of documents.values()) doc.deny();
+      leave();
+    }),
     socket.on('presence', data => {
       const msg = data as Envelope & { users: Member[] };
       if (!matches(msg)) return;
+      if (!ready) reload();
       ready = true;
       usePresence.setState({ users: msg.users });
+    }),
+    socket.on('document', data => {
+      const packet = data as SyncPacket & { appId: string; projectId: string; documentId: string };
+      if (packet.appId === appId && packet.projectId === projectId) documents.get(packet.documentId)?.receive(packet);
     }),
     socket.on('message', data => {
       const msg = data as Envelope;
@@ -72,6 +94,9 @@ function join(appId: string, projectId: string, group: string) {
     active = undefined;
     socket.send('leave', room);
     off.forEach(unsubscribe => unsubscribe());
+    document.removeEventListener('visibilitychange', reload);
+    window.removeEventListener('online', reload);
+    for (const doc of documents.values()) doc.api.destroy();
     listeners.clear();
     clear();
     cursors?.dispose();
@@ -81,6 +106,14 @@ function join(appId: string, projectId: string, group: string) {
   if (socket.connected) connect();
   return {
     leave,
+    sync(options: DocumentOptions) {
+      if (active !== leave) throw Error('协同频道已退出');
+      const id = options.documentId;
+      if (documents.has(id)) throw Error('协同文档已打开');
+      const doc = createDocumentSync(options, transport(appId, projectId), () => documents.delete(id));
+      documents.set(id, doc);
+      return doc.api;
+    },
     setCursors(element: HTMLElement | null) {
       if (active !== leave) return;
       cursors?.dispose();
@@ -111,6 +144,9 @@ export function createMiniAppMessaging(appId: string, enabled: boolean) {
         users: () => messages<Member[]>(path + 'users'),
         create: (input: { projectId: string; title: string; userIds: string[] }) => messages(path + 'projects', input),
         isMember: async (id: string) => (await messages<{ member: boolean }>(path + 'projects/' + encodeURIComponent(id))).member,
+        rebase: rebaseDocument,
+        commit: (id: string, options: DocumentOptions, before: SyncData, after: SyncData) =>
+          commitDocument(options, before, after, transport(appId, id)),
         join(projectId: string, group: string) {
           channel = join(appId, projectId, group);
           return channel;
