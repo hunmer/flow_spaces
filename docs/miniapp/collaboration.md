@@ -80,6 +80,8 @@ async function openChecklist(projectId, render, showError) {
 
 当窗口大小、分栏比例或滚动位置可能不同时，在控件或区域上添加稳定且唯一的 `data-cursor-anchor`，例如 `<button data-cursor-anchor="play">播放</button>`。鼠标位置会按最近的锚点换算到对方的同名控件内。锚点 ID 最长 160 个字符，会发给同组成员，请勿使用隐私数据。未标记或接收端找不到对应锚点时，沿用整个共享区域的比例坐标。
 
+独立滚动区在实际滚动的元素上声明 `data-cursor-scroll`，例如 `<div data-cursor-scroll="assets" style={{ overflow: 'auto', height: 400 }}>…</div>`。每个滚动区的 ID 须在共享区域内唯一、两端一致，且不超过 160 个字符。滚动时即使鼠标静止也会刷新位置。视区外的鼠标在对应边缘显示姓名和指示线，点击后只滚动这个区域。滚动区内部可继续用 `data-cursor-anchor` 标记卡片，未找到卡片时先按内容宽高比例定位。宿主 `Masonry` 的 `getMeta` 可返回 `cursorAnchor`，把锚点放在一直存在的卡片占位框上，懒加载时同样可定位。
+
 ## 接入已有 SQLite 项目库
 
 应用在 `src/services/` 下默认导出 `collaborationAdapter` 时，客户端统一使用 `mode: 'adapter'`。示例假定已创建 `notes(id, body)` 并已保存项目，正文只有标题和卡片。服务端自行校验项目和文档的对应关系及业务约束。

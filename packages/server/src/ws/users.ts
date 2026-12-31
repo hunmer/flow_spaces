@@ -120,10 +120,15 @@ function receive(client: Client, event: string, data: Record<string, unknown>) {
     if (!cursorPoint(payload)) return;
     const { x, y } = payload;
     const anchor = 'anchor' in payload && payload.anchor;
+    const scroll = 'scroll' in payload && payload.scroll;
+    const point: Record<string, unknown> = { x, y };
     if (cursorPoint(anchor) && 'id' in anchor && valid(anchor.id)) {
-      return relay(client, event, { x, y, anchor: { id: anchor.id, x: anchor.x, y: anchor.y } });
+      point.anchor = { id: anchor.id, x: anchor.x, y: anchor.y };
     }
-    relay(client, event, { x, y });
+    if (cursorPoint(scroll) && 'id' in scroll && valid(scroll.id) && 'view' in scroll && cursorPoint(scroll.view)) {
+      point.scroll = { id: scroll.id, x: scroll.x, y: scroll.y, view: { x: scroll.view.x, y: scroll.view.y } };
+    }
+    relay(client, event, point);
   }
 }
 

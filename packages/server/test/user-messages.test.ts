@@ -166,6 +166,11 @@ test('authenticated inbox, project membership, scoped relays and revocation', { 
   assert.deepEqual((await b.next('cursor')).payload, { ...point.payload, anchor });
   a.send('cursor', { ...room, payload: { ...point.payload, anchor: { ...anchor, y: -1 } } });
   assert.deepEqual((await b.next('cursor')).payload, point.payload);
+  const scroll = { id: 'library', x: 0.3, y: 0.85, view: { x: 0.3, y: 0.2 } };
+  a.send('cursor', { ...room, payload: { ...point.payload, anchor, scroll: { ...scroll, extra: true } } });
+  assert.deepEqual((await b.next('cursor')).payload, { ...point.payload, anchor, scroll });
+  a.send('cursor', { ...room, payload: { ...point.payload, scroll: { ...scroll, view: { x: 2, y: 0 } } } });
+  assert.deepEqual((await b.next('cursor')).payload, point.payload);
   a.send('leave', {});
   assert.equal((await b.next('cursor')).payload, null);
   assert.equal((await b.next('presence')).users.length, 1);

@@ -40,6 +40,8 @@ export interface MasonryItemMeta {
   height?: number
   /** 进入视窗才渲染内容（懒加载），默认 false */
   lazy?: boolean
+  /** 将协同鼠标定位到布局占位框，内容尚未加载时也可定位。 */
+  cursorAnchor?: string
 }
 
 export interface MasonrySortOption<T> {
@@ -133,6 +135,7 @@ interface PlacedItem<T> {
   width: number
   height: number
   lazy: boolean
+  cursorAnchor?: string
 }
 
 /** 贪心布局：每个 item 放到连续 colSpan 列中"当前最矮"的位置 */
@@ -190,6 +193,7 @@ function layout<T>(
       width,
       height,
       lazy: !!meta.lazy,
+      cursorAnchor: meta.cursorAnchor,
     })
   })
 
@@ -384,6 +388,7 @@ export function Masonry<T>(props: MasonryProps<T>) {
         {placed.map((p, i) => (
           <motion.div
             key={p.key}
+            data-cursor-anchor={p.cursorAnchor}
             layout={layoutTransition}
             initial={enterEnabled ? enterFrom : false}
             animate={{ opacity: 1, y: 0, scale: 1 }}
