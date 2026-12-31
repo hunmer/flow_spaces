@@ -28,13 +28,16 @@ export function Inbox() {
   if (!getToken()) return null;
   const label = unread ? '收件箱，' + unread + ' 条未读' : '收件箱';
   return (
-    <Button variant="ghost" size="icon" className="relative size-7" title={label} aria-label={label}
-      onClick={() => openInbox()}>
-      <RiInboxLine className="size-4" />
-      {unread > 0 && <span className="absolute -end-1 -top-1 rounded-full bg-accent-600 px-1 text-caption-2-bold text-text-white">
+    <span className="relative inline-flex shrink-0">
+      <Button variant="ghost" size="icon" className="size-7" title={label} aria-label={label}
+        onClick={() => openInbox()}>
+        <RiInboxLine className="size-4" />
+      </Button>
+      {unread > 0 && <span aria-hidden="true"
+        className="pointer-events-none absolute -end-2 -top-1.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-600 px-1 text-caption-2-bold text-text-white">
         {unread > 99 ? '99+' : unread}
       </span>}
-    </Button>
+    </span>
   );
 }
 
