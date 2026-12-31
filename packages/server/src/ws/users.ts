@@ -83,6 +83,11 @@ export function recheckChannels() {
   }
 }
 
+function cursorPoint(value: unknown): value is { x: number; y: number } {
+  return !!value && typeof value === 'object' && 'x' in value && 'y' in value &&
+    [value.x, value.y].every(n => typeof n === 'number' && n >= 0 && n <= 1);
+}
+
 const valid = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 160;
 function receive(client: Client, event: string, data: Record<string, unknown>) {
   if (event === 'leave') return leave(client);
@@ -112,9 +117,13 @@ function receive(client: Client, event: string, data: Record<string, unknown>) {
   }
   if (event === 'cursor' && room.cursors) {
     if (payload === null) return relay(client, event, null);
-    if (!payload || typeof payload !== 'object' || !('x' in payload && 'y' in payload)) return;
+    if (!cursorPoint(payload)) return;
     const { x, y } = payload;
-    if ([x, y].every(n => typeof n === 'number' && n >= 0 && n <= 1)) relay(client, event, { x, y });
+    const anchor = 'anchor' in payload && payload.anchor;
+    if (cursorPoint(anchor) && 'id' in anchor && valid(anchor.id)) {
+      return relay(client, event, { x, y, anchor: { id: anchor.id, x: anchor.x, y: anchor.y } });
+    }
+    relay(client, event, { x, y });
   }
 }
 

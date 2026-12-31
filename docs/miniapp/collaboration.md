@@ -78,6 +78,8 @@ async function openChecklist(projectId, render, showError) {
 - 收到跳号或大于 24 KiB 的增量通知、重新连线、页面恢复可见时，客户端拉取最新快照并叠加尚未提交的本地编辑。网络失败会退避重试。待提交内容只保存在内存中，离线刷新或强制关闭页面可能丢失。
 - 临时消息使用 `room.send(payload, to?)` 和 `room.onMessage(listener)`。鼠标共享默认关闭，在编辑区调用 `room.setCursors(element)`，传入 `null` 暂停。两者均不写入文档。
 
+当窗口大小、分栏比例或滚动位置可能不同时，在控件或区域上添加稳定且唯一的 `data-cursor-anchor`，例如 `<button data-cursor-anchor="play">播放</button>`。鼠标位置会按最近的锚点换算到对方的同名控件内。锚点 ID 最长 160 个字符，会发给同组成员，请勿使用隐私数据。未标记或接收端找不到对应锚点时，沿用整个共享区域的比例坐标。
+
 ## 接入已有 SQLite 项目库
 
 应用在 `src/services/` 下默认导出 `collaborationAdapter` 时，客户端统一使用 `mode: 'adapter'`。示例假定已创建 `notes(id, body)` 并已保存项目，正文只有标题和卡片。服务端自行校验项目和文档的对应关系及业务约束。

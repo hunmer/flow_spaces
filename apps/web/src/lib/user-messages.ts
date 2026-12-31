@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { fetchWithAuth, getToken } from './auth';
 import { getActiveServerUrl } from './server';
 import { WorkspaceWS } from './ws';
-import { shareCursors } from '@/components/mini-apps/shared-cursors';
+import { shareCursors, type CursorPoint } from '@/components/mini-apps/shared-cursors';
 
 export type Member = { id: string; name: string; avatarUrl?: string };
 type UserEvent = 'direct' | 'join' | 'leave' | 'message' | 'cursor' | 'cursors';
@@ -89,7 +89,7 @@ function join(appId: string, projectId: string, group: string) {
     }),
     socket.on('cursor', data => {
       const msg = data as Envelope;
-      if (ready && matches(msg)) cursors?.receive(msg.from, msg.payload as { x: number; y: number } | null);
+      if (ready && matches(msg)) cursors?.receive(msg.from, msg.payload as CursorPoint | null);
     }),
   ];
   function leave() {
