@@ -47,6 +47,7 @@ function join(appId: string, projectId: string, group: string) {
   const room = { appId, projectId, group };
   const matches = (msg: Envelope) => msg.appId === appId && msg.projectId === projectId && msg.group === group;
   const listeners = new Set<(msg: Envelope) => void>();
+  const revoked = new Set<() => void>();
   let cursors: ReturnType<typeof shareCursors> | undefined;
   const documents = new Map<string, ReturnType<typeof createDocumentSync>>();
   function reload() {
@@ -66,8 +67,10 @@ function join(appId: string, projectId: string, group: string) {
     socket.on('disconnected', clear),
     socket.on('denied', data => {
       if (!matches(data as Envelope)) return;
-      for (const doc of documents.values()) doc.deny();
+      if (!revoked.size) for (const doc of documents.values()) doc.deny();
+      const listeners = [...revoked];
       leave();
+      for (const listener of listeners) listener();
     }),
     socket.on('presence', data => {
       const msg = data as Envelope & { users: Member[] };
@@ -98,6 +101,7 @@ function join(appId: string, projectId: string, group: string) {
     window.removeEventListener('online', reload);
     for (const doc of documents.values()) doc.api.destroy();
     listeners.clear();
+    revoked.clear();
     clear();
     cursors?.dispose();
     cursors = undefined;
@@ -122,6 +126,10 @@ function join(appId: string, projectId: string, group: string) {
       }) : undefined;
       socket.send('cursors', { ...room, enabled: !!cursors });
     },
+    onRevoked(listener: () => void) {
+      revoked.add(listener);
+      return () => { revoked.delete(listener); };
+    },
     onMessage(listener: (msg: Envelope) => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -136,6 +144,8 @@ function join(appId: string, projectId: string, group: string) {
 
 export function createMiniAppMessaging(appId: string, enabled: boolean) {
   const path = 'apps/' + encodeURIComponent(appId) + '/';
+  const projectPath = (id: string) => path + 'projects/' + encodeURIComponent(id);
+  const project = (id: string) => messages<{ member: boolean; owner: boolean; userIds?: string[] }>(projectPath(id));
   let channel: ReturnType<typeof join> | undefined;
   return {
     api: {
@@ -143,7 +153,10 @@ export function createMiniAppMessaging(appId: string, enabled: boolean) {
       collaboration: enabled ? {
         users: () => messages<Member[]>(path + 'users'),
         create: (input: { projectId: string; title: string; userIds: string[] }) => messages(path + 'projects', input),
-        isMember: async (id: string) => (await messages<{ member: boolean }>(path + 'projects/' + encodeURIComponent(id))).member,
+        project,
+        isMember: async (id: string) => (await project(id)).member,
+        updateMembers: (id: string, title: string, userIds: string[]) => messages(projectPath(id) + '/members', { title, userIds }),
+        close: (id: string) => messages(projectPath(id) + '/close', {}),
         rebase: rebaseDocument,
         commit: (id: string, options: DocumentOptions, before: SyncData, after: SyncData) =>
           commitDocument(options, before, after, transport(appId, id)),

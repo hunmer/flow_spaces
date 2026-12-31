@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { currentUser, listAccounts, type Identity } from '../services/accounts.js';
 import { shares, visibleAppLink } from '../services/share-access.js';
 import { getProject, listProjects, type MiniAppProject } from '../storage/mini-app-store.js';
-import { deliver, inbox, isMember, markRead, unread } from '../storage/messages.js';
-import { notifyInbox } from '../ws/users.js';
+import { closeCollaboration, collaborationInfo, deliver, inbox, isMember, markRead, unread } from '../storage/messages.js';
+import { notifyInbox, recheckChannels } from '../ws/users.js';
 
 const router = Router();
 const validId = (id: unknown): id is string => typeof id === 'string' && !!id.trim() && id.length <= 160;
@@ -19,8 +19,8 @@ function inboxHref(href?: string, project?: string) {
   return url.pathname + url.search;
 }
 
-function sendLetters(sender: string, recipients: string[], body: string, app?: MiniAppProject, project?: string) {
-  const letters = deliver(sender, recipients, body, app, project);
+function sendLetters(sender: string, recipients: string[], body: string, app?: MiniAppProject, project?: string, update = false) {
+  const letters = deliver(sender, recipients, body, app, project, update);
   if (!letters) return false;
   for (const { recipient, id } of letters) {
     notifyInbox(recipient, user => ({
@@ -86,7 +86,15 @@ router.get('/apps/:id/users', (_req, res) => {
 });
 
 router.get('/apps/:id/projects/:project', (req, res) => {
-  res.json({ member: isMember(res.locals.app, req.params.project, res.locals.user.id) });
+  res.json(collaborationInfo(res.locals.app, req.params.project, res.locals.user.id));
+});
+
+router.post('/apps/:id/projects/:project/close', (req, res) => {
+  if (!closeCollaboration(res.locals.app, req.params.project, res.locals.user.id)) {
+    return void res.status(403).json({ error: '仅创建人可关闭项目协同' });
+  }
+  recheckChannels();
+  res.json({ ok: true });
 });
 
 router.post('/apps/:id/projects/:project/sync', async (req, res) => {
@@ -108,10 +116,15 @@ router.post('/apps/:id/projects/:project/sync', async (req, res) => {
   }
 });
 
-router.post('/apps/:id/projects', async (req, res) => {
+router.post(['/apps/:id/projects', '/apps/:id/projects/:project/members'], async (req, res) => {
   const user: Identity = res.locals.user;
   const app: MiniAppProject = res.locals.app;
-  const { projectId, title, userIds } = req.body ?? {};
+  const { title, userIds } = req.body ?? {};
+  const update = req.params.project !== undefined;
+  const projectId = update ? req.params.project : req.body?.projectId;
+  if (update && !collaborationInfo(app, projectId, user.id!).owner) {
+    return void res.status(403).json({ error: '仅创建人可修改协同成员' });
+  }
   if (!validId(projectId) || !validId(title) || !Array.isArray(userIds) || !userIds.length || userIds.length > 100) {
     return void res.status(400).json({ error: '请填写项目名称并选择 1 至 100 位协同成员' });
   }
@@ -120,7 +133,7 @@ router.post('/apps/:id/projects', async (req, res) => {
   // Apps with their own project store can verify ownership before registering a channel.
   if (hasService(app.id, 'collaborationProject')) {
     const verified = await invokeService(app.id, 'collaborationProject', { projectId, title }, user).catch(() => false);
-    if (verified !== true) return void res.status(403).json({ error: '仅创建人可开启项目协同，请确认项目已保存' });
+    if (verified !== true) return void res.status(403).json({ error: '仅创建人可管理项目协同，请确认项目已保存' });
   }
   const current = getProject(app.id);
   const allowed = new Set(candidates(app, user).map(u => u.id));
@@ -128,9 +141,10 @@ router.post('/apps/:id/projects', async (req, res) => {
     || !members.every(id => validId(id) && allowed.has(id))) {
     return void res.status(403).json({ error: '请选择已获应用访问权限的其他用户' });
   }
-  if (!sendLetters(user.id!, members, '你已加入 ' + (user.displayName || user.id) + ' 的协同项目「' + title + '」', app, projectId)) {
+  if (!sendLetters(user.id!, members, '你已加入 ' + (user.displayName || user.id) + ' 的协同项目「' + title + '」', app, projectId, update)) {
     return void res.status(409).json({ error: '项目已开启协同' });
   }
+  if (update) recheckChannels();
   res.json({ ok: true });
 });
 

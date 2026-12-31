@@ -8,6 +8,8 @@
 
 - 新建时从 `await api.users()` 选出 1 至 100 名已有应用访问权的其他账号。生成稳定且唯一的项目 ID，调用 `await api.create({ projectId, title, userIds })`。创建者自动加入，其他成员收到加入通知。通知链接通过查询参数 `boardId` 传递项目 ID。
 - 有项目库的应用应先保存项目，并提供服务 `collaborationProject({ projectId, title }, ctx)`，核实创建者与项目，返回 `true` 后才允许登记。
+- `await api.project(projectId)` 返回当前账号的 member、owner。仅创建者还会收到不含自己的 userIds。创建者调用 `await api.updateMembers(projectId, title, userIds)` 替换名单（1 至 100 人），只有新增成员收到邀请。保存项目后再调用，标题须与项目一致。
+- 创建者先等待文档 flush，再调用 `await api.close(projectId)` 关闭协同。保留项目、文档及工作区权限，所有成员退出频道。可以再次 create。通过 `room.onRevoked(callback)` 处理移除、关闭或权限失效，回调时文档已销毁，需要由应用接管保存和提示。
 - 打开时通过 `await api.isMember(projectId)` 判断是否加入。服务端独立检查身份、应用访问权、协同开关及成员资格。原有工作区和素材权限不变。
 - 每个页面同时保留一个活动频道，加入其他频道会退出旧频道。组名只隔离鼠标和临时 JSON 消息。文档按应用、项目、文档 ID 隔离，同一项目的不同组和同账号的多台设备可以编辑同一文档。
 

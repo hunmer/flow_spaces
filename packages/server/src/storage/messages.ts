@@ -31,7 +31,22 @@ export function isMember(app: MiniAppProject, project: string, id: string) {
   });
 }
 
-export function deliver(sender: string, recipients: string[], body: string, app?: MiniAppProject, project?: string) {
+export function collaborationInfo(app: MiniAppProject, project: string, id: string) {
+  return withDb(db => {
+    const row = db.prepare('SELECT owner,members FROM collaboration WHERE app=? AND project=?').get(appKey(app), project);
+    const members: string[] = row ? JSON.parse(String(row.members)) : [];
+    const owner = row?.owner === id && members.length > 0;
+    return { member: members.includes(id), owner, userIds: owner ? members.filter(user => user !== id) : undefined };
+  });
+}
+
+export function closeCollaboration(app: MiniAppProject, project: string, owner: string) {
+  // Keep the owner so a different account cannot reopen an existing managed document.
+  return withDb(db => !!db.prepare("UPDATE collaboration SET members='[]' WHERE app=? AND project=? AND owner=? RETURNING project")
+    .get(appKey(app), project, owner));
+}
+
+export function deliver(sender: string, recipients: string[], body: string, app?: MiniAppProject, project?: string, update = false) {
   return withDb(db => {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -39,11 +54,21 @@ export function deliver(sender: string, recipients: string[], body: string, app?
         const members = JSON.stringify([sender, ...recipients].sort());
         const key = appKey(app);
         const existing = db.prepare('SELECT owner,members FROM collaboration WHERE app=? AND project=?').get(key, project);
-        if (existing) {
+        const closed = existing?.members === '[]';
+        if (update || closed) {
+          if (!existing || existing.owner !== sender || (update && closed)) {
+            db.exec('ROLLBACK');
+            return false;
+          }
+          const previous = new Set<string>(JSON.parse(String(existing.members)));
+          recipients = recipients.filter(id => !previous.has(id));
+          db.prepare('UPDATE collaboration SET members=? WHERE app=? AND project=?').run(members, key, project);
+        } else if (existing) {
           db.exec('ROLLBACK');
           return existing.owner === sender && existing.members === members ? [] : false;
+        } else {
+          db.prepare('INSERT INTO collaboration VALUES (?,?,?,?)').run(key, project, sender, members);
         }
-        db.prepare('INSERT INTO collaboration VALUES (?,?,?,?)').run(key, project, sender, members);
       }
       const insert = db.prepare('INSERT INTO inbox(recipient,sender,body,source,project,createdAt) VALUES (?,?,?,?,?,?) RETURNING id');
       const source = app ? JSON.stringify({ id: app.id, name: app.name, createdAt: app.createdAt }) : null;
