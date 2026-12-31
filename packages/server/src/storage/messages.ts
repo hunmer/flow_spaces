@@ -41,15 +41,18 @@ export function deliver(sender: string, recipients: string[], body: string, app?
         const existing = db.prepare('SELECT owner,members FROM collaboration WHERE app=? AND project=?').get(key, project);
         if (existing) {
           db.exec('ROLLBACK');
-          return existing.owner === sender && existing.members === members;
+          return existing.owner === sender && existing.members === members ? [] : false;
         }
         db.prepare('INSERT INTO collaboration VALUES (?,?,?,?)').run(key, project, sender, members);
       }
-      const insert = db.prepare('INSERT INTO inbox(recipient,sender,body,source,project,createdAt) VALUES (?,?,?,?,?,?)');
+      const insert = db.prepare('INSERT INTO inbox(recipient,sender,body,source,project,createdAt) VALUES (?,?,?,?,?,?) RETURNING id');
       const source = app ? JSON.stringify({ id: app.id, name: app.name, createdAt: app.createdAt }) : null;
-      for (const to of recipients) insert.run(to, sender, body, source, project ?? null, Date.now());
+      const delivered = recipients.map(recipient => {
+        const result = insert.get(recipient, sender, body, source, project ?? null, Date.now())!;
+        return { recipient, id: Number(result.id) };
+      });
       db.exec('COMMIT');
-      return true;
+      return delivered;
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;

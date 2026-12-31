@@ -28,6 +28,7 @@ import { DevInspector } from "@/components/layout/dev-inspector";
 import { useSearchCommands } from "@/stores/search-commands/store";
 import { CustomCursor } from "react-cursor-studio";
 import { AppRoutes } from "@/app/router";
+import { InboxCenter } from "@/components/inbox";
 
 import "flexlayout-react/style/light.css";
 import "tippy.js/dist/tippy.css";
@@ -69,6 +70,7 @@ createRoot(document.getElementById("root")!).render(
         <ElectronTitlebar />
         <BrowserRouter>
           <AppRoutes />
+          <InboxCenter />
           {/* 全局命令面板（⌘K / Ctrl+K，顶栏搜索按钮触发） */}
           <CommandPalette />
           <Toaster richColors position="bottom-right" />

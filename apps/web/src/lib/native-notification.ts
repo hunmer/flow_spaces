@@ -9,6 +9,9 @@ export type NotificationPermissionStatus = 'granted' | 'denied' | 'default' | 'u
 interface NativeNotificationOptions {
   id?: number;
   ongoing?: boolean;
+  tag?: string;
+  onClick?: () => void;
+  onError?: () => void;
 }
 
 /** Get the current native notification permission status. */
@@ -23,7 +26,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
 /** Send a native notification. */
 export async function sendNativeNotification(title: string, body: string, options: NativeNotificationOptions = {}): Promise<void> {
-  return sendWebNotification(title, body);
+  return sendWebNotification(title, body, options);
 }
 
 // ---------------------------------------------------------------------------
@@ -45,7 +48,7 @@ async function requestWebPermission(): Promise<NotificationPermissionStatus> {
   return mapWebStatus(result);
 }
 
-function sendWebNotification(title: string, body: string): void {
+function sendWebNotification(title: string, body: string, { tag, onClick, onError }: NativeNotificationOptions): void {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     throw new Error('Notification API not available');
   }
@@ -53,9 +56,16 @@ function sendWebNotification(title: string, body: string): void {
     throw new Error(`Notification permission is "${Notification.permission}", not "granted"`);
   }
   try {
-    const n = new Notification(title, { body, icon: '/favicon.ico' });
+    const n = new Notification(title, { body, icon: '/favicon.ico', tag });
+    if (onClick) n.onclick = event => {
+      event.preventDefault();
+      n.close();
+      window.focus();
+      onClick();
+    };
     n.onerror = () => {
-      console.warn('[NativeNotification] browser notification error event');
+      if (onError) onError();
+      else console.warn('[NativeNotification] browser notification error event');
     };
   } catch (err) {
     throw new Error(`Failed to create Notification: ${err instanceof Error ? err.message : err}`);

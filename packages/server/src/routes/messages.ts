@@ -12,6 +12,25 @@ router.get('/unread', (_req, res) => {
   res.json({ unread: unread(res.locals.user.id) });
 });
 
+function inboxHref(href?: string, project?: string) {
+  if (!href || !project) return href;
+  const url = new URL(href, 'http://localhost');
+  url.searchParams.set('boardId', project);
+  return url.pathname + url.search;
+}
+
+function sendLetters(sender: string, recipients: string[], body: string, app?: MiniAppProject, project?: string) {
+  const letters = deliver(sender, recipients, body, app, project);
+  if (!letters) return false;
+  for (const { recipient, id } of letters) {
+    notifyInbox(recipient, user => ({
+      id, sender, body, source: app?.name,
+      href: app && inboxHref(visibleAppLink(user)(app), project),
+    }));
+  }
+  return true;
+}
+
 router.get('/inbox', (req, res) => {
   const user: Identity = res.locals.user;
   const before = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
@@ -22,10 +41,8 @@ router.get('/inbox', (req, res) => {
   res.json({ unread: page.unread, more: page.messages.length > 30, messages: page.messages.slice(0, 30).map(row => {
     const source = row.source && JSON.parse(String(row.source));
     const app = source && apps.get(source.id);
-    const href = app && app.createdAt === source.createdAt && link(app);
-    const url = href && new URL(href, 'http://localhost');
-    if (url && row.project) url.searchParams.set('boardId', String(row.project));
-    return { ...row, source: source?.name, href: url ? url.pathname + url.search : undefined };
+    const href = app && app.createdAt === source.createdAt ? link(app) : undefined;
+    return { ...row, source: source?.name, href: inboxHref(href, row.project ? String(row.project) : undefined) };
   }) });
 });
 
@@ -47,8 +64,7 @@ router.post('/send', (req, res) => {
   if (appId != null && (!app || !visibleAppLink(user)(app) || !visibleAppLink(recipient)(app))) {
     return void res.status(403).json({ error: '双方均需有来源应用的访问权限' });
   }
-  deliver(user.id!, [to], body.trim(), app ?? undefined);
-  notifyInbox(to);
+  sendLetters(user.id!, [to], body.trim(), app ?? undefined);
   res.json({ ok: true });
 });
 
@@ -112,10 +128,9 @@ router.post('/apps/:id/projects', async (req, res) => {
     || !members.every(id => validId(id) && allowed.has(id))) {
     return void res.status(403).json({ error: '请选择已获应用访问权限的其他用户' });
   }
-  if (!deliver(user.id!, members, '你已加入 ' + (user.displayName || user.id) + ' 的协同项目「' + title + '」', app, projectId)) {
+  if (!sendLetters(user.id!, members, '你已加入 ' + (user.displayName || user.id) + ' 的协同项目「' + title + '」', app, projectId)) {
     return void res.status(409).json({ error: '项目已开启协同' });
   }
-  members.forEach(notifyInbox);
   res.json({ ok: true });
 });
 

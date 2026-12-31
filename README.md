@@ -35,7 +35,7 @@ pnpm dev            # 终端2：web   http://localhost:5173（/api /ws /public �
 
 ### 收件箱与 MiniApp 协同
 
-登录用户可在账号页、工作区和应用预览顶栏查看收件箱。个人消息通过 `POST /api/messages/send` 发送，参数为 `{ to, body, appId? }`。指定来源应用时，双方都需有访问权。MiniApp 调用 `window.AgentSpaces.sendInboxMessage(to, body)` 会自动指定本应用。收件箱和协同成员记录保存在数据目录的 `messages.sqlite`。
+登录用户可在账号页、工作区和应用预览顶栏查看收件箱。收件箱只提供收信和已读操作，可开启桌面通知。在线收到新消息时，未授权桌面通知则显示站内提示。点击通知会标记该条已读，并打开对应协同项目、来源应用或收件箱中的原消息。服务通过 `POST /api/messages/send` 发送，参数为 `{ to, body, appId? }`。指定来源应用时，双方都需有访问权。MiniApp 调用 `window.AgentSpaces.sendInboxMessage(to, body)` 会自动指定本应用。收件箱和协同成员记录保存在数据目录的 `messages.sqlite`。
 
 应用设置或 `manifest.json` 中的 `allowCollaboration: true` 开启协同 API。已有应用权限的用户可被邀请，协同名单限制在线状态、项目消息、鼠标和实时文档同步，不改变工作区或素材访问权限。应用可提供服务 `collaborationProject({ projectId, title }, ctx)` 核验创建者与项目，只有返回 true 才允许登记。
 

@@ -19,8 +19,10 @@ function send(client: Client, event: string, data: unknown) {
   ws.send(JSON.stringify({ event, data }));
 }
 
-export function notifyInbox(id: string) {
-  for (const client of clients) if (client.user.id === id) send(client, 'inbox', null);
+export function notifyInbox(id: string, notice?: (recipient: Identity) => object) {
+  for (const client of clients) {
+    if (client.user.id === id) send(client, 'inbox', notice?.(client.user) ?? null);
+  }
 }
 
 // A document belongs to the project, across cursor groups and devices of the same account.
