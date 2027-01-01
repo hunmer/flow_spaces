@@ -10,10 +10,26 @@ function json(value: unknown) {
   return ['```json', JSON.stringify(value, null, 2), '```'].join('\n');
 }
 
-export function miniAppAgentDoc(project: Pick<MiniAppProject, 'id' | 'name' | 'version'>, tools: ToolSpec[], server: string) {
-  // 只分发服务地址。连接配置中的用户信息、查询参数和本机令牌不能进入文档。
+function serverBase(server: string) {
   const url = new URL(server);
-  const base = url.origin + url.pathname.replace(/\/+$/, '');
+  return url.origin + url.pathname.replace(/\/+$/, '');
+}
+
+export function miniAppAgentPrompt(projectId: string, server: string) {
+  const base = serverBase(server);
+  return [
+    '请通过 HTTP 调用 Flow Spaces MiniApp。服务基址为 ' + base + '。',
+    '先 GET ' + base + '/api/mini-apps/' + encodeURIComponent(projectId) + '/api',
+    '请求头使用 Authorization: Bearer <TOKEN>，从运行环境 FLOW_SPACES_TOKEN 读取令牌，不要输出令牌。',
+    '从 tools 中按用户需求选择工具。若列表为空或没有匹配项，请说明并停止。',
+    '以 execute.body 为 JSON 模板，保留 miniapp_id，将 args.toolName 设为工具的 name，按 inputSchema 填写 args.params。缺少必填信息时先询问。',
+    '按 execute.method 向服务基址拼接 execute.path 的地址发送请求，保留路径编码，添加 Content-Type: application/json。',
+    '检查 HTTP 状态和 success，成功时读取 result，失败时报告 error。仅执行用户明确要求的操作。',
+  ].join('\n');
+}
+
+export function miniAppAgentDoc(project: Pick<MiniAppProject, 'id' | 'name' | 'version'>, tools: ToolSpec[], server: string) {
+  const base = serverBase(server);
   const catalog = base + '/api/mini-apps/' + encodeURIComponent(project.id) + '/tools';
   const endpoint = base + '/api/plugins/%40flow-spaces%2Fbuiltin/tools/execute';
   const name = 'execute_miniapp_tool';

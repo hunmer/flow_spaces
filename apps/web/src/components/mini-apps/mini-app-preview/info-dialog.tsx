@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MiniAppProject } from '@flow-spaces/sdk';
-import { RiDownloadLine } from '@remixicon/react';
+import { RiFileCopyLine, RiDownloadLine } from '@remixicon/react';
 import { toast } from 'sonner';
 import { fetchWithAuth } from '@/lib/auth';
 import { getActiveServerUrl } from '@/lib/server';
-import { miniAppAgentDoc } from '@/lib/mini-app-agent-doc';
+import { copyToClipboard } from '@/lib/utils';
+import { miniAppAgentDoc, miniAppAgentPrompt } from '@/lib/mini-app-agent-doc';
 import { sdk } from '@/lib/sdk';
 import { Chip } from '@/components/base/badges/chip';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -33,6 +34,16 @@ export function MiniAppInfoDialog({ open, onOpenChange, projectId, shareUrl }: {
   const [shareOpen, setShareOpen] = useState(false);
 
   const [downloading, setDownloading] = useState(false);
+
+  async function copyAgentPrompt() {
+    if (!project) return;
+    try {
+      await copyToClipboard(miniAppAgentPrompt(project.id, getActiveServerUrl() || window.location.origin));
+      toast.success(t('preview.agentPromptCopied'));
+    } catch {
+      toast.error(t('preview.agentPromptFailed'));
+    }
+  }
 
   async function downloadAgentDoc() {
     if (!project || downloading) return;
@@ -114,6 +125,10 @@ export function MiniAppInfoDialog({ open, onOpenChange, projectId, shareUrl }: {
             )}
           </ScrollArea>
           <div className="flex flex-wrap gap-2 border-t p-3">
+            <Button variant="outline" className="w-full" disabled={!project} onClick={copyAgentPrompt}>
+              <RiFileCopyLine className="size-4" />
+              {t('preview.copyAgentPrompt')}
+            </Button>
             <Button variant="outline" className="flex-1" disabled={!project || downloading} onClick={downloadAgentDoc}>
               {downloading ? <Loader2 className="size-4 animate-spin" /> : <RiDownloadLine className="size-4" />}
               {t('preview.downloadAgentDoc')}

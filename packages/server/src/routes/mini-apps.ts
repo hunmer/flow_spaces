@@ -80,6 +80,26 @@ router.post('/:id/launch', (req: Request<{ id: string }>, res: Response) => {
   }
 });
 
+router.get('/:id/api', (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const project = getProject(req.params.id);
+    if (!project) { res.status(404).json({ error: 'Project not found' }); return; }
+    res.json({
+      id: project.id,
+      name: project.name,
+      tools: Object.values(getRegisteredMiniAppTools(project.id)),
+      execute: {
+        method: 'POST',
+        path: '/api/plugins/%40flow-spaces%2Fbuiltin/tools/execute',
+        body: {
+          name: 'execute_miniapp_tool',
+          args: { miniapp_id: project.id, toolName: '<name>', params: {} },
+        },
+      },
+    });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
 router.get('/:id/tools', (req: Request<{ id: string }>, res: Response) => {
   try {
     if (!getProject(req.params.id)) { res.status(404).json({ error: 'Project not found' }); return; }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { miniAppAgentDoc } from './mini-app-agent-doc';
+import { miniAppAgentDoc, miniAppAgentPrompt } from './mini-app-agent-doc';
 
 const project = { id: 'app demo', name: '分镜', version: '1.0' };
 
@@ -25,4 +25,13 @@ test('其他应用只列出其自身工具，不用写操作作为试运行示�
   assert.match(doc, /### submit/);
   assert.match(doc, /"prompt"/);
   assert.doesNotMatch(doc, /export_video|"toolName": "submit"/);
+});
+
+test('AI 提示词指向当前应用的 API，保留服务前缀并移除凭据', () => {
+  const prompt = miniAppAgentPrompt('demo/a', 'https://user:secret@host.test/prefix/?token=private#fragment');
+  assert.ok(prompt.includes('GET https://host.test/prefix/api/mini-apps/demo%2Fa/api'));
+  assert.doesNotMatch(prompt, /secret|private|user:|fragment/);
+  assert.match(prompt, /FLOW_SPACES_TOKEN/);
+  assert.match(prompt, /execute.body/);
+  assert.match(prompt, /inputSchema/);
 });
