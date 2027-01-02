@@ -18,6 +18,7 @@ import {
   getNotificationPermission,
   requestNotificationPermission,
   sendNativeNotification,
+  type NativeNotificationOptions,
 } from '@/lib/native-notification';
 import { ensureMiniAppWorkflowConfig, readMiniAppWorkflowConfig } from '@/lib/mini-app-workflow-config';
 import { createWorkflowParameterOptionsReader } from '@/lib/mini-app-workflows';
@@ -859,7 +860,7 @@ export function useMiniAppHostApi(
     const sendNotifiction = async (
       title: string,
       body?: string,
-      options?: { id?: number; ongoing?: boolean },
+      options?: NativeNotificationOptions,
     ): Promise<{ ok: boolean; reason?: string }> => {
       try {
         let status = await getNotificationPermission();

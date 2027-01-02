@@ -6,7 +6,8 @@
 
 export type NotificationPermissionStatus = 'granted' | 'denied' | 'default' | 'unsupported';
 
-interface NativeNotificationOptions {
+export interface NativeNotificationOptions {
+  autoCloseMs?: number;
   id?: number;
   ongoing?: boolean;
   tag?: string;
@@ -48,7 +49,7 @@ async function requestWebPermission(): Promise<NotificationPermissionStatus> {
   return mapWebStatus(result);
 }
 
-function sendWebNotification(title: string, body: string, { tag, onClick, onError }: NativeNotificationOptions): void {
+function sendWebNotification(title: string, body: string, { tag, onClick, onError, autoCloseMs }: NativeNotificationOptions): void {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     throw new Error('Notification API not available');
   }
@@ -57,13 +58,17 @@ function sendWebNotification(title: string, body: string, { tag, onClick, onErro
   }
   try {
     const n = new Notification(title, { body, icon: '/favicon.ico', tag });
+    const timer = autoCloseMs && autoCloseMs > 0 ? setTimeout(() => n.close(), autoCloseMs) : undefined;
+    if (timer !== undefined) n.onclose = () => clearTimeout(timer);
     if (onClick) n.onclick = event => {
       event.preventDefault();
+      clearTimeout(timer);
       n.close();
       window.focus();
       onClick();
     };
     n.onerror = () => {
+      clearTimeout(timer);
       if (onError) onError();
       else console.warn('[NativeNotification] browser notification error event');
     };
